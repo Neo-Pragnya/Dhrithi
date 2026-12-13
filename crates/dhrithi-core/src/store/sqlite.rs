@@ -823,7 +823,7 @@ impl EvidenceStore for SqliteStore {
         &self,
         run_id: &str,
         request_sha256: &str,
-        exec: &mut dyn FnMut() -> Result<String>,
+        compute: &mut dyn FnMut() -> Result<String>,
     ) -> Result<(RunRow, bool)> {
         let mut conn = self.lock()?;
         let (tenant, dep) = self.ns();
@@ -838,7 +838,7 @@ impl EvidenceStore for SqliteStore {
         self.write_check(&tx)?;
         let row = RunRow {
             request_sha256: request_sha256.to_owned(),
-            result: exec()?,
+            result: compute()?,
         };
         tx.execute(
             "INSERT INTO binding_runs (tenant, deployment_scope, run_id, request_sha256, result)
