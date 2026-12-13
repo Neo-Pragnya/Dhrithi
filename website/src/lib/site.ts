@@ -192,7 +192,7 @@ export const STATS: { label: string; value: string; tint: string }[] = [
   { label: "JSON Schema files shipped", value: "35", tint: "lapis" },
   { label: "Acceptance criteria, each with a passing named test", value: "46", tint: "sage" },
   { label: "Golden conformance vectors", value: "16", tint: "ochre" },
-  { label: "Stable reason codes", value: "38", tint: "clay" },
+  { label: "Stable reason codes", value: "39", tint: "clay" },
   { label: "CLI commands", value: "17", tint: "slate" },
 ];
 
