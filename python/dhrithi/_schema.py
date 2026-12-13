@@ -13,24 +13,32 @@ accepts, never a record the core would refuse for its shape.
 from __future__ import annotations
 
 import json
+import re
 from importlib import resources
 from typing import Any
 
 _SUFFIX = ".schema.json"
+_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_MAJOR = re.compile(r"[0-9]{1,4}")
 
 
 def _folder() -> Any:
     return resources.files("dhrithi") / "schemas"
 
 
-def _file_name(name: str) -> str:
-    """``dhrithi.obs-window/1``, ``obs-window/1`` or ``obs-window`` → its file name."""
+def _file_name(name: object) -> str | None:
+    """``dhrithi.obs-window/1``, ``obs-window/1`` or ``obs-window`` → its file name; None for a
+    name that cannot be a shipped record (so no other path is ever opened)."""
+    if not isinstance(name, str):
+        return None
     n = name.strip()
     if n.startswith("dhrithi."):
         n = n[len("dhrithi.") :]
     major = "1"
     if "/" in n:
         n, major = n.rsplit("/", 1)
+    if len(n) > 64 or _NAME.fullmatch(n) is None or _MAJOR.fullmatch(major) is None:
+        return None
     return f"dhrithi-{n}-v{major}{_SUFFIX}"
 
 
@@ -51,8 +59,9 @@ def schema_text(name: str) -> str:
 
     Raises :class:`KeyError` naming the known records when there is no such schema.
     """
-    entry = _folder() / _file_name(name)
-    if not entry.is_file():
+    fname = _file_name(name)
+    entry = None if fname is None else _folder() / fname
+    if entry is None or not entry.is_file():
         raise KeyError(f"no shipped schema for {name!r}; known: {', '.join(schema_names())}")
     text: str = entry.read_text(encoding="utf-8")
     return text

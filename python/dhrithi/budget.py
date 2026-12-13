@@ -30,7 +30,7 @@ from enum import StrEnum
 from typing import Any
 
 from dhrithi import _native
-from dhrithi._bridge import result
+from dhrithi._bridge import result, text_arg
 from dhrithi.batch import as_bytes
 
 RESERVATION_SCHEMA = "dhrithi.reservation/1"
@@ -221,13 +221,17 @@ def observe(store: Any, command: Mapping[str, Any] | str | bytes) -> Observation
 def grant_epoch(store: Any, run_id: str, lease_id: str) -> int:
     """Grant the next fencing epoch of a lease (1 for a new lease). Later writes for the lease
     carrying a lower epoch are fenced."""
-    epoch: int = result(_native.budget_grant_epoch(store.native, run_id, lease_id))["epoch"]
+    epoch: int = result(
+        _native.budget_grant_epoch(
+            store.native, text_arg(run_id, "run_id"), text_arg(lease_id, "lease_id")
+        )
+    )["epoch"]
     return epoch
 
 
 def budget_state(store: Any, run_id: str) -> BudgetState:
     """The ledger rows, reservations and audit log of a run."""
-    d = result(_native.budget_state(store.native, run_id))
+    d = result(_native.budget_state(store.native, text_arg(run_id, "run_id")))
     return BudgetState(
         run_id=d["run_id"],
         ledgers=tuple(d["ledgers"]),

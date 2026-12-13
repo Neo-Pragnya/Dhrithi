@@ -17,7 +17,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Any, TypeVar, overload
 
 from dhrithi import _native
-from dhrithi._bridge import error_from, result, to_text
+from dhrithi._bridge import check_encodable, error_from, result, text_arg, to_text
 from dhrithi.errors import DhrithiError, Issue, ValidationError
 from dhrithi.types import CoverageReport, CoverageStatus, ImportOutcome, ValidationReport
 
@@ -38,6 +38,8 @@ def as_bytes(record: Any) -> bytes:
     if isinstance(record, bytearray | memoryview):
         return bytes(record)
     if isinstance(record, str):
+        if not record.isascii():
+            check_encodable(record)
         return record.encode("utf-8")
     return to_text(record).encode("ascii")
 
@@ -122,12 +124,15 @@ def validate_bytes(data: bytes, kind: str | None = None) -> RecordCheck:
 
     An invalid record is a result (``valid`` false), not an exception; a bad ``kind`` raises.
     """
-    return RecordCheck(*_take(*_native.check_bytes(data, kind or "")))
+    return RecordCheck(
+        *_take(*_native.check_bytes(data, text_arg(kind or "", "kind", "invalid_value")))
+    )
 
 
 def validate_many(records: Iterable[Record], kind: str | None = None) -> list[RecordCheck]:
     """:func:`validate_bytes` for many records in one call (records in parallel), in order."""
-    checked = _take(*_native.check_many([as_bytes(r) for r in records], kind or ""))
+    k = text_arg(kind or "", "kind", "invalid_value")
+    checked = _take(*_native.check_many([as_bytes(r) for r in records], k))
     return [RecordCheck(*c) for c in checked]
 
 
@@ -245,6 +250,7 @@ def assess_coverage_many(
     readable JSON raises.
     """
     deps = [deployments] * len(receipts) if isinstance(deployments, str) else list(deployments)
+    deps = [text_arg(d, "deployment_id") for d in deps]
     if len(deps) != len(receipts):
         raise ValidationError(
             "invalid_request",

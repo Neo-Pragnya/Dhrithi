@@ -14,7 +14,7 @@ from enum import StrEnum
 from typing import Any
 
 from dhrithi import _native
-from dhrithi._bridge import result, to_text
+from dhrithi._bridge import result, text_arg, to_text
 from dhrithi._signals import Request, call
 from dhrithi.api import EvidenceStore
 
@@ -139,11 +139,12 @@ class BindingRegistry:
     def bind(self, run_id: str, request: Request) -> RunOutcome:
         """Bind under ``run_id`` (executes only the first time)."""
         text = to_text(request)
-        return _outcome(result(self._ledger.bind(run_id, text, self._native_store())))
+        rid = text_arg(run_id, "run_id")
+        return _outcome(result(self._ledger.bind(rid, text, self._native_store())))
 
     def result(self, run_id: str) -> RunOutcome | None:
         """The stored result for ``run_id``, or None. Never executes a binding."""
-        d = result(self._ledger.result(run_id, self._native_store()))
+        d = result(self._ledger.result(text_arg(run_id, "run_id"), self._native_store()))
         return None if d is None else _outcome(d)
 
     @property

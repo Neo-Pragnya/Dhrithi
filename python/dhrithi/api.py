@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from dhrithi import _native
-from dhrithi._bridge import error_from, result, to_text
+from dhrithi._bridge import error_from, result, text_arg, to_text
 from dhrithi.errors import Issue
 from dhrithi.types import (
     AdmissionAction,
@@ -86,7 +86,8 @@ def validate(record: Document, kind: str | None = None) -> ValidationReport:
     when ``kind`` is None). An invalid record is a report with ``valid=False``, not an exception."""
     if isinstance(record, bytes) and not record.isascii():
         # Non-ASCII bytes: the general path decides (and words) the UTF-8 and profile errors.
-        d = result(_native.validate(to_text(record), kind or ""))
+        k = text_arg(kind or "", "kind", "invalid_value")
+        d = result(_native.validate(to_text(record), k))
         return ValidationReport(
             valid=d["valid"],
             kind=d["kind"],
@@ -95,7 +96,7 @@ def validate(record: Document, kind: str | None = None) -> ValidationReport:
         )
     # Lean native result: the issue list crosses as JSON only when invalid.
     data = record if isinstance(record, bytes) else to_text(record).encode("utf-8")
-    checked, err = _native.check_bytes(data, kind or "", False)
+    checked, err = _native.check_bytes(data, text_arg(kind or "", "kind", "invalid_value"), False)
     if checked is None:
         raise error_from(json.loads(err or "{}"))
     valid, k, _digest, issues_json = checked
@@ -150,6 +151,7 @@ def assess_coverage(
     counted per rule as *exercised* cases.
     """
     dep = deployment.deployment_id if isinstance(deployment, DeploymentRef) else deployment
+    dep = text_arg(dep, "deployment_id")
     ev = "" if events is None else to_text(list(events))
     d = result(_native.assess_coverage(to_text(bundle), to_text(receipt), dep, ev))
     return CoverageReport.from_json(d)
@@ -215,6 +217,9 @@ class EvidenceStore:
 
     @classmethod
     def _open(cls, path: str | None, tenant: str, deployment_id: str | None) -> EvidenceStore:
+        text_arg(tenant, "tenant")
+        text_arg(deployment_id, "deployment_id")
+        text_arg(path, "path", "invalid_request")
         native, err = _native.Store.open(path, tenant, deployment_id)
         if native is None:
             raise error_from(json.loads(err or "{}"))
@@ -242,6 +247,9 @@ class EvidenceStore:
         """
         if durability == "full":
             return cls._open(os.fspath(path), tenant, deployment_id)
+        text_arg(tenant, "tenant")
+        text_arg(deployment_id, "deployment_id")
+        text_arg(os.fspath(path), "path", "invalid_request")
         native, err = _native.open_store(os.fspath(path), tenant, deployment_id, durability)
         if native is None:
             raise error_from(json.loads(err or "{}"))
@@ -267,7 +275,7 @@ class EvidenceStore:
 
     def get(self, producer: str, event_id: str) -> StoredEvent | None:
         """The logical event for a key, or None."""
-        d = result(self.native.get(producer, event_id))
+        d = result(self.native.get(text_arg(producer, "producer"), text_arg(event_id, "event_id")))
         if d is None:
             return None
         return StoredEvent(ImportReceipt.from_json(d), d["payload"])

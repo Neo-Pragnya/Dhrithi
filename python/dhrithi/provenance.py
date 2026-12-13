@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from dhrithi import _native
-from dhrithi._bridge import result
+from dhrithi._bridge import result, text_arg
 from dhrithi.batch import as_bytes
 from dhrithi.errors import Issue, ValidationError
 
@@ -132,13 +132,30 @@ class SemanticDiff:
 def verify(path: str | os.PathLike[str]) -> VerificationReport:
     """Verify a manifest file, or the ``manifest.json`` of a directory, offline. An unreadable or
     invalid manifest raises; every artifact or join problem is a finding in the report."""
-    return VerificationReport.from_json(result(_native.provenance_verify(os.fspath(path))))
+    return VerificationReport.from_json(result(_native.provenance_verify(_fs_path(path))))
+
+
+def _fs_path(path: str | os.PathLike[str]) -> str:
+    """The path as given, refusing one the file system cannot encode (a lone surrogate) with a
+    typed error; undecodable names in ``surrogateescape`` form pass through."""
+    p = os.fspath(path)
+    try:
+        os.fsencode(p)
+    except UnicodeEncodeError as exc:
+        raise ValidationError(
+            "invalid_request",
+            f"path is not encodable: {exc.reason}",
+            (Issue("invalid_request", "$.path", "path is not encodable"),),
+        ) from None
+    return p
 
 
 def artifact_digest(kind: str, data: bytes | str | Mapping[str, Any]) -> str:
     """The identity digest an artifact of ``kind`` is listed under: the canonical SHA-256 for a JSON
     kind (duplicate keys are rejected first), the raw-byte SHA-256 for ``file``."""
-    digest: str = result(_native.artifact_digest(kind, as_bytes(data)))["sha256"]
+    digest: str = result(
+        _native.artifact_digest(text_arg(kind, "kind", "invalid_value"), as_bytes(data))
+    )["sha256"]
     return digest
 
 

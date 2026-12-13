@@ -59,6 +59,29 @@ def _check_keys_located(value: Any, path: str) -> None:
             _check_keys_located(item, f"{path}[{i}]")
 
 
+def check_encodable(
+    text: str, what: str = "document", code: str = "invalid_json", path: str = "$"
+) -> None:
+    """Refuse a ``str`` holding a lone surrogate (it has no UTF-8 form, so the native module
+    cannot be handed it) with a typed error instead of a bare ``UnicodeEncodeError``."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValidationError(
+            code,
+            f"{what} is not valid Unicode text: {exc.reason} at index {exc.start}",
+            (Issue(code, path, f"lone surrogate at index {exc.start}"),),
+        ) from None
+
+
+def text_arg(value: Any, what: str, code: str = "invalid_identifier") -> Any:
+    """A ``str`` argument handed to the native module (an identifier, a kind, a path), checked
+    for a lone surrogate first. Anything that is not a non-ASCII ``str`` is returned unchanged."""
+    if isinstance(value, str) and not value.isascii():
+        check_encodable(value, what, code, f"$.{what}")
+    return value
+
+
 def to_text(value: Any, *, str_is_text: bool = True) -> str:
     """JSON text for a document argument.
 
@@ -69,6 +92,8 @@ def to_text(value: Any, *, str_is_text: bool = True) -> str:
     sees, and rejects with its own reason code, any float, non-ASCII string or unsafe integer.
     """
     if isinstance(value, str) and str_is_text:
+        if not value.isascii():
+            check_encodable(value)
         return value
     if isinstance(value, bytes | bytearray):
         try:
