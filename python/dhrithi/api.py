@@ -23,6 +23,7 @@ from dhrithi.types import (
     DeploymentRef,
     ImportOutcome,
     ImportReceipt,
+    ImportStatus,
     Rejection,
     ReleaseRef,
     RequirementSet,
@@ -300,4 +301,14 @@ def record_event(
     store keeps its reason code and raw digest). With ``bundle``, the event must also join to it.
     """
     b = "" if bundle is None else to_text(bundle)
-    return ImportOutcome.from_json(result(store.native.record(to_text(event), b)))
+    # Lean native return (a tuple instead of a JSON envelope); same outcome and errors.
+    fields, err = _native.record_one(store.native, to_text(event), b)
+    if fields is None:
+        raise error_from(json.loads(err or "{}"))
+    status, seq, tenant, dep, major, producer, event_id, payload_sha, delivered, conflict = fields
+    return ImportOutcome(
+        status=ImportStatus(status),
+        receipt=ImportReceipt(seq, tenant, dep, major, producer, event_id, payload_sha),
+        delivered_sha256=delivered,
+        conflict=None if conflict is None else ConflictRecord.from_json(json.loads(conflict)),
+    )

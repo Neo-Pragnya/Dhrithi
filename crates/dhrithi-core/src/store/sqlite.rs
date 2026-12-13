@@ -313,6 +313,11 @@ fn current_version(conn: &Connection) -> Result<i64> {
 }
 
 /// Classify and write one delivery inside the caller's transaction.
+/// Events stored or found earlier in the same batch transaction, by key: a redelivery inside one
+/// batch needs no lookup. (Lookup-then-insert is kept rather than insert-or-ignore, which would
+/// consume AUTOINCREMENT sequence numbers on a refused redelivery and change the sequences.)
+type BatchSeen = std::collections::HashMap<(i64, String, String), StoredEvent>;
+
 fn import_in(
     tx: &Connection,
     tenant: &str,
@@ -320,8 +325,20 @@ fn import_in(
     key: &EventKey,
     payload_sha256: &str,
     payload: &str,
+    mut seen: Option<&mut BatchSeen>,
 ) -> Result<Imported> {
-    let existing = find(tx, tenant, dep, key)?;
+    let cache_key = || (key.schema_major, key.producer.clone(), key.event_id.clone());
+    let cached = seen.as_deref().and_then(|m| m.get(&cache_key()).cloned());
+    let existing = match cached {
+        Some(e) => Some(e),
+        None => {
+            let found = find(tx, tenant, dep, key)?;
+            if let (Some(m), Some(e)) = (seen.as_deref_mut(), found.as_ref()) {
+                m.insert(cache_key(), e.clone());
+            }
+            found
+        }
+    };
     let status = classify(existing.as_ref(), payload_sha256);
     Ok(match (status, existing) {
         (ImportStatus::Accepted, _) => {
@@ -350,6 +367,9 @@ fn import_in(
                 payload_sha256: payload_sha256.to_owned(),
                 payload: payload.to_owned(),
             };
+            if let Some(m) = seen {
+                m.insert(cache_key(), event.clone());
+            }
             Imported {
                 status,
                 event,
@@ -444,7 +464,7 @@ impl EvidenceStore for SqliteStore {
         let tx = conn
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(fail)?;
-        let out = import_in(&tx, tenant, dep, key, payload_sha256, payload)?;
+        let out = import_in(&tx, tenant, dep, key, payload_sha256, payload, None)?;
         tx.commit().map_err(fail)?;
         Ok(out)
     }
@@ -541,6 +561,7 @@ impl EvidenceStore for SqliteStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(fail)?;
         let mut out = Vec::with_capacity(ops.len());
+        let mut seen = BatchSeen::new();
         for op in ops {
             out.push(match op {
                 BatchOp::Import {
@@ -554,6 +575,7 @@ impl EvidenceStore for SqliteStore {
                     &key,
                     &payload_sha256,
                     &payload,
+                    Some(&mut seen),
                 )?),
                 BatchOp::Reject(r) => BatchDone::Rejected(reject_in(&tx, r)?),
             });
@@ -815,7 +837,15 @@ impl LedgerTx for SqliteTx<'_> {
     }
 
     fn import(&mut self, key: &EventKey, payload_sha256: &str, payload: &str) -> Result<Imported> {
-        import_in(self.tx, self.tenant, self.dep, key, payload_sha256, payload)
+        import_in(
+            self.tx,
+            self.tenant,
+            self.dep,
+            key,
+            payload_sha256,
+            payload,
+            None,
+        )
     }
 
     fn reservations(&mut self, run_id: &str) -> Result<Vec<ReservationRow>> {

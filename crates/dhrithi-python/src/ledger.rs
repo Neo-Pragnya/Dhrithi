@@ -238,6 +238,64 @@ fn record_many(
     }
 }
 
+/// The receipt fields of one import, as a tuple:
+/// `(status, sequence, tenant, deployment_scope, schema_major, producer, event_id, payload_sha256,
+/// delivered_sha256, conflict JSON or None)`.
+type OneImport = (
+    &'static str,
+    i64,
+    String,
+    String,
+    i64,
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+);
+
+/// Import one event (the `record_event` path) with a lean return: `(fields, None)` or
+/// `(None, error envelope)`. Same validation, store step and errors as `Store.record`.
+#[pyfunction]
+fn record_one(
+    py: Python<'_>,
+    store: &Bound<'_, Store>,
+    event: &str,
+    bundle: &str,
+) -> (Option<OneImport>, Option<String>) {
+    let inner: &dyn EvidenceStore = store.get().inner.as_ref();
+    let r = py.detach(|| {
+        let b = if bundle.is_empty() {
+            None
+        } else {
+            Some(json::parse_with(bundle, Limits::RECORD)?)
+        };
+        import::record_event(inner, event, b.as_ref())
+    });
+    match r {
+        Ok(i) => {
+            let conflict = i.conflict.as_ref().map(|c| json::to_string(&c.to_value()));
+            let e = i.event;
+            (
+                Some((
+                    i.status.as_str(),
+                    e.sequence,
+                    e.tenant,
+                    e.deployment_scope,
+                    e.key.schema_major,
+                    e.key.producer,
+                    e.key.event_id,
+                    e.payload_sha256,
+                    i.delivered_sha256,
+                    conflict,
+                )),
+                None,
+            )
+        }
+        Err(e) => (None, Some(err_env(e))),
+    }
+}
+
 /// Open a SQLite store with an explicit durability (`full` or `normal`).
 #[pyfunction]
 #[pyo3(signature = (path, tenant, deployment_id=None, durability="full"))]
@@ -356,6 +414,7 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(budget_observe, m)?)?;
     m.add_function(wrap_pyfunction!(budget_grant_epoch, m)?)?;
     m.add_function(wrap_pyfunction!(budget_state, m)?)?;
+    m.add_function(wrap_pyfunction!(record_one, m)?)?;
     m.add_function(wrap_pyfunction!(provenance_verify, m)?)?;
     m.add_function(wrap_pyfunction!(provenance_manifest, m)?)?;
     m.add_function(wrap_pyfunction!(artifact_digest, m)?)?;
