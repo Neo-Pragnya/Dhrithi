@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- README links into the repository are absolute, so they resolve on the PyPI project page.
+
 ## [0.1.0] — 2026-12-13
 
 ### Added
