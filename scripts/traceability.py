@@ -159,14 +159,14 @@ def find_tests() -> dict[str, list[str]]:
                 for ac in found:
                     upper, lower = _id_forms(ac)
                     if lower in node.name or re.search(rf"\b{re.escape(upper)}\b", doc):
-                        found[ac].append(f"`{path.relative_to(REPO)}::{node.name}`")
+                        found[ac].append(f"`{path.relative_to(REPO).as_posix()}::{node.name}`")
     # Rust tests: function names.
     for path in sorted((REPO / "crates").rglob("*.rs")):
         text = path.read_text(encoding="utf-8")
         for name in re.findall(r"fn (\w+)\s*\(", text):
             for ac in found:
                 if _id_forms(ac)[1] in name:
-                    found[ac].append(f"`{path.relative_to(REPO)}::{name}`")
+                    found[ac].append(f"`{path.relative_to(REPO).as_posix()}::{name}`")
     # Acceptance scenarios: the ID in a scenario title.
     for path in sorted((REPO / "acceptance" / "features").glob("*.feature")):
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -174,7 +174,7 @@ def find_tests() -> dict[str, list[str]]:
             if m:
                 for ac in found:
                     if ac in m.group(1):
-                        found[ac].append(f"`{path.relative_to(REPO)}` — {m.group(1).strip()}")
+                        found[ac].append(f"`{path.relative_to(REPO).as_posix()}` — {m.group(1).strip()}")
     return found
 
 
