@@ -5,6 +5,7 @@ name: wheels
 
 on:
   workflow_call:
+  workflow_dispatch: # run by hand to prove every platform builds before a version tag is pushed
 
 permissions:
   contents: read
