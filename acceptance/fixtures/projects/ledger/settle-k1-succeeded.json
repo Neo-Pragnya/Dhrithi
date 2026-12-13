@@ -1,0 +1,9 @@
+{
+  "schema": "dhrithi.settlement/1",
+  "run_id": "guide-17",
+  "action_key": "k1",
+  "lease_id": "lease-a",
+  "epoch": 1,
+  "observation": "succeeded",
+  "time": "2026-01-01T00:00:10Z"
+}

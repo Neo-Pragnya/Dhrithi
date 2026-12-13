@@ -1,0 +1,14 @@
+{
+  "schema": "dhrithi.migration/1",
+  "from_bundle_sha256": "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7",
+  "to_bundle_sha256": "2e58c195c650cfc9a5ccbd4ff71c719608d716ad6b164f7a1f2d09de2fc23100",
+  "reason": "per-worker accounting",
+  "changes": [
+    {
+      "rule_id": "retrieval-attempt-ceiling",
+      "field": "scope",
+      "from": "root_run",
+      "to": "worker"
+    }
+  ]
+}
