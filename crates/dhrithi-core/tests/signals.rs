@@ -1,4 +1,4 @@
-//! Stage B signals: DHR-OBS, DHR-SLO, DHR-BIND, DHR-REGRESS and INT-QUALITY-AC04, through the
+//! Signals: DHR-OBS, DHR-SLO, DHR-BIND, DHR-REGRESS and INT-QUALITY-AC04, through the
 //! JSON entry points (`signals_api`), the same surface the Python bridge calls.
 
 mod common;
@@ -6,7 +6,12 @@ mod common;
 use dhrithi_core::bind::{MemoryLedger, ResultLedger};
 use dhrithi_core::json::{self, Value};
 use dhrithi_core::signals_api;
-use std::sync::Arc;
+use dhrithi_core::store::memory::MemoryStore;
+use dhrithi_core::store::sqlite::{SqliteStore, FORMAT_VERSION};
+use dhrithi_core::store::{EvidenceStore, Scope};
+use std::path::PathBuf;
+use std::sync::atomic::AtomicU64;
+use std::sync::{Arc, Barrier};
 
 fn ok(envelope: &str) -> Value {
     let v = json::parse_with(envelope, json::Limits::BATCH).unwrap();
@@ -428,6 +433,139 @@ fn bind_run_executes_once_under_racing_callers() {
         }
     });
     assert_eq!(ledger.executions(), 1);
+}
+
+fn tmpdir(name: &str) -> PathBuf {
+    let d = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn format_version(path: &std::path::Path) -> String {
+    rusqlite::Connection::open(path)
+        .unwrap()
+        .query_row(
+            "SELECT value FROM dhrithi_meta WHERE key = 'format_version'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+}
+
+/// DHR-BIND-AC03 with the persistent backend: a result stored under a run ID is read twice after
+/// the store is closed and reopened, with no second execution; a replay and a conflicting request
+/// after the restart get the stored result back. The first stored result (not the open, not a read)
+/// moves the file to the newest format.
+#[test]
+fn dhr_bind_ac03_result_by_run_id_survives_a_store_close_and_reopen() {
+    let path = tmpdir("bind-reopen").join("s.db");
+    let scope = || Scope::new("tenant-a", Some("dep-1")).unwrap();
+    let first = {
+        let store = SqliteStore::open(&path, scope()).unwrap();
+        let n = AtomicU64::new(0);
+        assert_eq!(
+            ok(&signals_api::bind_result_in_store(&store, "run-42")),
+            Value::Null
+        );
+        assert_eq!(format_version(&path), "1", "a read never migrates");
+        let first = ok(&signals_api::bind_run_in_store(
+            &store,
+            &n,
+            "run-42",
+            &bind_req(1),
+        ));
+        assert_eq!(s(&first, "outcome"), "executed");
+        assert_eq!(n.load(std::sync::atomic::Ordering::Relaxed), 1);
+        assert_eq!(format_version(&path), FORMAT_VERSION.to_string());
+        first
+    };
+    // closed (dropped); reopen in a new handle as a restarted process would
+    let store = SqliteStore::open(&path, scope()).unwrap();
+    let n = AtomicU64::new(0);
+    let read1 = ok(&signals_api::bind_result_in_store(&store, "run-42"));
+    let read2 = ok(&signals_api::bind_result_in_store(&store, "run-42"));
+    assert_eq!(read1, read2);
+    assert_eq!(s(&read1, "outcome"), "stored");
+    assert_eq!(at(&read1, "result"), at(&first, "result"));
+    assert_eq!(at(&read1, "request_sha256"), at(&first, "request_sha256"));
+    let again = ok(&signals_api::bind_run_in_store(
+        &store,
+        &n,
+        "run-42",
+        &bind_req(1),
+    ));
+    assert_eq!(s(&again, "outcome"), "replayed");
+    let other = ok(&signals_api::bind_run_in_store(
+        &store,
+        &n,
+        "run-42",
+        &bind_req(7),
+    ));
+    assert_eq!(s(&other, "outcome"), "run_id_conflict");
+    assert_eq!(at(&other, "result"), at(&first, "result"));
+    assert_eq!(
+        n.load(std::sync::atomic::Ordering::Relaxed),
+        0,
+        "nothing re-executed"
+    );
+    // another deployment's scope does not see the run
+    let elsewhere =
+        SqliteStore::open(&path, Scope::new("tenant-a", Some("dep-2")).unwrap()).unwrap();
+    assert_eq!(
+        ok(&signals_api::bind_result_in_store(&elsewhere, "run-42")),
+        Value::Null
+    );
+}
+
+/// The stored result equals the in-memory one byte for byte (same request, same result).
+#[test]
+fn store_and_memory_backends_return_identical_results() {
+    let path = tmpdir("bind-same").join("s.db");
+    let sq = SqliteStore::open(&path, Scope::new("t", None).unwrap()).unwrap();
+    let mem = MemoryStore::new(Scope::new("t", None).unwrap());
+    let n = AtomicU64::new(0);
+    let a = signals_api::bind_run(&MemoryLedger::new(), "r1", &bind_req(1));
+    let b = signals_api::bind_run_in_store(&sq, &n, "r1", &bind_req(1));
+    let c = signals_api::bind_run_in_store(&mem, &n, "r1", &bind_req(1));
+    assert_eq!(a, b);
+    assert_eq!(a, c);
+    assert_eq!(
+        signals_api::bind_result_in_store(&sq, "r1"),
+        signals_api::bind_result_in_store(&mem, "r1")
+    );
+}
+
+/// Eight processes' worth of connections race to bind one run ID on a new file: exactly one
+/// executes, every other call replays the same stored result.
+#[test]
+fn bind_run_in_sqlite_executes_once_across_racing_connections() {
+    for round in 0..20 {
+        let path = tmpdir(&format!("bind-race-{round}")).join("s.db");
+        let barrier = Arc::new(Barrier::new(8));
+        let handles: Vec<_> = (0..8)
+            .map(|_| {
+                let (path, barrier) = (path.clone(), Arc::clone(&barrier));
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    let store: Box<dyn EvidenceStore> =
+                        Box::new(SqliteStore::open(&path, Scope::new("t", None).unwrap()).unwrap());
+                    let n = AtomicU64::new(0);
+                    let r = ok(&signals_api::bind_run_in_store(
+                        store.as_ref(),
+                        &n,
+                        "run-race",
+                        &bind_req(1),
+                    ));
+                    s(&r, "outcome").to_owned()
+                })
+            })
+            .collect();
+        let outcomes: Vec<String> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+        let executed = outcomes.iter().filter(|o| *o == "executed").count();
+        assert_eq!(executed, 1, "round {round}: {outcomes:?}");
+        assert!(outcomes.iter().all(|o| o == "executed" || o == "replayed"));
+    }
 }
 
 // ── DHR-REGRESS ──────────────────────────────────────────────────────────────────────────────────

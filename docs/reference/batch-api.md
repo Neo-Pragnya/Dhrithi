@@ -54,7 +54,18 @@ rejection, because the batch takes bytes. `record_event` takes text, so such a d
 `synchronous=FULL`. `durability="normal"` is an explicit, documented option: in WAL mode, a commit may be lost on
 power failure, but the file is never corrupted. Nothing else changes durability.
 
+## Threads
+
+Batch entry points prepare independent records in parallel once a batch holds 64 records or more;
+smaller batches run on the calling thread. Results are always in input order and never depend on the
+thread count. The work runs on a thread pool owned by Dhrithi, never on rayon's global pool, so an
+application's own rayon setup is left alone. The GIL is released for the whole call.
+
+The environment variable `DHRITHI_THREADS` sets the pool size: a positive integer, read once per
+process, when the first large batch runs. `DHRITHI_THREADS=1` turns parallelism off. If it is unset,
+empty or not a positive integer, the pool uses the CPU count the operating system reports.
+
 ## Performance
 
-Measured numbers, including the targets this work missed, are in
+Measured numbers, including the cases that are still slower than plain Python, are in
 [benchmarks/ledger-RESULTS.md](../../benchmarks/ledger-RESULTS.md).

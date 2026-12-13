@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -241,10 +242,18 @@ def test_shipped_schemas_agree_with_the_native_validator() -> None:
 
 
 def test_vendored_vectors_match_the_specification_when_available() -> None:
-    """The vendored vectors are the specification's Dhrithi subset (skipped without the vault)."""
-    vault = REPO.parent / "SAMYA-Dhrithi-workbench" / "spec-vault" / "Ananke-Tensegrity" / "Specs"
-    if not vault.exists():
-        pytest.skip("specification vault not present")
+    """The vendored vectors, wire examples and v1 schema files are the specification's own bytes.
+
+    Needs the specification vault: set ``SPEC_VAULT`` to the folder that holds ``Specs/`` and
+    ``Lab/``. Without it the test is skipped; the vendored copies in ``conformance/`` and the shipped
+    schemas are still exercised by every other test.
+    """
+    root = os.environ.get("SPEC_VAULT", "").strip()
+    if not root:
+        pytest.skip("SPEC_VAULT is not set; the specification comparison needs the vault")
+    vault = Path(root) / "Specs"
+    if not vault.is_dir():
+        pytest.skip(f"SPEC_VAULT={root} has no Specs/ folder")
     spec = json.loads((vault / "fixtures" / "conformance.json").read_text())
     keep = [v for v in spec if v["operation"] in ("coverage", "decision", "redelivery", "verdict")]
     ours = json.loads((REPO / "conformance" / "vectors" / "dhrithi-v1.json").read_text())
@@ -252,3 +261,6 @@ def test_vendored_vectors_match_the_specification_when_available() -> None:
     for name in ("contract", "receipt", "decision"):
         spec_bytes = (vault / "wire" / f"{name}.json").read_bytes()
         assert spec_bytes == (REPO / "conformance" / "wire" / f"{name}.json").read_bytes()
+        schema = f"dhrithi-{name}-v1.schema.json"
+        spec_schema = (vault / "schemas" / schema).read_bytes()
+        assert spec_schema == (REPO / "python" / "dhrithi" / "schemas" / schema).read_bytes()

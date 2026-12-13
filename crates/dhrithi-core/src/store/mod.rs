@@ -280,6 +280,29 @@ pub trait EvidenceStore: Send + Sync {
         let _ = f;
         Err(ledger_unsupported())
     }
+
+    /// The stored capability-binding result for `run_id` in this store's scope, without executing
+    /// anything. A SQLite store that has never stored a run result answers `None` without
+    /// migrating (a read never writes).
+    fn run_get(&self, run_id: &str) -> Result<Option<RunRow>> {
+        let _ = run_id;
+        Err(runs_unsupported())
+    }
+
+    /// Return the stored run for `run_id`, or run `exec` (which returns the canonical result
+    /// text), store its result and return it, atomically: concurrent callers in any thread or
+    /// process execute at most once per run ID. The flag is true when this call executed. In
+    /// SQLite this is the first write that needs store format 3, so it applies the pending
+    /// migrations in the same immediate transaction.
+    fn run_execute_once(
+        &self,
+        run_id: &str,
+        request_sha256: &str,
+        exec: &mut dyn FnMut() -> Result<String>,
+    ) -> Result<(RunRow, bool)> {
+        let _ = (run_id, request_sha256, exec);
+        Err(runs_unsupported())
+    }
 }
 
 /// Classify a delivery against the existing logical event, if any.
@@ -355,6 +378,25 @@ pub enum BatchDone {
     Imported(Imported),
     /// The stored rejection.
     Rejected(Rejection),
+}
+
+/// One stored capability-binding run: the digest of the request that produced it and the
+/// canonical result text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunRow {
+    /// SHA-256 of the canonical request.
+    pub request_sha256: String,
+    /// Canonical JSON text of the result document.
+    pub result: String,
+}
+
+/// The error for a store without binding-run persistence.
+pub fn runs_unsupported() -> Error {
+    Error::at(
+        Code::StoreFailure,
+        "$",
+        "this store does not keep capability-binding run results",
+    )
 }
 
 /// The error a store without a budget ledger returns.

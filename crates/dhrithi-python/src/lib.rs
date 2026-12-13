@@ -8,6 +8,7 @@ use dhrithi_core::store::sqlite::SqliteStore;
 use dhrithi_core::store::EvidenceStore;
 use pyo3::prelude::*;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Package version (from the Cargo workspace).
 #[pyfunction]
@@ -110,7 +111,7 @@ impl Store {
     }
 }
 
-// --- signals (Stage B) ---
+// Observation windows, SLO evaluation, capability binding and regression cases.
 
 /// Run one stateless signals operation (`obs_window`, `slo_window`, `bind`, ...) on JSON text.
 #[pyfunction]
@@ -130,10 +131,13 @@ fn review_oracle(py: Python<'_>, book: &str, review: &str) -> String {
     py.detach(|| dhrithi_core::signals_api::review_oracle(book, review))
 }
 
-/// In-memory run-ID ledger for capability binding: executes at most once per run ID.
+/// Run-ID ledger for capability binding: executes at most once per run ID. A call without a store
+/// uses the in-process results; a call with one keeps results in that evidence store (persistent
+/// for SQLite). `executions` counts the executions performed through this ledger.
 #[pyclass(frozen, module = "dhrithi._native")]
 struct BindingLedger {
-    inner: dhrithi_core::bind::MemoryLedger,
+    memory: dhrithi_core::bind::MemoryLedger,
+    executions: AtomicU64,
 }
 
 #[pymethods]
@@ -141,22 +145,56 @@ impl BindingLedger {
     #[new]
     fn new() -> Self {
         BindingLedger {
-            inner: dhrithi_core::bind::MemoryLedger::new(),
+            memory: dhrithi_core::bind::MemoryLedger::new(),
+            executions: AtomicU64::new(0),
         }
     }
 
-    fn bind(&self, py: Python<'_>, run_id: &str, request: &str) -> String {
-        py.detach(|| dhrithi_core::signals_api::bind_run(&self.inner, run_id, request))
+    #[pyo3(signature = (run_id, request, store=None))]
+    fn bind(
+        &self,
+        py: Python<'_>,
+        run_id: &str,
+        request: &str,
+        store: Option<&Bound<'_, Store>>,
+    ) -> String {
+        match store {
+            None => py.detach(|| {
+                let out = dhrithi_core::signals_api::bind_run(&self.memory, run_id, request);
+                self.executions.store(
+                    dhrithi_core::bind::ResultLedger::executions(&self.memory),
+                    Ordering::Relaxed,
+                );
+                out
+            }),
+            Some(s) => {
+                let inner: &dyn EvidenceStore = s.get().inner.as_ref();
+                py.detach(|| {
+                    dhrithi_core::signals_api::bind_run_in_store(
+                        inner,
+                        &self.executions,
+                        run_id,
+                        request,
+                    )
+                })
+            }
+        }
     }
 
-    fn result(&self, py: Python<'_>, run_id: &str) -> String {
-        py.detach(|| dhrithi_core::signals_api::bind_result(&self.inner, run_id))
+    #[pyo3(signature = (run_id, store=None))]
+    fn result(&self, py: Python<'_>, run_id: &str, store: Option<&Bound<'_, Store>>) -> String {
+        match store {
+            None => py.detach(|| dhrithi_core::signals_api::bind_result(&self.memory, run_id)),
+            Some(s) => {
+                let inner: &dyn EvidenceStore = s.get().inner.as_ref();
+                py.detach(|| dhrithi_core::signals_api::bind_result_in_store(inner, run_id))
+            }
+        }
     }
 
     #[getter]
     fn executions(&self) -> u64 {
-        use dhrithi_core::bind::ResultLedger;
-        self.inner.executions()
+        self.executions.load(Ordering::Relaxed)
     }
 }
 
@@ -181,11 +219,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(evaluate_admission, m)?)?;
     m.add_function(wrap_pyfunction!(aggregate_verdict, m)?)?;
     m.add_class::<Store>()?;
-    // --- ledger (Stage B) ---
     ledger::register(m)?;
-    register_signals(m)?; // signals (Stage B)
+    register_signals(m)?;
     Ok(())
 }
 
-// --- ledger (Stage B) ---
+// Bytes and batch entry points, the budget ledger and the evidence verifier.
 mod ledger;

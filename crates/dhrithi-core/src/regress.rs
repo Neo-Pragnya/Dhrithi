@@ -928,6 +928,13 @@ pub fn evaluate_case(v: &Value) -> Result<Value> {
 /// Run an evaluation manifest (`dhrithi.evaluation-manifest/1`).
 pub fn evaluate_manifest(v: &Value) -> Result<Value> {
     require_schema(v, MANIFEST_SCHEMA)?;
+    evaluate_manifest_digested(v, &content_digest(v)?)
+}
+
+/// [`evaluate_manifest`] with the manifest's content digest already known (computed in one pass
+/// from the manifest text by the JSON entry points).
+pub fn evaluate_manifest_digested(v: &Value, manifest_sha256: &str) -> Result<Value> {
+    require_schema(v, MANIFEST_SCHEMA)?;
     let mut is = Vec::new();
     let o = Obj::open(
         v,
@@ -1003,7 +1010,7 @@ pub fn evaluate_manifest(v: &Value) -> Result<Value> {
         ("evaluator_version", ev.into()),
         ("dataset_version", dv.into()),
         ("code_revision", cr.into()),
-        ("manifest_sha256", content_digest(v)?.into()),
+        ("manifest_sha256", manifest_sha256.into()),
         ("entries", Value::Array(results)),
         ("status", summary.status.as_str().into()),
         ("expectation_failed", summary.failed.into()),

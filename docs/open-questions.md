@@ -53,12 +53,12 @@ Upper bounds only. **Open**: lower bounds and equality, which the v1 contract pr
 
 <!-- --- ledger (Stage B) --- -->
 
-## 9. When the SQLite store moves to format 2
+## 9. When the SQLite store moves to a newer format
 
-**Now**: migration 2 (the budget ledger tables) runs on the first ledger call, inside that call's `BEGIN IMMEDIATE`
-transaction, not when the store is opened. A store that never uses the ledger stays at format 1, which 0.1.0
-readers open. **Open**: whether opening should always migrate to the newest format, which is simpler but makes
-every store unreadable by 0.1.0 once a newer build has opened it.
+**Decided**: a new file is created at format 1. The budget-ledger tables (format 2) and the binding-run
+table (format 3) are added together by the first call that needs either — a budget-ledger call or the
+first stored capability-binding result — inside that call's `BEGIN IMMEDIATE` transaction, never at
+open and never on a read. A store that never uses them stays at format 1, which every 0.1.0 build opens.
 
 ## 10. Non-UTF-8 deliveries in a batch import
 
@@ -92,8 +92,9 @@ window's start reading is old by construction. **Open**: whether a profile shoul
 
 ## 15. Alert threshold boundary
 
-**Now**: a window breaches when `threshold <= burn_rate` (the threshold itself
-fires). **Open**: whether policies need a strict form.
+**Decided**: inclusive. A window breaches when `threshold <= burn_rate`, so a burn rate equal to the
+threshold fires; the result says so in `breach_rule`. A strict form would need a new policy field under
+a new schema version.
 
 ## 16. Experiment misses
 
@@ -102,8 +103,10 @@ fires). **Open**: whether policies need a strict form.
 
 ## 17. Binding registry persistence
 
-**Now**: run-ID results are kept in memory behind the `ResultLedger`
-trait. **Open**: whether they belong in the persistent evidence store.
+**Decided**: `BindingRegistry()` keeps run results in process (the default). `BindingRegistry(store)`
+keeps them in the evidence store's scope, persistent for SQLite (store format 3), so a read-only
+retrieval by run ID survives a restart and the once-per-run-ID rule holds across processes.
+**Open**: retention — stored run results are never pruned.
 
 ## 18. Reset that ends above the start
 

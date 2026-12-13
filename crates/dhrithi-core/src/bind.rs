@@ -8,13 +8,15 @@
 //!
 //! [`bind_run`] and [`run_result`] give run-ID idempotence over a small [`ResultLedger`] trait:
 //! the first call for a run executes and stores; later reads return the stored result without a
-//! second execution. [`MemoryLedger`] is the in-memory implementation (Stage B keeps this out of the
-//! persistent store).
+//! second execution. [`MemoryLedger`] keeps results in process; [`StoreLedger`] keeps them in an
+//! evidence store (persistent in SQLite, so a result retrieved by run ID survives a restart).
 
 use crate::error::{Code, Error, Issue, Result};
-use crate::json::{content_digest, obj, Value};
+use crate::json::{self, content_digest, obj, Limits, Value};
 use crate::signals::{finish, reasons_value, require_schema, Obj, Reason};
+use crate::store::EvidenceStore;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Request schema of [`bind`].
@@ -52,6 +54,13 @@ struct Operation<'a> {
 
 /// Evaluate a binding request: one binding per grant.
 pub fn bind(v: &Value) -> Result<Value> {
+    require_schema(v, REQUEST_SCHEMA)?;
+    bind_digested(v, &content_digest(v)?)
+}
+
+/// [`bind`] with the request's content digest already known (computed in one pass from the
+/// request text by the JSON entry points, so the request is never serialized again).
+pub fn bind_digested(v: &Value, request_sha256: &str) -> Result<Value> {
     require_schema(v, REQUEST_SCHEMA)?;
     let mut is: Vec<Issue> = Vec::new();
     let o = Obj::open(
@@ -337,7 +346,7 @@ pub fn bind(v: &Value) -> Result<Value> {
         ),
         ("deployment_id", deployment.into()),
         ("supported_majors", supported_v),
-        ("request_sha256", content_digest(v)?.into()),
+        ("request_sha256", request_sha256.into()),
         ("bindings", Value::Array(bindings)),
     ]))
 }
@@ -354,7 +363,7 @@ pub struct StoredRun {
 }
 
 /// Where run results live. `execute_once` must run `exec` at most once per run ID, even when
-/// callers race; Stage B ships only [`MemoryLedger`].
+/// callers race: [`MemoryLedger`] in process, [`StoreLedger`] in an evidence store.
 pub trait ResultLedger: Send + Sync {
     /// The stored result for `run_id`, without executing anything.
     fn get(&self, run_id: &str) -> Option<StoredRun>;
@@ -424,6 +433,69 @@ impl ResultLedger for MemoryLedger {
     }
 }
 
+/// A ledger over an evidence store: run results live in the store's scope (tenant and deployment)
+/// and, for SQLite, survive a restart. `executions` counts the executions performed through this
+/// ledger value.
+pub struct StoreLedger<'a> {
+    store: &'a dyn EvidenceStore,
+    executions: &'a AtomicU64,
+}
+
+impl<'a> StoreLedger<'a> {
+    /// A ledger over `store`, counting executions in `executions`.
+    pub fn new(store: &'a dyn EvidenceStore, executions: &'a AtomicU64) -> StoreLedger<'a> {
+        StoreLedger { store, executions }
+    }
+}
+
+fn stored_run(row: crate::store::RunRow) -> Result<StoredRun> {
+    Ok(StoredRun {
+        result: Arc::new(json::parse_with(&row.result, Limits::BATCH)?),
+        request_sha256: row.request_sha256,
+    })
+}
+
+impl ResultLedger for StoreLedger<'_> {
+    fn get(&self, run_id: &str) -> Option<StoredRun> {
+        self.store
+            .run_get(run_id)
+            .ok()
+            .flatten()
+            .and_then(|row| stored_run(row).ok())
+    }
+
+    fn execute_once(
+        &self,
+        run_id: &str,
+        request_sha256: &str,
+        exec: &mut dyn FnMut() -> Result<Value>,
+    ) -> Result<(StoredRun, bool)> {
+        let (row, executed) = self
+            .store
+            .run_execute_once(run_id, request_sha256, &mut || {
+                exec().map(|v| json::to_string(&v))
+            })?;
+        if executed {
+            self.executions.fetch_add(1, Ordering::Relaxed);
+        }
+        Ok((stored_run(row)?, executed))
+    }
+
+    fn executions(&self) -> u64 {
+        self.executions.load(Ordering::Relaxed)
+    }
+}
+
+/// Read-only retrieval by run ID through a store, reporting a store failure as an error (the
+/// [`ResultLedger::get`] form cannot).
+pub fn store_run_result(store: &dyn EvidenceStore, run_id: &str) -> Result<Value> {
+    check_run_id(run_id)?;
+    Ok(match store.run_get(run_id)? {
+        None => Value::Null,
+        Some(row) => run_value(run_id, "stored", &stored_run(row)?),
+    })
+}
+
 fn check_run_id(run_id: &str) -> Result<()> {
     if crate::wire::is_identifier(run_id) {
         Ok(())
@@ -449,10 +521,21 @@ fn run_value(run_id: &str, outcome: &str, s: &StoredRun) -> Value {
 /// same request returns it (`replayed`) without executing; a repeat with a different request
 /// returns the stored result as `run_id_conflict`.
 pub fn bind_run(ledger: &dyn ResultLedger, run_id: &str, request: &Value) -> Result<Value> {
+    require_schema(request, REQUEST_SCHEMA)?;
+    bind_run_digested(ledger, run_id, request, &content_digest(request)?)
+}
+
+/// [`bind_run`] with the request's content digest already known.
+pub fn bind_run_digested(
+    ledger: &dyn ResultLedger,
+    run_id: &str,
+    request: &Value,
+    sha: &str,
+) -> Result<Value> {
     check_run_id(run_id)?;
     require_schema(request, REQUEST_SCHEMA)?;
-    let sha = content_digest(request)?;
-    let (stored, executed) = ledger.execute_once(run_id, &sha, &mut || bind(request))?;
+    let (stored, executed) =
+        ledger.execute_once(run_id, sha, &mut || bind_digested(request, sha))?;
     let outcome = if executed {
         "executed"
     } else if stored.request_sha256 == sha {

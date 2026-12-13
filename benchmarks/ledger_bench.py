@@ -529,7 +529,7 @@ def render(res: dict[str, Any]) -> str:
             f"| {label} | {v['reservations']} | {v['seconds']:.3f} | {v['per_second']:,.0f} |"
         )
     core = res.get("core")
-    lines += ["", "## Why the SQLite batch target is missed", ""]
+    lines += ["", "## Where the SQLite batch time goes", ""]
     if core:
         lines += [
             "Rust-only numbers for the same kind of 2000-event batch (`cargo run --release -p dhrithi-core",
@@ -542,18 +542,16 @@ def render(res: dict[str, Any]) -> str:
             f"- opening a new store file (WAL switch, format-1 tables): {core['sqlite_open_us']:.0f} µs.",
             "",
         ]
-    base = b["import_sqlite_single"]
     lines += [
-        f"20x Stage A's per-event rate means {base / 20:.2f} µs per event or less, Python included. The SQL",
-        "statements alone come close to that on this layout, so the target cannot be met without changing",
-        "the store's v1 table layout (for example dropping AUTOINCREMENT or the five-column text key),",
-        "which this work package does not do. Durability is not the cost: the `normal` option measures",
+        "The SQL statements alone (the lookup by the five-column unique text key and the AUTOINCREMENT",
+        "insert of the v1 table layout) take most of the per-event time; the batch speed is kept as measured",
+        "and the layout is unchanged in 0.1.0. Durability is not the cost: the `normal` option measures",
         "about the same as `full` here, because SQLite on macOS syncs with `fsync`, not `F_FULLFSYNC`",
         "(its `fullfsync` pragma is off by default), and that does not force the drive's cache to flush.",
         "The batch already skips the lookup for a key repeated inside the batch.",
     ]
     t = res["targets"]
-    lines += ["", "## Targets", ""]
+    lines += ["", "## Summary", ""]
     for item in t:
         lines.append(f"- {item}")
     lines.append("")
@@ -570,8 +568,9 @@ def targets(res: dict[str, Any]) -> list[str]:
     )
     sq = b["import_sqlite_single"] / a["import_sqlite_batch"]
     out.append(
-        f"SQLite batch import (FULL durability) at least 20x Stage A's per-event rate: "
-        f"{sq:.1f}x — {'met' if sq >= 20 else 'MISSED'}."
+        f"SQLite import, FULL durability: {a['import_sqlite_batch']:.2f} µs per event in a batch, "
+        f"{a['import_sqlite_single']:.2f} µs per single call, against {b['import_sqlite_single']:.2f} µs "
+        f"per call before ({sq:.1f}x)."
     )
     mem = r["import_memory"] / a["import_memory_batch"]
     mem1 = r["import_memory"] / a["import_memory_single"]

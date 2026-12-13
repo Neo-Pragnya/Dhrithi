@@ -64,6 +64,18 @@ def test_dhr_slo_ac03_short_clears_long_breaches_both_policy_clears() -> None:
     assert d.to_json()["schema"] == "dhrithi.slo-alert-result/1"
 
 
+def test_alert_breach_is_inclusive_at_the_threshold() -> None:
+    """A burn rate equal to the threshold fires (144 bad of 10000 at 99.9% burns at exactly 14.4)."""
+    at = dhrithi.evaluate_alert(slo_alert("both", (10000, 144), (10000, 144)))
+    assert at.short.burn_rate is not None and at.short.burn_rate.decimal == "14.4"
+    assert (at.short_breach, at.long_breach) == (True, True)
+    assert at.condition is AlertCondition.FIRING
+    assert at.raw["policy"]["breach_rule"] == "threshold <= burn_rate"
+    below = dhrithi.evaluate_alert(slo_alert("both", (10000, 143), (10000, 143)))
+    assert (below.short_breach, below.long_breach) == (False, False)
+    assert below.condition is AlertCondition.CLEAR
+
+
 def test_dhr_slo_ac04_aborted_experiment_reports_exposed_cohort_and_reason() -> None:
     e = dhrithi.evaluate_experiment(slo_experiment())
     assert e.status is ExperimentStatus.ABORTED

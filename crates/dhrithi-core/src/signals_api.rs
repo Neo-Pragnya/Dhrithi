@@ -1,15 +1,19 @@
-//! JSON-text entry points for the Stage B signal modules (`DHR-OBS`, `DHR-SLO`, `DHR-BIND`,
+//! JSON-text entry points for the signal modules (`DHR-OBS`, `DHR-SLO`, `DHR-BIND`,
 //! `DHR-REGRESS`). Same envelope as [`crate::api`]: `{"ok": true, "result": ...}` or
 //! `{"ok": false, "error": {...}}`.
 //!
 //! [`run`] takes an operation name and one JSON document; [`dispatch`] picks the operation from
-//! the document's `schema`. Both parse the document once with the strict reader.
+//! the document's `schema`. Both parse the document once with the strict reader; an operation whose
+//! result carries the digest of its whole input (binding, evaluation manifest) takes that digest
+//! from the shared one-pass canonicalizer over the same text instead of serializing the tree again.
 
 use crate::api::envelope;
-use crate::bind::{self, ResultLedger};
+use crate::bind::{self, ResultLedger, StoreLedger};
 use crate::error::{Code, Error, Result};
 use crate::json::{self, Limits, Value};
+use crate::store::EvidenceStore;
 use crate::{obs, regress, slo};
+use std::sync::atomic::AtomicU64;
 
 /// Every stateless operation: (operation name, request schema).
 pub const OPERATIONS: &[(&str, &str)] = &[
@@ -51,9 +55,30 @@ fn call(operation: &str, v: &Value) -> Result<Value> {
     }
 }
 
+/// The content digest of a whole request document, from its text in one pass.
+fn text_digest(text: &str) -> Result<String> {
+    json::digest_text(text.as_bytes(), Limits::BATCH)
+}
+
+/// Parse `text` and run `operation`, digesting the text once where the result needs it.
+fn call_text(operation: &str, text: &str) -> Result<Value> {
+    let v = json::parse_with(text, Limits::BATCH)?;
+    match operation {
+        "bind" if v.get("schema").and_then(Value::as_str) == Some(bind::REQUEST_SCHEMA) => {
+            bind::bind_digested(&v, &text_digest(text)?)
+        }
+        "regress_manifest"
+            if v.get("schema").and_then(Value::as_str) == Some(regress::MANIFEST_SCHEMA) =>
+        {
+            regress::evaluate_manifest_digested(&v, &text_digest(text)?)
+        }
+        _ => call(operation, &v),
+    }
+}
+
 /// Run one named operation on a JSON document.
 pub fn run(operation: &str, text: &str) -> String {
-    envelope(json::parse_with(text, Limits::BATCH).and_then(|v| call(operation, &v)))
+    envelope(call_text(operation, text))
 }
 
 /// The operation for a request schema, if any.
@@ -69,6 +94,7 @@ pub fn dispatch(text: &str) -> String {
     envelope(json::parse_with(text, Limits::BATCH).and_then(|v| {
         let schema = v.get("schema").and_then(Value::as_str).unwrap_or("");
         match operation_for(schema) {
+            Some(op @ ("bind" | "regress_manifest")) => call_text(op, text),
             Some(op) => call(op, &v),
             None => Err(Error::at(
                 Code::UnsupportedMajor,
@@ -94,9 +120,29 @@ pub fn review_oracle(book: &str, review: &str) -> String {
 
 /// Bind under a run ID through a ledger (executes at most once per run ID).
 pub fn bind_run(ledger: &dyn ResultLedger, run_id: &str, request: &str) -> String {
-    envelope(
-        json::parse_with(request, Limits::BATCH).and_then(|v| bind::bind_run(ledger, run_id, &v)),
-    )
+    envelope(json::parse_with(request, Limits::BATCH).and_then(|v| {
+        if v.get("schema").and_then(Value::as_str) == Some(bind::REQUEST_SCHEMA) {
+            bind::bind_run_digested(ledger, run_id, &v, &text_digest(request)?)
+        } else {
+            bind::bind_run(ledger, run_id, &v)
+        }
+    }))
+}
+
+/// Bind under a run ID with the result kept in an evidence store (persistent for SQLite).
+/// `executions` counts the executions performed through the caller's registry.
+pub fn bind_run_in_store(
+    store: &dyn EvidenceStore,
+    executions: &AtomicU64,
+    run_id: &str,
+    request: &str,
+) -> String {
+    bind_run(&StoreLedger::new(store, executions), run_id, request)
+}
+
+/// Read-only result retrieval by run ID from an evidence store (never executes, never migrates).
+pub fn bind_result_in_store(store: &dyn EvidenceStore, run_id: &str) -> String {
+    envelope(bind::store_run_result(store, run_id))
 }
 
 /// Read-only result retrieval by run ID (never executes).

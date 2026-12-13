@@ -11,7 +11,7 @@ A binding joins five inputs and reports, for each grant, whether the pinned capa
 | Function | Request → result | CLI |
 | --- | --- | --- |
 | `bind_capability(request)` | `dhrithi.bind-request/1` → `dhrithi.bind-result/1` | `dhrithi bind FILE` (exit 0 all bound, 1 a rejection, 3 unresolved) |
-| `BindingRegistry().bind(run_id, request)` / `.result(run_id)` / `.executions` | the same documents, under a run ID | (in-process only) |
+| `BindingRegistry(store=None).bind(run_id, request)` / `.result(run_id)` / `.executions` | the same documents, under a run ID | (Python API only) |
 
 ```json
 {"schema": "dhrithi.bind-request/1",
@@ -64,9 +64,19 @@ mandatory scope, only the second binding is rejected, and the reason names the m
 
 Racing callers execute once.
 
-The registry is in memory (the `ResultLedger` trait in the core, with an in-memory implementation),
-so it ends with the process. It is deliberately not part of the persistent evidence store in this
-release.
+Where the results live:
+
+- **`BindingRegistry()`** (no store, the default) keeps them in this process; they end with it.
+- **`BindingRegistry(store)`** keeps them in that evidence store, in its tenant and deployment scope.
+  With `EvidenceStore.open(path, ...)` (SQLite) a stored result survives a restart, and the
+  once-per-run-ID rule holds across threads and processes (one immediate transaction per first
+  execution, primary key `(tenant, deployment_scope, run_id)` in the `binding_runs` table). With
+  `EvidenceStore.memory(...)` it behaves like the default but shares the store's scope.
+
+The first stored result moves a SQLite store to its newest format (format 3), the same way the first
+budget-ledger call does; opening a store or calling `result` never migrates it. A store that never
+binds under a run ID stays at format 1. Closing the store makes later registry calls raise
+`StoreError`.
 
 ## What this does not do
 

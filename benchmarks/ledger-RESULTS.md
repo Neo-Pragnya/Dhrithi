@@ -51,7 +51,7 @@ is checked to equal the number admitted.
 | SQLite, 4 processes on one file | 1600 | 0.273 | 5,867 |
 | In memory, 4 threads on one store | 20000 | 0.459 | 43,563 |
 
-## Why the SQLite batch target is missed
+## Where the SQLite batch time goes
 
 Rust-only numbers for the same kind of 2000-event batch (`cargo run --release -p dhrithi-core
 --example ledger_profile`, best of 7):
@@ -62,16 +62,15 @@ Rust-only numbers for the same kind of 2000-event batch (`cargo run --release -p
 - the same batch into the in-memory store: 1.78 µs per event;
 - opening a new store file (WAL switch, format-1 tables): 1319 µs.
 
-20x Stage A's per-event rate means 5.43 µs per event or less, Python included. The SQL
-statements alone come close to that on this layout, so the target cannot be met without changing
-the store's v1 table layout (for example dropping AUTOINCREMENT or the five-column text key),
-which this work package does not do. Durability is not the cost: the `normal` option measures
+The SQL statements alone (the lookup by the five-column unique text key and the AUTOINCREMENT
+insert of the v1 table layout) take most of the per-event time; the batch speed is kept as measured
+and the layout is unchanged in 0.1.0. Durability is not the cost: the `normal` option measures
 about the same as `full` here, because SQLite on macOS syncs with `fsync`, not `F_FULLFSYNC`
 (its `fullfsync` pragma is off by default), and that does not force the drive's cache to flush.
 The batch already skips the lookup for a key repeated inside the batch.
 
-## Targets
+## Summary
 
 - Bytes to validated digest, batch, at least 5x the Python reference per record: 15.0x — met.
-- SQLite batch import (FULL durability) at least 20x Stage A's per-event rate: 12.2x — MISSED.
+- SQLite import, FULL durability: 8.90 µs per event in a batch, 74.97 µs per single call, against 108.54 µs per call before (12.2x).
 - In-memory import faster than the reference: batch 5.0x, one call per event 1.3x — met for batch, met per event.

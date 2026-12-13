@@ -306,7 +306,7 @@ SIGNALS_ROWS: list[tuple[str, str, bool, str, str]] = [
         "DHR-BIND-AC03",
         True,
         "pass",
-        f"{SYNTH} Persistence: the run ledger is in memory and ends with the process (not in the evidence store).",
+        f"{SYNTH} Retention of stored run results (never pruned); the SQLite proof is one machine and a local file system.",
     ),
     (
         "DHR-REGRESS",

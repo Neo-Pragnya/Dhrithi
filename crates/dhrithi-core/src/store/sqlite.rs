@@ -1,6 +1,7 @@
 //! Persistent evidence store in one embedded SQLite file.
 //!
-//! On-disk layout (store format 1; format 2 adds the budget ledger tables, see below):
+//! On-disk layout (store format 1; formats 2 and 3 add the budget ledger and binding-run tables,
+//! see below):
 //!
 //! | table | purpose |
 //! |---|---|
@@ -19,13 +20,18 @@
 //! `budget_leases` (highest fencing epoch per lease), `budget_reservations` (one row per action
 //! key, with its decision and settlement state; `UNIQUE(tenant, deployment_scope, run_id,
 //! action_key)`) and `budget_events` (an audit row for every ledger operation, refused ones
-//! included). It is applied inside the first ledger transaction, not at open, so a store that never
-//! uses the ledger keeps format 1.
+//! included). Format 3 (`DHR-BIND`) adds `binding_runs` (one stored capability-binding result per
+//! run ID, with the digest of the request that produced it; primary key `(tenant,
+//! deployment_scope, run_id)`).
+//!
+//! Formats 2 and 3 are applied together inside the first transaction that needs either (a budget
+//! ledger call or the first stored binding result), not at open, so a store that never uses them
+//! keeps format 1 and stays readable by a build that only knows format 1.
 
 use super::{
     classify, BatchDone, BatchOp, ConflictRecord, Durability, EventKey, EvidenceStore,
     ImportStatus, Imported, LeaseRow, LedgerEvent, LedgerRow, LedgerTx, Rejection, ReservationRow,
-    Scope, StoredEvent,
+    RunRow, Scope, StoredEvent,
 };
 use crate::error::{Code, Error, Result};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
@@ -126,11 +132,21 @@ const MIGRATIONS: &[&str] = &[
         request_sha256   TEXT,
         detail           TEXT    NOT NULL
      );",
+    // 3: capability-binding run results (DHR-BIND), applied with the budget tables on the first
+    // operation that needs either
+    "CREATE TABLE binding_runs (
+        tenant           TEXT    NOT NULL,
+        deployment_scope TEXT    NOT NULL,
+        run_id           TEXT    NOT NULL,
+        request_sha256   TEXT    NOT NULL,
+        result           TEXT    NOT NULL,
+        PRIMARY KEY (tenant, deployment_scope, run_id)
+     );",
 ];
 
-/// The format a newly opened store is migrated to. Later migrations (the budget ledger) are
-/// applied by the first operation that needs them, so a store that never uses the ledger stays
-/// readable by a build that only knows format 1.
+/// The format a newly opened store is migrated to. Later migrations (the budget ledger and the
+/// binding-run table) are applied by the first operation that needs them, so a store that never
+/// uses them stays readable by a build that only knows format 1.
 const BASE_FORMAT: i64 = 1;
 
 /// The store format this build writes and reads.
@@ -590,15 +606,7 @@ impl EvidenceStore for SqliteStore {
         let tx = conn
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(fail)?;
-        let version = current_version(&tx)?;
-        if version > FORMAT_VERSION {
-            return Err(Error::at(
-                Code::StoreFormatUnsupported,
-                "$",
-                format!("store format {version} is newer than this build's {FORMAT_VERSION}"),
-            ));
-        }
-        migrate_to(&tx, version, FORMAT_VERSION)?;
+        upgrade(&tx)?;
         {
             let mut ltx = SqliteTx {
                 tx: &tx,
@@ -610,6 +618,77 @@ impl EvidenceStore for SqliteStore {
         // Dropping `tx` without commit (on any error above) rolls everything back.
         tx.commit().map_err(fail)
     }
+
+    fn run_get(&self, run_id: &str) -> Result<Option<RunRow>> {
+        let conn = self.lock()?;
+        let (tenant, dep) = self.ns();
+        if current_version(&conn)? < RUNS_FORMAT {
+            return Ok(None);
+        }
+        find_run(&conn, tenant, dep, run_id)
+    }
+
+    fn run_execute_once(
+        &self,
+        run_id: &str,
+        request_sha256: &str,
+        exec: &mut dyn FnMut() -> Result<String>,
+    ) -> Result<(RunRow, bool)> {
+        let mut conn = self.lock()?;
+        let (tenant, dep) = self.ns();
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(fail)?;
+        upgrade(&tx)?;
+        if let Some(row) = find_run(&tx, tenant, dep, run_id)? {
+            return Ok((row, false));
+        }
+        let row = RunRow {
+            request_sha256: request_sha256.to_owned(),
+            result: exec()?,
+        };
+        tx.execute(
+            "INSERT INTO binding_runs (tenant, deployment_scope, run_id, request_sha256, result)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![tenant, dep, run_id, row.request_sha256, row.result],
+        )
+        .map_err(fail)?;
+        tx.commit().map_err(fail)?;
+        Ok((row, true))
+    }
+}
+
+/// The first format that has the `binding_runs` table.
+const RUNS_FORMAT: i64 = 3;
+
+/// Bring the file to this build's format inside the caller's immediate transaction, refusing a
+/// newer one. Used by every operation that needs a table beyond format 1.
+fn upgrade(tx: &Connection) -> Result<()> {
+    let version = current_version(tx)?;
+    if version > FORMAT_VERSION {
+        return Err(Error::at(
+            Code::StoreFormatUnsupported,
+            "$",
+            format!("store format {version} is newer than this build's {FORMAT_VERSION}"),
+        ));
+    }
+    migrate_to(tx, version, FORMAT_VERSION)
+}
+
+fn find_run(conn: &Connection, tenant: &str, dep: &str, run_id: &str) -> Result<Option<RunRow>> {
+    conn.prepare_cached(
+        "SELECT request_sha256, result FROM binding_runs
+         WHERE tenant = ?1 AND deployment_scope = ?2 AND run_id = ?3",
+    )
+    .map_err(fail)?
+    .query_row(params![tenant, dep, run_id], |r| {
+        Ok(RunRow {
+            request_sha256: r.get(0)?,
+            result: r.get(1)?,
+        })
+    })
+    .optional()
+    .map_err(fail)
 }
 
 /// The ledger transaction over one immediate SQLite transaction.

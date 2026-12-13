@@ -3,7 +3,8 @@
 
 use super::{
     classify, BatchDone, BatchOp, ConflictRecord, EventKey, EvidenceStore, ImportStatus, Imported,
-    LeaseRow, LedgerEvent, LedgerRow, LedgerTx, Rejection, ReservationRow, Scope, StoredEvent,
+    LeaseRow, LedgerEvent, LedgerRow, LedgerTx, Rejection, ReservationRow, RunRow, Scope,
+    StoredEvent,
 };
 use crate::error::{Code, Error, Result};
 use std::collections::BTreeMap;
@@ -24,6 +25,8 @@ pub struct MemoryState {
     reservations: BTreeMap<(String, String, String, String), ReservationRow>,
     ledger_events: Vec<(String, String, LedgerEvent)>,
     next_reservation: i64,
+    // capability-binding run results, keyed by (tenant, deployment scope, run)
+    runs: BTreeMap<(String, String, String), RunRow>,
 }
 
 /// An in-memory store handle.
@@ -229,6 +232,40 @@ impl EvidenceStore for MemoryStore {
             }
         }
         r
+    }
+
+    fn run_get(&self, run_id: &str) -> Result<Option<RunRow>> {
+        let st = self.lock()?;
+        Ok(st.runs.get(&self.run_key(run_id)).cloned())
+    }
+
+    fn run_execute_once(
+        &self,
+        run_id: &str,
+        request_sha256: &str,
+        exec: &mut dyn FnMut() -> Result<String>,
+    ) -> Result<(RunRow, bool)> {
+        let mut st = self.lock()?;
+        let key = self.run_key(run_id);
+        if let Some(row) = st.runs.get(&key) {
+            return Ok((row.clone(), false));
+        }
+        let row = RunRow {
+            request_sha256: request_sha256.to_owned(),
+            result: exec()?,
+        };
+        st.runs.insert(key, row.clone());
+        Ok((row, true))
+    }
+}
+
+impl MemoryStore {
+    fn run_key(&self, run_id: &str) -> (String, String, String) {
+        (
+            self.scope.tenant.clone(),
+            self.scope.deployment_scope().to_owned(),
+            run_id.to_owned(),
+        )
     }
 }
 

@@ -12,8 +12,11 @@ unexport CONDA_PREFIX
 VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 PY_MIN := $(shell sed -n 's/^requires-python = ">=\(.*\)"/\1/p' pyproject.toml | head -1)
 PYTHON := .venv/bin/python
-# The specification vault (read-only). The spec runner gate runs only when it is present.
-SPEC_VAULT ?= $(CURDIR)/../SAMYA-Dhrithi-workbench/spec-vault/Ananke-Tensegrity
+# The specification vault (read-only; not part of this repository). Set SPEC_VAULT to the folder holding
+# Specs/ and Lab/ to also run the specification's own runner and the byte comparison with the vendored
+# copies. Unset, those two steps are skipped and everything in conformance/ still runs.
+SPEC_VAULT ?=
+export SPEC_VAULT
 SUITES := coverage decision redelivery verdict
 # The wheel this machine can install, for scan-dist (dist/ may hold every platform's wheel)
 HOST_WHEEL_TAG := $(if $(filter Darwin,$(shell uname -s)),macosx,manylinux*_$(shell uname -m))
@@ -66,14 +69,16 @@ conformance:
 	$(PYTHON) conformance/run.py --schemas
 # The specification's own runner, four suites, through the adapter (skipped when the vault is absent)
 conformance-spec:
-	@if [ -f "$(SPEC_VAULT)/Lab/check_specs.py" ]; then \
+	@if [ -z "$(SPEC_VAULT)" ]; then \
+	  echo "SPEC_VAULT is not set; skipping the specification runner (the vendored vectors in conformance/ still run)"; \
+	elif [ -f "$(SPEC_VAULT)/Lab/check_specs.py" ]; then \
 	  for s in $(SUITES); do \
 	    out=$$($(PYTHON) "$(SPEC_VAULT)/Lab/check_specs.py" --suite $$s --adapter $(CURDIR)/conformance/adapter.py) || exit 1; \
 	    echo "spec runner: $$(echo "$$out" | tr -d ' \n')"; done; \
 	  if $(PYTHON) -c 'import jsonschema' 2>/dev/null; then \
 	    $(PYTHON) "$(SPEC_VAULT)/Lab/check_specs.py" --schemas >/dev/null && echo "spec runner --schemas: pass" || exit 1; \
 	  else echo "spec runner --schemas: skipped (jsonschema not installed in this environment)"; fi; \
-	else echo "spec vault not found at $(SPEC_VAULT); skipping the specification runner"; fi
+	else echo "SPEC_VAULT=$(SPEC_VAULT) has no Lab/check_specs.py" >&2; exit 1; fi
 
 traceability:
 	$(PYTHON) scripts/traceability.py --check
@@ -153,9 +158,9 @@ conformance-wheel:
 # ── Benchmarks ───────────────────────────────────────────────────────────────────────────────────────────────
 # Rebuilds the extension in release mode first; writes benchmarks/results.json and benchmarks/RESULTS.md
 bench:
+	@test -n "$(SPEC_VAULT)" || { echo "make bench needs SPEC_VAULT (the reference functions live in the vault)"; exit 1; }
 	VIRTUAL_ENV=$(CURDIR)/.venv .venv/bin/maturin develop -q --uv --release
 	$(PYTHON) benchmarks/bench.py --spec-vault "$(SPEC_VAULT)"
-# --- signals (Stage B) ---
 .PHONY: bench-signals
 # Window projection and SLO evaluation against a pure-Python reference; writes benchmarks/signals-RESULTS.md
 bench-signals:

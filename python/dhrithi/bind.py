@@ -1,8 +1,9 @@
 """``DHR-BIND``: pinned capability binding with every rejection reason kept, and run-ID
 idempotent result retrieval.
 
-Every rule runs in the Rust core; this module converts arguments and results. The run ledger is
-in memory (it ends with the process); it is not part of the persistent evidence store.
+Every rule runs in the Rust core; this module converts arguments and results. Run results live in
+memory by default (they end with the process); given an evidence store, they live in that store,
+so a SQLite store keeps them across restarts.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from typing import Any
 from dhrithi import _native
 from dhrithi._bridge import result, to_text
 from dhrithi._signals import Request, call
+from dhrithi.api import EvidenceStore
 
 
 class BindStatus(StrEnum):
@@ -116,22 +118,35 @@ def _outcome(d: Mapping[str, Any]) -> RunOutcome:
 
 
 class BindingRegistry:
-    """Run-ID idempotent binding, in memory. ``bind`` executes at most once per run ID, even under
-    concurrent callers; ``result`` is read-only and never executes."""
+    """Run-ID idempotent binding. ``bind`` executes at most once per run ID, even under concurrent
+    callers; ``result`` is read-only and never executes.
 
-    def __init__(self) -> None:
+    With no ``store`` the results are kept in this process. With an :class:`EvidenceStore` they are
+    kept in that store, in its tenant and deployment scope: for a SQLite store they survive a
+    restart and the once-per-run-ID rule holds across processes. The first stored result moves a
+    SQLite store to its newest format (as the first budget-ledger call does); ``result`` on a store
+    that has never stored one returns None without writing. Closing the store makes later calls
+    raise :class:`~dhrithi.errors.StoreError`.
+    """
+
+    def __init__(self, store: EvidenceStore | None = None) -> None:
         self._ledger = _native.BindingLedger()
+        self._store = store
+
+    def _native_store(self) -> _native.Store | None:
+        return None if self._store is None else self._store.native
 
     def bind(self, run_id: str, request: Request) -> RunOutcome:
         """Bind under ``run_id`` (executes only the first time)."""
-        return _outcome(result(self._ledger.bind(run_id, to_text(request))))
+        text = to_text(request)
+        return _outcome(result(self._ledger.bind(run_id, text, self._native_store())))
 
     def result(self, run_id: str) -> RunOutcome | None:
         """The stored result for ``run_id``, or None. Never executes a binding."""
-        d = result(self._ledger.result(run_id))
+        d = result(self._ledger.result(run_id, self._native_store()))
         return None if d is None else _outcome(d)
 
     @property
     def executions(self) -> int:
-        """How many bindings this registry has executed."""
+        """How many bindings this registry has executed (in this process)."""
         return self._ledger.executions

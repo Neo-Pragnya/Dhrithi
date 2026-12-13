@@ -10,7 +10,6 @@ use crate::error::{Code, Error, Issue, Result};
 use crate::json::{self, canonical_string, sha256_hex, Limits, Value};
 use crate::store::{BatchDone, BatchOp, EventKey, EvidenceStore, Imported, Rejection, Scope};
 use crate::wire::{self, Contract, Decision};
-use rayon::prelude::*;
 
 /// A bundle validated and digested once, for joining many events.
 #[derive(Debug, Clone)]
@@ -266,17 +265,8 @@ pub fn prepare(scope: &Scope, raw: &[u8], bundle: Option<&Result<JoinBundle>>) -
     }
 }
 
-/// Below this many records a batch is prepared on the calling thread.
-const PARALLEL_MIN: usize = 64;
-
-/// Run `f` over `items`, in parallel when the batch is large enough; order is kept.
-pub fn map_ordered<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync + Send) -> Vec<R> {
-    if items.len() < PARALLEL_MIN {
-        items.iter().map(f).collect()
-    } else {
-        items.par_iter().with_min_len(16).map(f).collect()
-    }
-}
+/// Run `f` over `items` in input order, in parallel for a large batch (see [`crate::parallel`]).
+pub use crate::parallel::map_ordered;
 
 /// Import many delivered events: each is prepared independently (in parallel for large
 /// batches), then the store applies every import and rejection in input order in one atomic

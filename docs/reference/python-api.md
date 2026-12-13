@@ -76,6 +76,18 @@ record_event(store: EvidenceStore, event: Document, *, bundle: Document | None =
 stored event (the first one, for a duplicate or conflict). An invalid, out-of-scope or non-joining event raises
 and is logged in `rejections()`.
 
+Store format: a new SQLite file is created at format 1 (decision events). The budget-ledger tables
+(format 2) and the binding-run table (format 3) are added together by the first call that needs
+either — a budget-ledger call or the first `BindingRegistry(store).bind` — inside that call's
+immediate transaction, never at open. A build refuses a file written by a newer format
+(`store_format_unsupported`).
+
+One SQLite caveat: the wheel carries its own SQLite. Do not open a store file with Python's
+`sqlite3` module (or any other SQLite library) **in the same process** while a Dhrithi handle on that
+file is open: two SQLite copies in one process do not see each other's POSIX locks, and closing the
+other connection can checkpoint and remove the write-ahead log the Dhrithi handle is still using.
+Inspect a store from another process, or after closing every handle.
+
 ## Enumerations
 
 | Enum | Values |

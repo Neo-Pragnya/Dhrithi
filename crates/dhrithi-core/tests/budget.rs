@@ -462,14 +462,18 @@ fn ledger_migration_is_applied_on_first_use_only() {
     assert_eq!(version(), "1");
     let s = SqliteStore::open(&path, scope()).unwrap();
     reserve(&s, &req("a1", "lease-1", 1));
-    assert_eq!(version(), "2");
+    // the first ledger call applies every pending migration (budget tables and binding runs)
+    assert_eq!(
+        version(),
+        dhrithi_core::store::sqlite::FORMAT_VERSION.to_string()
+    );
     drop(s);
     let s = SqliteStore::open(&path, scope()).unwrap();
     assert_eq!(used(&s), 1, "the ledger survives a restart");
 }
 
 /// Eight threads open a new file at once and make the first ledger call together: the first open
-/// and migration 2 each run once under an immediate (write-locked) transaction, every call
+/// and the pending migrations each run once under an immediate (write-locked) transaction, every call
 /// succeeds, and exactly three of the eight reservations are admitted.
 #[test]
 fn concurrent_first_ledger_use_migrates_once() {
@@ -500,6 +504,6 @@ fn concurrent_first_ledger_use_migrates_once() {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(v, "2");
+        assert_eq!(v, dhrithi_core::store::sqlite::FORMAT_VERSION.to_string());
     }
 }
