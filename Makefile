@@ -96,10 +96,14 @@ verify: fmt-check rust-lint rust-test deny lint format-check typecheck coverage 
         traceability py-compat wheel py-compat-wheel
 
 # ── Build ────────────────────────────────────────────────────────────────────────────────────────────────────
+# Build-machine paths (the cargo registry, the toolchain, this checkout) would otherwise be embedded in
+# the shipped binary's panic locations; map them to neutral prefixes for every wheel build
+REMAP_PATHS := --remap-path-prefix=$(HOME)/.cargo/registry/src=/cargo-registry \
+  --remap-path-prefix=$(HOME)/.rustup=/rustup --remap-path-prefix=$(CURDIR)=/dhrithi
 # The host wheel only (dist/ may also hold Linux wheels from dist-linux)
 wheel:
 	find python -name __pycache__ -type d -prune -exec rm -rf {} +
-	VIRTUAL_ENV=$(CURDIR)/.venv .venv/bin/maturin build --release --out dist
+	RUSTFLAGS="$(REMAP_PATHS)" VIRTUAL_ENV=$(CURDIR)/.venv .venv/bin/maturin build --release --out dist
 build: wheel
 build-check: build
 	$(UV) run --with twine twine check dist/dhrithi-$(VERSION)*
@@ -109,10 +113,10 @@ dist: wheel
 dist-linux:
 	rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
 	find python -name __pycache__ -type d -prune -exec rm -rf {} +
-	VIRTUAL_ENV=$(CURDIR)/.venv .venv/bin/maturin build --release --zig --target x86_64-unknown-linux-gnu \
-	  --compatibility manylinux2014 --out dist
-	VIRTUAL_ENV=$(CURDIR)/.venv .venv/bin/maturin build --release --zig --target aarch64-unknown-linux-gnu \
-	  --compatibility manylinux2014 --out dist
+	RUSTFLAGS="$(REMAP_PATHS)" VIRTUAL_ENV=$(CURDIR)/.venv .venv/bin/maturin build --release --zig \
+	  --target x86_64-unknown-linux-gnu --compatibility manylinux2014 --out dist
+	RUSTFLAGS="$(REMAP_PATHS)" VIRTUAL_ENV=$(CURDIR)/.venv .venv/bin/maturin build --release --zig \
+	  --target aarch64-unknown-linux-gnu --compatibility manylinux2014 --out dist
 # Kept out of dist/ so a publish never uploads it
 sbom:
 	mkdir -p target/sbom
