@@ -327,7 +327,10 @@ fn project_counter(
             ("start", start),
             ("end", end),
             // beyond the safe integer range the delta is withheld as null, like a ratio part
-            ("delta", delta.map_or(Value::Null, |d| safe_int(u128::from(d)))),
+            (
+                "delta",
+                delta.map_or(Value::Null, |d| safe_int(u128::from(d))),
+            ),
             ("reset", reset.as_str().into()),
         ]),
         missing,
