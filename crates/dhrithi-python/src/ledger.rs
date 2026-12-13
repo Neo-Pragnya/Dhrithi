@@ -1,4 +1,4 @@
-//! Ledger work package (Stage B): bytes-in and batch entry points, the batch import, the budget
+//! Bytes-in and batch entry points, the batch import, the budget
 //! ledger and the provenance verifier. Lean returns: hot paths hand back small tuples of
 //! strings, booleans and integers; a JSON envelope is produced only for an error or a rich report.
 //! Every call releases the GIL.

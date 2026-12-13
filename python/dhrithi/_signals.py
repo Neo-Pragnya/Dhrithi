@@ -1,4 +1,4 @@
-"""Shared plumbing for the Stage B signal modules: calling the native operations and the exact
+"""Shared plumbing for the signal modules: calling the native operations and the exact
 ratio type their results carry. No rule is evaluated here."""
 
 from __future__ import annotations

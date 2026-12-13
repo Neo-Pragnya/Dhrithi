@@ -39,8 +39,6 @@ $ echo $?
 1
 ```
 
-<!-- --- ledger (Stage B) --- -->
-
 ## Budget ledger and evidence commands
 
 | Command | Does | Exit |
@@ -53,8 +51,8 @@ $ echo $?
 | `dhrithi diff OLD NEW [--migration FILE]` | Semantic diff of two bundles | 0 unchanged, revised or migrated; 1 migration required |
 
 See [Budget ledger](budget-ledger.md) and [Evidence manifest and offline verifier](provenance.md).
-<!-- --- signals (Stage B) --- -->
-## Signals commands (Stage B)
+
+## Observation, SLO, binding and regression commands
 
 Each command reads one request file and chooses the operation from its `schema`. A schema from another
 family is an input error (exit 2).
@@ -68,4 +66,10 @@ family is an input error (exit 2).
 
 See [observation windows](observation-windows.md), [SLO evaluation](slo.md),
 [capability binding](capability-binding.md) and [regression cases](regression-cases.md).
-<!-- --- end signals (Stage B) --- -->
+
+## Schemas
+
+| Command | Does | Exit |
+| --- | --- | --- |
+| `dhrithi schema` | List the records that have a shipped JSON Schema | 0 |
+| `dhrithi schema NAME` | Print one schema (`dhrithi.obs-window/1`, `obs-window/1` or `obs-window`) | 0, or 2 for an unknown name |

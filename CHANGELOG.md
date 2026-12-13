@@ -6,66 +6,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
 
 ---
 
-## [Unreleased]
-
-<!-- --- ledger (Stage B) --- -->
-
-### Added
-
-- **Bytes and batch entry points.** `digest_bytes`, `canonicalize_bytes`, `digest_many`, `validate_bytes`,
-  `validate_many`, `assess_coverage_many` and `record_events` (many events in one store transaction, with the same
-  accepted / duplicate / conflict rules inside one batch). Results equal the single-record functions.
-- **Budget ledger (DHR-BUDGET AC01–AC04).** `reserve`, `observe`, `grant_epoch` and `budget_state` over both
-  stores. Reservation is atomic. Identical retries replay. A reused key with a different request is an identity
-  conflict. A timeout after dispatch is counted once. Stale epochs are fenced. Every admission and rejection is
-  stored as a `dhrithi.decision/1` event. New records `dhrithi.reservation/1` and `dhrithi.settlement/1`. CLI
-  `dhrithi budget reserve|observe|grant-epoch|state`.
-- **Evidence manifest and offline verifier (DHR-PROVENANCE AC01–AC04, INT-RELEASE AC03–AC04).**
-  `dhrithi.manifest/1`, `verify`, `build_manifest`, `semantic_diff` with `dhrithi.migration/1`. CLI
-  `dhrithi verify` and `dhrithi diff`.
-- **Durability option.** `EvidenceStore.open(..., durability="normal")`. The default stays `full`.
-- Reason codes `unsupported_budget_unit`, `budget_limit_mismatch`, `duplicate_artifact`, `unsafe_path`.
-- SQLite store format 2 (budget tables), applied on first ledger use.
-
-### Changed
-
-- Canonical digest, validation, coverage and import run faster with byte-identical results. See
-  `benchmarks/ledger-RESULTS.md`: the SQLite batch target of 20x was missed (12.2x in the committed run; 10.4x to 12.2x across four runs on the same machine).
-- On aarch64, SHA-256 uses the CPU's SHA instructions (`sha2` `asm` feature).
-
-### Fixed
-
-- Concurrent first open of a new SQLite file could fail with `database is locked`: the switch to WAL is now retried
-  while another connection holds the file.
-<!-- --- signals (Stage B) --- -->
-### Added (signals)
-
-- **Observation windows (DHR-OBS).** `project_window` keeps counter deltas with their denominators, judges the
-  end reading against an inclusive freshness profile using an injected `as_of`, handles declared counter resets and
-  withholds a rate for an undeclared one, and gives consumers distinct measured, stale, zero-traffic, incomplete
-  and unknown states. `normalize_events` keeps capture and receive time apart and attributes events to the
-  deployment active at capture time. `project_series` is the batch path. Exact integer ratios only.
-- **SLO evaluation (DHR-SLO).** Burn rates computed exactly under a pinned, versioned SLI definition
-  (`definition_mismatch` for another version); multi-window alert policies with `both`/`either`; offline fault
-  experiments with a declared stop condition and disclosed truncated exposure per cohort; CI fixture quality as
-  its own result type that does not claim a production SLO.
-- **Capability binding (DHR-BIND).** `bind_capability` binds a pinned capability per grant and lists every
-  reason (id, digest, protocol major, bundle digest, runtime operation, missing scope); `unsupported_protocol_major`
-  is `unresolved`. `BindingRegistry` gives run-ID idempotent execution and read-only retrieval, in memory.
-- **Regression cases (DHR-REGRESS, INT-QUALITY-AC04).** Allowlist sanitizer with digest-bound inputs; oracles for
-  full recovery, degraded outcome and a positive control beside the loose recovery-attempt check; reviewed oracle
-  revisions keyed by input digest and layer; versioned evaluation manifests; a causal-recovery check that refuses
-  recoveries on unrelated branches or other runs.
-- **CLI:** `dhrithi obs`, `dhrithi slo`, `dhrithi bind`, `dhrithi regress`.
-- **Guide-agent reference example** (`examples/guide-agent/`, not in the wheel): a synthetic executed fixture with
-  forecast (optional `samya`), claimed coverage and observed verdict as independent columns.
-- **Benchmarks:** `make bench-signals`, results in `benchmarks/signals-RESULTS.md` (including where the API path
-  is slower than a plain-Python reference).
-- New versioned schema names for every Stage B record; the v1 wire schemas are unchanged.
-<!-- --- end signals (Stage B) --- -->
-
----
-
 ## [0.1.0] — 2026-12-13
 
 ### Added
@@ -88,12 +28,63 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
   are logged with their code and the raw SHA-256 only. In-memory and SQLite stores share one trait; the SQLite
   store uses WAL, `synchronous=FULL` and an ordered migration list, and refuses a newer file format.
 - **Admission boundary and hard-gate verdicts.** `evaluate_admission` admits exactly when
-  `current + increment <= limit` (DHR-BUDGET-AC01, admission part); `aggregate_verdict` applies
+  `current + increment <= limit`; `aggregate_verdict` applies
   `fail` > `unknown` > `pass` and carries advisory scores without reading them (INT-QUALITY-AC01–03).
 - **CLI and conformance.** `dhrithi` subcommands for every operation; `dhrithi conformance-adapter` and
   `conformance/adapter.py` pass the specification runner's coverage (8), decision (2), redelivery (3) and verdict (3)
   suites, from the project environment and from a venv holding only the wheel.
+- **Bytes and batch entry points.** `digest_bytes`, `canonicalize_bytes`, `digest_many`, `validate_bytes`,
+  `validate_many`, `assess_coverage_many` and `record_events` (many events in one store transaction, with the
+  same accepted / duplicate / conflict rules inside one batch). Results equal the single-record functions. A
+  one-pass canonicalizer reads raw bytes, checks the profile and writes canonical bytes without building a tree.
+  Batches of 64 or more run on a Dhrithi-owned thread pool sized by `DHRITHI_THREADS`.
+- **Budget ledger (DHR-BUDGET).** `reserve`, `observe`, `grant_epoch` and `budget_state` over both stores.
+  Reservation is atomic (two workers racing for the last slot: exactly one wins). Identical retries replay. A
+  reused key with a different request is an identity conflict. A timeout after dispatch is counted once. Stale
+  epochs are fenced. Every admission and rejection is stored as a `dhrithi.decision/1` event. Records
+  `dhrithi.reservation/1` and `dhrithi.settlement/1`. CLI `dhrithi budget reserve|observe|grant-epoch|state`.
+- **Evidence manifest and offline verifier (DHR-PROVENANCE, INT-RELEASE-AC03/AC04).** `dhrithi.manifest/1`,
+  `verify`, `build_manifest`, `artifact_digest`, and `semantic_diff` with `dhrithi.migration/1`. CLI
+  `dhrithi verify` and `dhrithi diff`.
+- **Observation windows (DHR-OBS).** `project_window`, `normalize_events` and `project_series`: counter deltas
+  with their denominators as exact ratios, inclusive freshness against an injected clock, declared and
+  undeclared counter resets, and capture time kept apart from receive time. Five states: measured, stale,
+  zero traffic, incomplete, unknown.
+- **SLO evaluation (DHR-SLO).** Exact burn rates under a pinned, versioned SLI definition; multi-window alerts
+  (a burn rate equal to the threshold fires); offline experiments with a stop condition and the exposed cohort;
+  CI fixture quality as its own result type.
+- **Capability binding (DHR-BIND).** `bind_capability` binds a pinned capability per grant and lists every
+  rejection reason; an unsupported protocol major is `unresolved`. `BindingRegistry` gives run-ID idempotent
+  execution and read-only retrieval, in memory by default or in an evidence store (persistent for SQLite).
+- **Regression cases (DHR-REGRESS, INT-QUALITY-AC04).** Allowlist sanitizer with digest-bound inputs; oracles
+  for full recovery, degraded outcome and a positive control; reviewed oracle revisions; evaluation manifests;
+  a causal-recovery check that refuses recoveries on unrelated branches or other runs.
+- **JSON Schema files.** Draft 2020-12 schemas, all objects closed, for all 35 versioned records, shipped in the
+  wheel. The three v1 files are byte-identical to the specification's. `dhrithi.schema()`, `schema_names()`,
+  `schema_text()` and `dhrithi schema [NAME]`.
+- **SQLite store formats.** Format 1 (decision events) is created at open. Format 2 (budget ledger) and format 3
+  (binding results) are applied together by the first call that needs either. `EvidenceStore.open(...,
+  durability="normal")` is an explicit faster option; `full` is the default.
+- **Guide-agent example** (`examples/guide-agent/`, not in the wheel). A synthetic executed fixture with three
+  independent columns: forecast (from an optional numerical package), claimed coverage and observed domain
+  verdict. It shows the INT-GUIDE and INT-PROMISE separations.
+- **CLI and conformance.** Subcommands `obs`, `slo`, `bind`, `regress`, `budget`, `verify`, `diff` and `schema`
+  were added.
 - **Gates.** `make verify` (Rust fmt, clippy, tests, cargo-deny; ruff, mypy strict, pytest with an 85% floor;
   conformance; traceability; the wheel on Python 3.11), Gherkin acceptance with the PROMOTE/CONDITIONAL/BLOCK
-  gate, a distribution scan, and committed benchmarks against the reference functions. The benchmarks show the
-  Python API is slower than the pure-Python reference at these sizes; no speed claim is made.
+  gate, a distribution scan, and committed benchmarks. The specification's runner and the byte comparison with
+  the specification run only when `SPEC_VAULT` is set.
+- **Committed benchmarks** (`benchmarks/README.md`). These are measured on one machine against pure-Python
+  reference functions that start from the same input bytes. The batch paths are faster than the reference:
+  bytes to validated digest 7.0x, decision validation 35.5x, coverage 2.5x, in-memory import 4.0x, window
+  projection about 11x, SLO series about 3.7x. SQLite import with FULL durability takes 7.86 µs per event in
+  a batch. One `assess_coverage` call through the Python API is still slower than the reference: 11.74 µs
+  against 10.76 µs (0.92x).
+
+
+### Fixed
+
+- A concurrent first open of a new SQLite file could fail with `database is locked`. The switch to WAL is now
+  retried while another connection holds the file.
+- An observation-window delta beyond the safe-integer range is now `null`. Before, it was written as an
+  integer outside the profile.

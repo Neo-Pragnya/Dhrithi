@@ -19,7 +19,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "docs" / "traceability.md"
 
-# (packet, ID, owned in Stage A, status, what the tests do not prove)
+# (packet, ID, owned by Dhrithi, status, what the tests do not prove)
 ROWS: list[tuple[str, str, bool, str, str]] = [
     (
         "DHR-COMPILE",
@@ -88,24 +88,30 @@ ROWS: list[tuple[str, str, bool, str, str]] = [
         "DHR-BUDGET",
         "DHR-BUDGET-AC01",
         True,
-        "partial",
-        "The race: two workers competing for the last slot needs the atomic budget ledger (Stage B). Stage A proves the inclusive boundary only.",
+        "pass",
+        "That a runtime calls the ledger before every dispatch (the ledger proves atomicity inside the store only); races on network file systems or across machines sharing one SQLite file; more than two contenders per round.",
     ),
     (
         "DHR-BUDGET",
         "DHR-BUDGET-AC02",
-        False,
-        "open",
-        "Stage B (retry key idempotence after a lost acknowledgement).",
+        True,
+        "pass",
+        "That the runtime reuses the same action key on its retry; a retransmission with a new key is a new attempt.",
     ),
     (
         "DHR-BUDGET",
         "DHR-BUDGET-AC03",
-        False,
-        "open",
-        "Stage B (identity conflict on a reused key).",
+        True,
+        "pass",
+        "Which of the two requests the caller meant; only trace, time, lease, epoch and worker may differ on a replay.",
     ),
-    ("DHR-BUDGET", "DHR-BUDGET-AC04", False, "open", "Stage B (timeout after confirmed dispatch)."),
+    (
+        "DHR-BUDGET",
+        "DHR-BUDGET-AC04",
+        True,
+        "pass",
+        "That the runtime reports dispatch and timeout truthfully; only the reserved-attempt unit is settled (deadline, token and destination-slot units are refused as unsupported).",
+    ),
     (
         "INT-QUALITY",
         "INT-QUALITY-AC01",
@@ -128,62 +134,18 @@ ROWS: list[tuple[str, str, bool, str, str]] = [
         "Other mutants of the comparator (only the strict-for-inclusive substitution is exercised).",
     ),
     (
-        "INT-QUALITY",
-        "INT-QUALITY-AC04",
-        False,
-        "open",
-        "Not a Dhrithi deliverable: the causal-recovery domain check belongs to the consumer's evaluator.",
-    ),
-    (
         "INT-RELEASE",
         "INT-RELEASE-AC02",
         True,
         "pass",
         "Platforms other than the one the wheel gate runs on (CI runs it on Linux; locally on macOS arm64).",
     ),
-]
-
-# --- ledger (Stage B) ---
-# Rows owned by the ledger work package. A row here replaces the Stage A row with the same ID in
-# place; IDs new in Stage B are appended after the Stage A rows.
-_LEDGER_ROWS: list[tuple[str, str, bool, str, str]] = [
-    (
-        "DHR-BUDGET",
-        "DHR-BUDGET-AC01",
-        True,
-        "pass",
-        "That a runtime calls the ledger before every dispatch (the ledger proves atomicity inside the store only); "
-        "races on network file systems or across machines sharing one SQLite file; more than two contenders per round.",
-    ),
-    (
-        "DHR-BUDGET",
-        "DHR-BUDGET-AC02",
-        True,
-        "pass",
-        "That the runtime reuses the same action key on its retry; a retransmission with a new key is a new attempt.",
-    ),
-    (
-        "DHR-BUDGET",
-        "DHR-BUDGET-AC03",
-        True,
-        "pass",
-        "Which of the two requests the caller meant; only trace, time, lease, epoch and worker may differ on a replay.",
-    ),
-    (
-        "DHR-BUDGET",
-        "DHR-BUDGET-AC04",
-        True,
-        "pass",
-        "That the runtime reports dispatch and timeout truthfully; only the reserved-attempt unit is settled "
-        "(deadline, token and destination-slot units are refused as unsupported).",
-    ),
     (
         "DHR-PROVENANCE",
         "DHR-PROVENANCE-AC01",
         True,
         "pass",
-        "That the receipt is authentic or that the instance really loaded that bundle (no signatures); "
-        "joins by deployment_id and bundle digest only, not by request time.",
+        "That the receipt is authentic or that the instance really loaded that bundle (no signatures); joins by deployment_id and bundle digest only, not by request time.",
     ),
     (
         "DHR-PROVENANCE",
@@ -211,190 +173,177 @@ _LEDGER_ROWS: list[tuple[str, str, bool, str, str]] = [
         "INT-RELEASE-AC03",
         True,
         "pass",
-        "That a migration record is correct or approved; it only proves the change was declared for exactly these two bundle digests. "
-        "Only the five semantic rule fields (and removed rules) are classed as needing a migration.",
+        "That a migration record is correct or approved; it only proves the change was declared for exactly these two bundle digests. Only the five semantic rule fields (and removed rules) are classed as needing a migration.",
     ),
     (
         "INT-RELEASE",
         "INT-RELEASE-AC04",
         True,
         "pass",
-        "Compatibility beyond digest equality (a dependency is compatible only when its digest is the declared one); "
-        "the reference demo's own artifacts are not part of this repository.",
+        "Compatibility beyond digest equality (a dependency is compatible only when its digest is the declared one); the reference demo's own artifacts are not part of this repository.",
     ),
-]
-_LEDGER_BY_ID = {row[1]: row for row in _LEDGER_ROWS}
-_STAGE_A_IDS = {row[1] for row in ROWS}
-ROWS = [_LEDGER_BY_ID.get(row[1], row) for row in ROWS] + [
-    row for row in _LEDGER_ROWS if row[1] not in _STAGE_A_IDS
-]
-# --- signals (Stage B) ---
-SYNTH = "Synthetic fixtures only; nothing here observes a real runtime."
-SIGNALS_ROWS: list[tuple[str, str, bool, str, str]] = [
     (
         "DHR-OBS",
         "DHR-OBS-AC01",
         True,
         "pass",
-        f"{SYNTH} That the two counters cover the same population; the projection assumes it and flags errors > requests.",
+        "Synthetic fixtures only; nothing here observes a real runtime. That the two counters cover the same population; the projection assumes it and flags errors > requests.",
     ),
     (
         "DHR-OBS",
         "DHR-OBS-AC02",
         True,
         "pass",
-        f"{SYNTH} Clock agreement between producer and consumer; ages use the caller's as_of.",
+        "Synthetic fixtures only; nothing here observes a real runtime. Clock agreement between producer and consumer; ages use the caller's as_of.",
     ),
     (
         "DHR-OBS",
         "DHR-OBS-AC03",
         True,
         "pass",
-        f"{SYNTH} Detection of a reset that lands above the start value (a counter that resets and grows past its old value looks monotonic).",
+        "Synthetic fixtures only; nothing here observes a real runtime. Detection of a reset that lands above the start value (a counter that resets and grows past its old value looks monotonic).",
     ),
     (
         "DHR-OBS",
         "DHR-OBS-AC04",
         True,
         "pass",
-        f"{SYNTH} That a valid capture time is truthful; only its presence, format and order against receive time are checked.",
+        "Synthetic fixtures only; nothing here observes a real runtime. That a valid capture time is truthful; only its presence, format and order against receive time are checked.",
     ),
     (
         "DHR-SLO",
         "DHR-SLO-AC01",
         True,
         "pass",
-        f"{SYNTH} That the eligibility and good-event counts were collected correctly; Dhrithi evaluates the counts it is given.",
+        "Synthetic fixtures only; nothing here observes a real runtime. That the eligibility and good-event counts were collected correctly; Dhrithi evaluates the counts it is given.",
     ),
     (
         "DHR-SLO",
         "DHR-SLO-AC02",
         True,
         "pass",
-        f"{SYNTH} The low-volume handling policy that follows insufficient traffic (left to the consumer).",
+        "Synthetic fixtures only; nothing here observes a real runtime. The low-volume handling policy that follows insufficient traffic (left to the consumer).",
     ),
     (
         "DHR-SLO",
         "DHR-SLO-AC03",
         True,
         "pass",
-        f"{SYNTH} Threshold selection; the policy thresholds are inputs. Alert delivery is out of scope.",
+        "Synthetic fixtures only; nothing here observes a real runtime. Threshold selection; the policy thresholds are inputs. Alert delivery is out of scope.",
     ),
     (
         "DHR-SLO",
         "DHR-SLO-AC04",
         True,
         "pass",
-        f"{SYNTH} That a live canary stops; only an offline fixture record is evaluated (environment offline_fixture).",
+        "Synthetic fixtures only; nothing here observes a real runtime. That a live canary stops; only an offline fixture record is evaluated (environment offline_fixture).",
     ),
     (
         "DHR-BIND",
         "DHR-BIND-AC01",
         True,
         "pass",
-        f"{SYNTH} That the grant reflects what the runtime enforces; grants and runtime capabilities are declarations.",
+        "Synthetic fixtures only; nothing here observes a real runtime. That the grant reflects what the runtime enforces; grants and runtime capabilities are declarations.",
     ),
     (
         "DHR-BIND",
         "DHR-BIND-AC02",
         True,
         "pass",
-        f"{SYNTH} Plugin discovery or loading; the advertised major is an input.",
+        "Synthetic fixtures only; nothing here observes a real runtime. Plugin discovery or loading; the advertised major is an input.",
     ),
     (
         "DHR-BIND",
         "DHR-BIND-AC03",
         True,
         "pass",
-        f"{SYNTH} Retention of stored run results (never pruned); the SQLite proof is one machine and a local file system.",
+        "Synthetic fixtures only; nothing here observes a real runtime. Retention of stored run results (never pruned); the SQLite proof is one machine and a local file system.",
     ),
     (
         "DHR-REGRESS",
         "DHR-REGRESS-AC01",
         True,
         "pass",
-        f"{SYNTH} That the reviewed expectation is right; the oracle grades the fixture against it.",
+        "Synthetic fixtures only; nothing here observes a real runtime. That the reviewed expectation is right; the oracle grades the fixture against it.",
     ),
     (
         "DHR-REGRESS",
         "DHR-REGRESS-AC02",
         True,
         "pass",
-        f"{SYNTH} That a real product behaves like the candidate trace; the candidate events are supplied.",
+        "Synthetic fixtures only; nothing here observes a real runtime. That a real product behaves like the candidate trace; the candidate events are supplied.",
     ),
     (
         "DHR-REGRESS",
         "DHR-REGRESS-AC03",
         True,
         "pass",
-        f"{SYNTH} Textual quality of the answer; only outcome kind, revision, section and timing are graded.",
+        "Synthetic fixtures only; nothing here observes a real runtime. Textual quality of the answer; only outcome kind, revision, section and timing are graded.",
     ),
     (
         "DHR-REGRESS",
         "DHR-REGRESS-AC04",
         True,
         "pass",
-        f"{SYNTH} Reviewer authority or approval workflow; the book records who and why, it does not authenticate.",
+        "Synthetic fixtures only; nothing here observes a real runtime. Reviewer authority or approval workflow; the book records who and why, it does not authenticate.",
     ),
     (
         "INT-QUALITY",
         "INT-QUALITY-AC04",
         True,
         "pass",
-        f"{SYNTH} Branch identity in a real trace; the helper trusts the run, branch and parent IDs it is given.",
+        "Synthetic fixtures only; nothing here observes a real runtime. Branch identity in a real trace; the helper trusts the run, branch and parent IDs it is given.",
     ),
     (
         "INT-GUIDE",
         "INT-GUIDE-AC01",
         True,
         "pass",
-        f"{SYNTH} The example uses Dhrithi's loose recovery-attempt check as a stand-in; the integrating product's own failure-recognition evaluator is not run.",
+        "Synthetic fixtures only; nothing here observes a real runtime. The example uses Dhrithi's loose recovery-attempt check as a stand-in; the integrating product's own failure-recognition evaluator is not run.",
     ),
     (
         "INT-GUIDE",
         "INT-GUIDE-AC02",
         True,
         "pass",
-        f"{SYNTH} As AC01: the loose check stands in for the native evaluator.",
+        "Synthetic fixtures only; nothing here observes a real runtime. As AC01: the loose check stands in for the native evaluator.",
     ),
     (
         "INT-GUIDE",
         "INT-GUIDE-AC03",
         True,
         "pass",
-        f"{SYNTH} The projection numbers come from the optional numerical package and are checked only when it is installed; the mirror's real capacity is never observed.",
+        "Synthetic fixtures only; nothing here observes a real runtime. The projection numbers come from the optional numerical package and are checked only when it is installed; the mirror's real capacity is never observed.",
     ),
     (
         "INT-GUIDE",
         "INT-GUIDE-AC04",
         True,
         "pass",
-        f"{SYNTH} How a real stream marks itself incomplete; the trace carries complete=false.",
+        "Synthetic fixtures only; nothing here observes a real runtime. How a real stream marks itself incomplete; the trace carries complete=false.",
     ),
     (
         "INT-PROMISE",
         "INT-PROMISE-AC01",
         True,
         "pass",
-        f"{SYNTH} That adapter coverage is verified at a real interception point; the receipt is a capability claim.",
+        "Synthetic fixtures only; nothing here observes a real runtime. That adapter coverage is verified at a real interception point; the receipt is a capability claim.",
     ),
     (
         "INT-PROMISE",
         "INT-PROMISE-AC02",
         True,
         "pass",
-        f"{SYNTH} The zero is checked from the numerical package only when it is installed; without it the route mask alone is shown.",
+        "Synthetic fixtures only; nothing here observes a real runtime. The zero is checked from the numerical package only when it is installed; without it the route mask alone is shown.",
     ),
     (
         "INT-PROMISE",
         "INT-PROMISE-AC03",
         True,
         "pass",
-        f"{SYNTH} That the prediction was right; it is preserved, not validated.",
+        "Synthetic fixtures only; nothing here observes a real runtime. That the prediction was right; it is preserved, not validated.",
     ),
 ]
-_SIGNALS_IDS = {row[1] for row in SIGNALS_ROWS}
-ROWS = [row for row in ROWS if row[1] not in _SIGNALS_IDS] + SIGNALS_ROWS
 
 
 def _id_forms(ac: str) -> tuple[str, str]:
@@ -446,7 +395,7 @@ def render(found: dict[str, list[str]]) -> str:
         "`tests/test_traceability.py` fails when an owned ID has no test or this file is stale.",
         "",
         "Status: **pass** (every part of the criterion has a passing named test), **partial** (some",
-        "part does; the rest is named), **open** (not built in this stage). Golden vectors cover only",
+        "part does; the rest is named), **open** (not built in this release). Golden vectors cover only",
         "part of each criterion; the named tests carry the rest.",
         "",
         "| Packet | Acceptance ID | Status | Tests | Not proven by these tests |",
@@ -463,7 +412,7 @@ def problems(found: dict[str, list[str]]) -> list[str]:
     out = []
     for _packet, ac, owned, status, _note in ROWS:
         if owned and not found[ac]:
-            out.append(f"{ac} is owned in this stage but no test names it")
+            out.append(f"{ac} is owned by Dhrithi but no test names it")
         if status in ("pass", "partial") and not found[ac]:
             out.append(f"{ac} is marked {status} without a test")
     return out

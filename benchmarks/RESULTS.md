@@ -13,16 +13,16 @@ functions check only what their vectors need.
 
 | Operation | Unit | Reference (µs) | dhrithi API (µs) | Rust core only (µs) | API speed-up |
 |---|---|---:|---:|---:|---:|
-| canonicalize + digest, fixture bundle (1 rule) | per call | 4.11 | 11.56 | 3.76 | 0.36x |
-| canonicalize + digest, 1000-rule bundle | per call | 1,577.2 | 5,057.0 | 1,893.8 | 0.31x |
-| coverage, fixture bundle + receipt (R01) | per call | 5.44 | 26.49 | 3.85 | 0.21x |
-| coverage, 1000-rule bundle + receipt | per call | 1,968.9 | 10,052.1 | 2,058.7 | 0.20x |
-| import 10,000 events (8,000 distinct), in memory | per batch | 58,906.5 | 209,458.9 | 87,523.0 | 0.28x |
-| import 10,000 events into the SQLite store (synchronous=FULL, one transaction per event) | per batch | — | 992,819.9 | — | — |
+| canonicalize + digest, fixture bundle (1 rule) | per call | 4.10 | 2.26 | 2.25 | 1.82x |
+| canonicalize + digest, 1000-rule bundle | per call | 1,564.6 | 1,061.0 | 1,170.6 | 1.47x |
+| coverage, fixture bundle + receipt (R01) | per call | 4.99 | 12.58 | 2.77 | 0.40x |
+| coverage, 1000-rule bundle + receipt | per call | 1,933.9 | 3,978.6 | 1,629.0 | 0.49x |
+| import 10,000 events (8,000 distinct), in memory | per batch | 60,714.0 | 95,547.9 | 61,601.4 | 0.64x |
+| import 10,000 events into the SQLite store (synchronous=FULL, one transaction per event) | per batch | — | 580,587.4 | — | — |
 
 ## Findings
 
-- Through the Python API, Dhrithi is **slower** than the reference in 5 of 5 compared operations (speed-up below 1x). The JSON-text bridge (serialize in Python, parse strictly in Rust, serialize the report, parse it again in Python) costs more than the work itself.
-- The Rust core alone is also slower than the reference for: canonicalize + digest, 1000-rule bundle; coverage, 1000-rule bundle + receipt; import 10,000 events (8,000 distinct), in memory. The reference's canonical form comes from CPython's C-implemented `json.dumps`; the core additionally runs the strict reader and closed-schema validation on every call.
-- No speed claim is made for 0.1.0. Rust was chosen for the strict reader, one implementation behind every binding, and the store's correctness under concurrency (see `docs/adr/0001-rust-core.md`), not for speed on these sizes.
-- The SQLite figure is dominated by one durable (`synchronous=FULL`) transaction per event; a batch import is a Stage B candidate.
+- Through the Python API, Dhrithi is **slower** than the reference in 3 of 5 compared operations (speed-up below 1x). The JSON-text bridge (serialize in Python, parse strictly in Rust, serialize the report, parse it again in Python) costs more than the work itself.
+- The Rust core alone is also slower than the reference for: import 10,000 events (8,000 distinct), in memory. The reference's canonical form comes from CPython's C-implemented `json.dumps`; the core additionally runs the strict reader and closed-schema validation on every call.
+- These rows time one call per record from Python objects. The bytes-in and batch entry points, which cross into Rust once, are faster than the reference; they are measured in `ledger-RESULTS.md`. Rust was chosen for the strict reader, one implementation behind every binding, and the store's correctness under concurrency (see `docs/adr/0001-rust-core.md`).
+- The SQLite figure is dominated by one durable (`synchronous=FULL`) transaction per event; the batch import (`record_events`) is measured in `ledger-RESULTS.md`.

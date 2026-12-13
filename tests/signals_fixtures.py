@@ -1,4 +1,4 @@
-"""Request builders for the Stage B signal tests (synthetic data only)."""
+"""Request builders for the signal tests (synthetic data only)."""
 
 from __future__ import annotations
 

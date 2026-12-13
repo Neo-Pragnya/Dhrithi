@@ -168,7 +168,7 @@ bench-signals:
 	VIRTUAL_ENV=$(CURDIR)/.venv .venv/bin/maturin develop -q --uv --release
 	$(PYTHON) benchmarks/signals_bench.py
 
-# ── Publish (the orchestrator runs these after review; only the token line of .env is read, never printed) ──
+# ── Publish (run by hand after review; only the token line of .env is read, never printed) ──
 publish-testpypi: py-compat-wheel
 	@set -a; eval "$$(grep -E '^UV_PUBLISH_TOKEN_TESTPYPI=' .env)"; set +a; \
 	  UV_PUBLISH_TOKEN="$$UV_PUBLISH_TOKEN_TESTPYPI" $(UV) publish --publish-url https://test.pypi.org/legacy/ \

@@ -1,4 +1,4 @@
-"""Stage B subcommands of the ``dhrithi`` command line: the budget ledger and the evidence verifier.
+"""Subcommands of the ``dhrithi`` command line: the budget ledger and the evidence verifier.
 
 Same conventions as :mod:`dhrithi.cli`: JSON in, JSON out, ``-`` reads stdin, and the exit status
 0 success, 1 a negative outcome, 2 an input error, 3 inconclusive.
@@ -29,7 +29,7 @@ def _store_args(s: argparse.ArgumentParser) -> None:
 
 
 def register(sub: Any, emit: Emit, read: Read) -> None:
-    """Add the Stage B subcommands to the parser's subcommand set."""
+    """Add the budget-ledger and verifier subcommands to the parser's subcommand set."""
 
     def reserve(a: argparse.Namespace) -> int:
         with_store = _store(a)

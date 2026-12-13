@@ -1,4 +1,4 @@
-"""CLI subcommands for the Stage B signal records: ``obs``, ``slo``, ``bind`` and ``regress``.
+"""CLI subcommands for the signal records: ``obs``, ``slo``, ``bind`` and ``regress``.
 
 Each reads one JSON request (``-`` for stdin), picks the operation from its ``schema`` and prints
 the result document. Exit status follows the main CLI: 0 success, 1 a negative outcome, 2 an

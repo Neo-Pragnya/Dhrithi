@@ -1,5 +1,5 @@
-//! Ledger work package: the one-pass canonicalizer and the bytes entry points agree exactly with
-//! the tree reader and serializer of Stage A, on success and on every rejection.
+//! The one-pass canonicalizer and the bytes entry points agree exactly with
+//! the tree reader and serializer, on success and on every rejection.
 
 mod common;
 
@@ -7,7 +7,7 @@ use common::*;
 use dhrithi_core::json::{self, Limits};
 use proptest::prelude::*;
 
-/// Tree path: strict parse, then the serializer (the Stage A result).
+/// Tree path: strict parse, then the serializer (the reference result).
 fn tree(text: &str) -> Result<String, dhrithi_core::error::Error> {
     json::parse_with(text, Limits::RECORD).map(|v| json::to_string(&v))
 }

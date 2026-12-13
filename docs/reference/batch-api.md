@@ -46,7 +46,7 @@ order.
 
 One difference from calling `record_event` in a loop: a delivery that is not UTF-8 is logged as an `invalid_json`
 rejection, because the batch takes bytes. `record_event` takes text, so such a delivery never reaches it. See
-[Open questions](../open-questions.md) §10.
+[Open questions](../open-questions.md) §9.
 
 ## Durability
 

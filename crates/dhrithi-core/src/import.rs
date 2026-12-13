@@ -164,7 +164,7 @@ pub fn record_value(
     store.import(&key, &digest, &canonical)
 }
 
-// --- ledger (Stage B): batch import ---
+// Batch import
 
 /// One event prepared for the store: the import step, or the rejection to log and its error.
 #[derive(Debug, Clone)]

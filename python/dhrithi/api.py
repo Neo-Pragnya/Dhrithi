@@ -52,10 +52,10 @@ def _canonical(obj: Any) -> dict[str, str]:
 
 
 def _canonical_pair(obj: Any) -> tuple[bytes, str]:
-    """Canonical bytes and digest through the lean one-pass native path (ledger, Stage B).
+    """Canonical bytes and digest through the lean one-pass native path.
 
     ``bytes`` go to Rust unchanged; anything else is serialized as before. On any error the
-    Stage A path runs instead, so the exception raised is exactly the one it raises.
+    general path runs instead, so the exception raised is exactly the one it raises.
     """
     if isinstance(obj, bytes):
         canonical, digest, err = _native.canonical_bytes(obj)
@@ -85,7 +85,7 @@ def validate(record: Document, kind: str | None = None) -> ValidationReport:
     """Validate a v1 record (``contract``, ``receipt`` or ``decision``; inferred from ``schema``
     when ``kind`` is None). An invalid record is a report with ``valid=False``, not an exception."""
     if isinstance(record, bytes) and not record.isascii():
-        # Non-ASCII bytes: the Stage A path decides (and words) the UTF-8 and profile errors.
+        # Non-ASCII bytes: the general path decides (and words) the UTF-8 and profile errors.
         d = result(_native.validate(to_text(record), kind or ""))
         return ValidationReport(
             valid=d["valid"],
@@ -93,7 +93,7 @@ def validate(record: Document, kind: str | None = None) -> ValidationReport:
             schema=d["schema"],
             issues=tuple(Issue(i["code"], i["path"], i["message"]) for i in d["issues"]),
         )
-    # Lean native result (ledger, Stage B): the issue list crosses as JSON only when invalid.
+    # Lean native result: the issue list crosses as JSON only when invalid.
     data = record if isinstance(record, bytes) else to_text(record).encode("utf-8")
     checked, err = _native.check_bytes(data, kind or "", False)
     if checked is None:

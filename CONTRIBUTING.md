@@ -4,7 +4,9 @@
 2. `make install` (needs [uv](https://docs.astral.sh/uv/) and [Rust](https://rustup.rs)); it builds the extension
    through maturin. After a Rust edit, `uv sync` or `make develop` rebuilds it (`[tool.uv] cache-keys` watch the
    Rust sources).
-3. `make verify` must pass.
+3. `make verify` must pass. It needs no files outside this repository. To also run the specification's own
+   runner and the byte comparison with the specification, set `SPEC_VAULT` to a copy of the specification
+   vault (the folder that holds `Specs/` and `Lab/`). Without it, those two steps are skipped with a message.
 4. When user-facing behaviour changes, add a scenario in `acceptance/features/` and run `make acceptance-wheel`.
    The gate must not say BLOCK.
 5. A new or changed acceptance criterion needs a named test and a row in `scripts/traceability.py`; run

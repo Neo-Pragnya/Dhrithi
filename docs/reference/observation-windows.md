@@ -12,7 +12,7 @@ gives the same bytes. All arithmetic is exact: integers, and ratios of integers.
 | `project_series(request)` | `dhrithi.obs-series/1` | `dhrithi.obs-series-projection/1` | `dhrithi obs FILE` |
 
 A request can be a mapping, JSON text (`str`), or the raw JSON `bytes` as received. A malformed
-request raises a `DhrithiError` subclass with a Stage A reason code: `unknown_field`,
+request raises a `DhrithiError` subclass with a reason code: `unknown_field`,
 `missing_field`, `invalid_type`, `invalid_time`, `invalid_value`, `out_of_range`,
 `duplicate_rule_id`, or `unsupported_major` for a schema major other than 1. A valid request with
 a bad outcome is reported as a status, never as an exception.

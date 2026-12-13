@@ -1,7 +1,8 @@
 # Open questions
 
-Choices 0.1.0 had to make where the specification leaves room. Each states what Dhrithi does now and what would
-change it. None of these changes a reason code; a different answer would add codes or fields.
+Choices 0.1.0 had to make where the specification leaves room. Each open question states what Dhrithi does now
+and what would change it; the decided ones follow at the end. None of these changes a reason code; a different
+answer would add codes or fields.
 
 ## 1. What counts as `observe_only`
 
@@ -51,65 +52,67 @@ not an admission question. **Open**: whether zero should be allowed for observat
 **Now**: only `<=` and `<` are compiled; `< n` becomes inclusive `n - 1`, and `< 0` is `unsatisfiable_bound`.
 Upper bounds only. **Open**: lower bounds and equality, which the v1 contract profile cannot express.
 
-<!-- --- ledger (Stage B) --- -->
+## 9. Non-UTF-8 deliveries in a batch import
 
-## 9. When the SQLite store moves to a newer format
+**Now**: `record_events` takes bytes, so a delivery that is not UTF-8 is logged as an `invalid_json` rejection and
+reported in its slot. `record_event` takes text, so such a delivery never reaches the store there. **Open**:
+whether the single-event path should also take bytes and log the same rejection.
+
+## 10. Replay before fencing
+
+**Now**: a retransmission whose action key was already decided gets its recorded decision back (`replay`) even when
+its epoch has since been fenced, because replay changes nothing. New reservations and settlements from a stale
+epoch are refused. **Open**: whether a fenced worker should be refused reads too.
+
+## 11. Budget units beyond reserved attempts
+
+**Now**: `deadline_seconds`, `billable_tokens` and `destination_slots` are typed and refused with
+`unsupported_budget_unit`. **Open**: their settlement rules (a token budget settles the measured amount, not the
+reservation; a deadline is not consumed by a count).
+
+## 12. Evidence manifest scope
+
+**Now**: the verifier joins a decision to a receipt by deployment and bundle digest, and does not check signatures,
+request time or redaction. **Open**: a `disposition` field for redacted artifacts, and time-windowed receipts for
+rolling deployments.
+
+## 13. Freshness of a window
+
+**Now**: only the end reading is judged against the freshness profile, because a
+window's start reading is old by construction. **Open**: whether a profile should also bound the start reading.
+
+## 14. Experiment misses
+
+**Now**: `stop.max_misses` counts misses across all cohorts in execution order.
+**Open**: whether the stop should be per cohort (for example treatment only).
+
+## 15. Reset that ends above the start
+
+**Now**: without reset details, a counter that restarted and climbed
+past its start value is indistinguishable from growth. **Open**: whether a process start time should be required.
+
+## 16. Loosely read regression inputs
+
+**Now**: when reading a regression case, the core checks that `lineage` is present but not its shape, and it does not read `dropped_fields`. When reading an oracle book, it checks only the entry that matches the review. The shipped schemas describe the closed shapes the core writes, so they are stricter than the core on these inputs. **Open**: whether the core should refuse what the schemas refuse (a behaviour change for hand-written inputs).
+
+## Decided in 0.1.0
+
+## 17. When the SQLite store moves to a newer format
 
 **Decided**: a new file is created at format 1. The budget-ledger tables (format 2) and the binding-run
 table (format 3) are added together by the first call that needs either — a budget-ledger call or the
 first stored capability-binding result — inside that call's `BEGIN IMMEDIATE` transaction, never at
 open and never on a read. A store that never uses them stays at format 1, which every 0.1.0 build opens.
 
-## 10. Non-UTF-8 deliveries in a batch import
-
-**Now**: `record_events` takes bytes, so a delivery that is not UTF-8 is logged as an `invalid_json` rejection and
-reported in its slot. `record_event` takes text, so such a delivery never reaches the store there. **Open**:
-whether the single-event path should also take bytes and log the same rejection.
-
-## 11. Replay before fencing
-
-**Now**: a retransmission whose action key was already decided gets its recorded decision back (`replay`) even when
-its epoch has since been fenced, because replay changes nothing. New reservations and settlements from a stale
-epoch are refused. **Open**: whether a fenced worker should be refused reads too.
-
-## 12. Budget units beyond reserved attempts
-
-**Now**: `deadline_seconds`, `billable_tokens` and `destination_slots` are typed and refused with
-`unsupported_budget_unit`. **Open**: their settlement rules (a token budget settles the measured amount, not the
-reservation; a deadline is not consumed by a count).
-
-## 13. Evidence manifest scope
-
-**Now**: the verifier joins a decision to a receipt by deployment and bundle digest, and does not check signatures,
-request time or redaction. **Open**: a `disposition` field for redacted artifacts, and time-windowed receipts for
-rolling deployments.
-<!-- --- signals (Stage B) --- -->
-
-## 14. Freshness of a window
-
-**Now**: only the end reading is judged against the freshness profile, because a
-window's start reading is old by construction. **Open**: whether a profile should also bound the start reading.
-
-## 15. Alert threshold boundary
+## 18. Alert threshold boundary
 
 **Decided**: inclusive. A window breaches when `threshold <= burn_rate`, so a burn rate equal to the
 threshold fires; the result says so in `breach_rule`. A strict form would need a new policy field under
 a new schema version.
 
-## 16. Experiment misses
-
-**Now**: `stop.max_misses` counts misses across all cohorts in execution order.
-**Open**: whether the stop should be per cohort (for example treatment only).
-
-## 17. Binding registry persistence
+## 19. Binding registry persistence
 
 **Decided**: `BindingRegistry()` keeps run results in process (the default). `BindingRegistry(store)`
 keeps them in the evidence store's scope, persistent for SQLite (store format 3), so a read-only
 retrieval by run ID survives a restart and the once-per-run-ID rule holds across processes.
 **Open**: retention — stored run results are never pruned.
-
-## 18. Reset that ends above the start
-
-**Now**: without reset details, a counter that restarted and climbed
-past its start value is indistinguishable from growth. **Open**: whether a process start time should be required.
-<!-- --- end signals (Stage B) --- -->

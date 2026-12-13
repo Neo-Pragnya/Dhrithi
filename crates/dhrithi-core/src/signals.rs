@@ -1,4 +1,4 @@
-//! Helpers shared by the Stage B signal modules ([`crate::obs`], [`crate::slo`], [`crate::bind`],
+//! Helpers shared by the signal modules ([`crate::obs`], [`crate::slo`], [`crate::bind`],
 //! [`crate::regress`]): exact rationals, exact decimal strings, wire-time arithmetic and a closed-object
 //! reader that collects every issue before failing.
 //!

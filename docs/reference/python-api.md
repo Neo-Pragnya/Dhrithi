@@ -106,9 +106,7 @@ Inspect a store from another process, or after closing every handle.
 `ValidationError`, `CompileError` (a `ValidationError`), `UnsupportedVersionError`, `StoreError`. See
 [reason codes](reason-codes.md).
 
-<!-- --- ledger (Stage B) --- -->
-
-## Stage B additions
+## Bytes, batch, budget ledger and evidence
 
 - Bytes and batch: `digest_bytes`, `canonicalize_bytes`, `digest_many`, `validate_bytes`, `validate_many`,
   `record_events`, `assess_coverage_many`; `EvidenceStore.open(..., durability="full" | "normal")`. See
@@ -118,8 +116,8 @@ Inspect a store from another process, or after closing every handle.
   `BudgetState`. See [Budget ledger](budget-ledger.md).
 - Evidence: `verify`, `build_manifest`, `ArtifactSpec`, `artifact_digest`, `semantic_diff`, `VerificationReport`,
   `VerificationStatus`, `SemanticDiff`, `DiffStatus`. See [Evidence manifest and offline verifier](provenance.md).
-<!-- --- signals (Stage B) --- -->
-## Signals (Stage B)
+
+## Observation windows, SLO, binding and regression cases
 
 All are exported from `dhrithi`. Each function takes a mapping, JSON text or raw JSON bytes and returns a frozen
 dataclass with a `raw` mapping holding the full result document. Exact ratios are `ExactRatio(numerator,
@@ -129,9 +127,18 @@ denominator, reduced, decimal)` with `.fraction()`.
 | --- | --- | --- |
 | observation | `project_window`, `normalize_events`, `project_series` → `WindowProjection`, `EventNormalization` (`NormalizedEvent`), `SeriesProjection` | `WindowStatus` |
 | SLO | `evaluate_slo_window`, `evaluate_alert`, `evaluate_experiment`, `evaluate_fixture_quality`, `evaluate_slo_series` → `SloWindowResult`, `AlertDecision`, `ExperimentResult` (`CohortExposure`), `FixtureQuality`, `SloSeriesResult` | `SloWindowStatus`, `AlertCondition`, `ExperimentStatus` |
-| binding | `bind_capability` → `BindResult` (`Binding`, `BindReason`); `BindingRegistry().bind(run_id, request)` → `RunOutcome`, `.result(run_id)`, `.executions` | `BindStatus` |
+| binding | `bind_capability` → `BindResult` (`Binding`, `BindReason`); `BindingRegistry(store=None).bind(run_id, request)` → `RunOutcome`, `.result(run_id)`, `.executions` | `BindStatus` |
 | regression | `sanitize_candidate` → `RegressionCase`; `evaluate_case(case, oracle, candidate=None)` → `CaseEvaluation`; `review_oracle(book, review)` → `OracleReview`; `evaluate_manifest` → `EvaluationResult`; `check_causal_recovery(spans, failure, recovery)` → `CausalCheck` | `OracleKind`, `OracleLayer` |
 
 Pages: [observation windows](observation-windows.md), [SLO evaluation](slo.md),
 [capability binding](capability-binding.md), [regression cases](regression-cases.md).
-<!-- --- end signals (Stage B) --- -->
+
+## JSON Schemas
+
+```python
+schema_names() -> tuple[str, ...]      # every shipped record name, e.g. 'dhrithi.reservation/1'
+schema(name) -> dict                   # the parsed schema; 'reservation/1' and 'reservation' also work
+schema_text(name) -> str               # the exact file text
+```
+
+See [JSON Schema files](schemas.md).

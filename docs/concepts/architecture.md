@@ -60,12 +60,13 @@ Connections use WAL, `synchronous=FULL`, `foreign_keys=ON` and a 60-second busy 
 defence. Tests run 16 threads × 5 rounds and 8 separate processes against one file, plus reopen and a race on
 first open.
 
-### How Stage B slots in
+### Store formats and extension points
 
-- **Migrations.** `MIGRATIONS` in `sqlite.rs` is an ordered list; index *i* upgrades format *i* to *i + 1*, and
-  `FORMAT_VERSION` is its length. Reservations and ledger tables are appended as migrations 2, 3…; a file from a
-  newer build is refused with `store_format_unsupported`.
-- **Traits.** Budget reservations get their own trait beside `EvidenceStore`, implemented by the same two
-  stores, so import code does not change.
+- **Migrations.** `MIGRATIONS` in `sqlite.rs` is an ordered list. Index *i* upgrades format *i* to *i + 1*, and
+  `FORMAT_VERSION` is its length. Format 1 is created at open. Format 2 (budget-ledger tables) and format 3
+  (`binding_runs`) are applied together by the first call that needs either, inside its immediate
+  transaction. A file from a newer build is refused with `store_format_unsupported`.
+- **Traits.** The budget ledger runs through `LedgerTx` (`store/ledger.rs`), and binding run results through
+  `EvidenceStore::run_get` / `run_execute_once`. Both stores implement them, so import code does not change.
 - **Codes.** New behaviour adds new reason codes; existing codes keep their meaning.
 - **Bindings.** New operations are added to `api.rs` as JSON-in/JSON-out functions, then exposed by each binding.

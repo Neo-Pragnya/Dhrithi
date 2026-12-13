@@ -19,7 +19,7 @@ pub struct MemoryState {
     events: BTreeMap<NsKey, StoredEvent>,
     conflicts: Vec<ConflictRecord>,
     rejections: Vec<Rejection>,
-    // ledger (Stage B): keyed by (tenant, deployment scope, run, …)
+    // budget ledger: keyed by (tenant, deployment scope, run, …)
     ledgers: BTreeMap<(String, String, String, String), LedgerRow>,
     leases: BTreeMap<(String, String, String, String), u64>,
     reservations: BTreeMap<(String, String, String, String), ReservationRow>,

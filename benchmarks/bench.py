@@ -270,13 +270,14 @@ def main() -> int:
             "the strict reader and closed-schema validation on every call."
         )
     lines.append(
-        "- No speed claim is made for 0.1.0. Rust was chosen for the strict reader, one implementation "
-        "behind every binding, and the store's correctness under concurrency (see "
-        "`docs/adr/0001-rust-core.md`), not for speed on these sizes."
+        "- These rows time one call per record from Python objects. The bytes-in and batch entry "
+        "points, which cross into Rust once, are faster than the reference; they are measured in "
+        "`ledger-RESULTS.md`. Rust was chosen for the strict reader, one implementation behind every "
+        "binding, and the store's correctness under concurrency (see `docs/adr/0001-rust-core.md`)."
     )
     lines.append(
         "- The SQLite figure is dominated by one durable (`synchronous=FULL`) transaction per event; "
-        "a batch import is a Stage B candidate."
+        "the batch import (`record_events`) is measured in `ledger-RESULTS.md`."
     )
     lines.append("")
     (HERE / "RESULTS.md").write_text("\n".join(lines))

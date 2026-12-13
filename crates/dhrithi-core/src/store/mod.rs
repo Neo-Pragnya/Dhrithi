@@ -314,7 +314,7 @@ pub(crate) fn classify(existing: Option<&StoredEvent>, digest: &str) -> ImportSt
     }
 }
 
-// --- ledger (Stage B) ---
+// Budget ledger storage and durability.
 
 pub mod ledger;
 

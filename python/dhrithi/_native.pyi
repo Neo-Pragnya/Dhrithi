@@ -20,7 +20,7 @@ class Store:
     def get(self, producer: str, event_id: str) -> str: ...
     def dump(self) -> str: ...
 
-# --- ledger (Stage B) ---
+# Bytes, batch, budget ledger and provenance.
 # Lean returns: tuples of plain values; an error crosses as an envelope string in the last slot.
 
 def digest_bytes(data: bytes) -> tuple[str | None, str | None]: ...
@@ -60,7 +60,8 @@ def record_one(
     store: Store, event: str, bundle: str
 ) -> tuple[tuple[str, int, str, str, int, str, str, str, str, str | None] | None, str | None]: ...
 
-# --- signals (Stage B) ---
+# Observation windows, SLO evaluation, capability binding and regression cases.
+
 def signal(operation: str, text: str) -> str: ...
 def slo_window_lean(
     text: str,

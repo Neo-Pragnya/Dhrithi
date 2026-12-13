@@ -1,6 +1,6 @@
-"""Ledger work package: the bytes-in and batch entry points give exactly the single-record answers.
+"""The bytes-in and batch entry points give exactly the single-record answers.
 
-The Stage A functions keep their results; these tests compare the new paths against the Stage A
+The single-record functions keep their results; these tests compare the new paths against the general
 native path (``_native.canonical`` / ``_native.validate`` / ``Store.record``) on the same inputs.
 """
 
@@ -29,7 +29,7 @@ def event(**over: Any) -> dict[str, Any]:
 
 
 def stage_a_canonical(obj: Any) -> dict[str, str]:
-    """The Stage A path: Python serializes, Rust parses, the envelope comes back as JSON."""
+    """The general path: Python serializes, Rust parses, the envelope comes back as JSON."""
     out: dict[str, str] = result(_native.canonical(to_text(obj, str_is_text=False)))
     return out
 
@@ -68,7 +68,7 @@ def test_digest_bytes_reproduces_the_fixture_digest() -> None:
 def test_bytes_paths_reject_what_the_stage_a_path_rejects(raw: bytes) -> None:
     stage_a = error_of(stage_a_canonical, raw)
     assert stage_a is not None
-    # content_digest / canonical_bytes on bytes: identical exception to Stage A
+    # content_digest / canonical_bytes on bytes: identical exception to the general path
     assert error_of(dhrithi.content_digest, raw) == stage_a
     assert error_of(dhrithi.canonical_bytes, raw) == stage_a
     # digest_bytes: same reason code (the UTF-8 message is the core's own)

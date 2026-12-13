@@ -119,10 +119,11 @@ A request that carries a higher epoch than any granted raises the lease's epoch 
 ## Store format 2
 
 The SQLite store's migration 2 adds `budget_ledgers`, `budget_leases`, `budget_reservations` (unique per tenant,
-deployment scope, run and action key) and `budget_events`. Opening a store migrates it only to format 1. The first
-ledger call migrates to format 2 inside its own `BEGIN IMMEDIATE` transaction. A store that never uses the ledger
-stays at format 1 and stays readable by 0.1.0 readers. A newer format is refused with `store_format_unsupported`.
-See [Open questions](../open-questions.md) §9.
+deployment scope, run and action key) and `budget_events`. Migration 3 adds `binding_runs` (capability-binding
+results by run ID). Opening a store migrates it only to format 1. The first ledger call, or the first stored
+binding result, migrates to format 3 inside its own `BEGIN IMMEDIATE` transaction. A store that never uses either
+stays at format 1. A newer format is refused with `store_format_unsupported`. See
+[Open questions](../open-questions.md) §17.
 
 ## CLI
 

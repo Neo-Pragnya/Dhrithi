@@ -62,7 +62,7 @@ def test_dhr_budget_ac01_admission_boundary_last_slot() -> None:
     """DHR-BUDGET-AC01 (admission part only): at used 3 of 3 a further reservation is rejected
     before dispatch and the used count stays 3; at used 2 the last slot is admitted (used 3).
 
-    Not proven here: two workers racing for the last slot (the atomic budget ledger is Stage B).
+    Not proven here: two workers racing for the last slot (that is the budget ledger's test, DHR-BUDGET-AC01).
     """
     rejected = dhrithi.evaluate_admission(3, 1, 3)
     assert rejected.action is AdmissionAction.REJECT_BEFORE_DISPATCH

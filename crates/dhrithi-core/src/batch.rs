@@ -1,4 +1,4 @@
-//! Bytes-in and batch entry points (ledger work package, Stage B performance).
+//! Bytes-in and batch entry points.
 //!
 //! These take the raw JSON bytes of records as received and return small Rust values (a digest,
 //! a validity flag with its issues, an import outcome) instead of a JSON envelope, so a binding

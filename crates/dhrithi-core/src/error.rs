@@ -83,7 +83,7 @@ pub enum Code {
     // ── request envelope ─────────────────────────────────────────────────────────
     /// A request argument has the wrong shape.
     InvalidRequest,
-    // --- ledger (Stage B) ---
+    // budget ledger and provenance
     /// A budget unit that is typed but not supported in this release (only reserved attempts).
     UnsupportedBudgetUnit,
     /// A reservation's inclusive limit differs from the limit its run's ledger was opened with.
@@ -132,7 +132,7 @@ impl Code {
             Code::StoreFormatUnsupported => "store_format_unsupported",
             Code::StoreFailure => "store_failure",
             Code::InvalidRequest => "invalid_request",
-            // --- ledger (Stage B) ---
+            // budget ledger and provenance
             Code::UnsupportedBudgetUnit => "unsupported_budget_unit",
             Code::BudgetLimitMismatch => "budget_limit_mismatch",
             Code::DuplicateArtifact => "duplicate_artifact",
@@ -197,10 +197,9 @@ impl Code {
     }
 }
 
-// --- ledger (Stage B) ---
 impl Code {
-    /// The codes added by the ledger work package (Stage B), in declaration order. `ALL` keeps the
-    /// Stage A codes; together the two lists name every code.
+    /// The budget-ledger and provenance codes, in declaration order. `ALL` keeps the
+    /// contract-boundary codes; together the two lists name every code.
     pub const LEDGER: [Code; 4] = [
         Code::UnsupportedBudgetUnit,
         Code::BudgetLimitMismatch,
@@ -292,7 +291,7 @@ mod tests {
         }
     }
 
-    // --- ledger (Stage B) ---
+    // budget ledger and provenance
     #[test]
     fn ledger_codes_are_unique_across_both_lists() {
         let all: Vec<Code> = Code::ALL

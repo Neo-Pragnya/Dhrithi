@@ -65,7 +65,6 @@ Coverage reports are results, not errors. Their `reasons` use: `identity_mismatc
 `bundle_sha256`, `release_id`, `subject` or `deployment_id`) and `unknown_rule_claimed`. A receipt with an
 unsupported major gives the status `unsupported_major` and no ratios.
 
-<!-- --- ledger (Stage B) --- -->
 
 ## Budget ledger and evidence manifest
 
