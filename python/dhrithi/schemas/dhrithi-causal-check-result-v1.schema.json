@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi causal check result v1",
+  "description": "causal_recovery when the recovery causally follows the failure (no reasons); refused otherwise, with one reason: unrelated_branch, different_run or not_after_failure.",
+  "type": "object",
+  "required": [
+    "schema",
+    "failure",
+    "recovery",
+    "causally_follows",
+    "later_by_global_time",
+    "status",
+    "reasons"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.causal-check-result/1"
+    },
+    "failure": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "recovery": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "causally_follows": {
+      "type": "boolean"
+    },
+    "later_by_global_time": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "causal_recovery",
+        "refused"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "unrelated_branch",
+              "different_run",
+              "not_after_failure"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

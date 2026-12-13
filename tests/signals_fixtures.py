@@ -38,7 +38,7 @@ def obs_window(
         "start": "2026-01-01T00:00:00Z",
         "end": end,
         "as_of": as_of,
-        "freshness": FRESHNESS,
+        "freshness": dict(FRESHNESS),
         "requests": {
             "start": reading(1000, "2026-01-01T00:00:00Z"),
             "end": None if requests_end is None else reading(requests_end, end),
@@ -101,7 +101,7 @@ def obs_series(n: int) -> dict[str, Any]:
         "schema": "dhrithi.obs-series/1",
         "signal": "guide-search",
         "as_of": (t0 + timedelta(minutes=n - 1, seconds=20)).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "freshness": FRESHNESS,
+        "freshness": dict(FRESHNESS),
         "samples": samples,
     }
 

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi SLO window request v1",
+  "description": "One production window's counts under a pinned SLI definition and objective. Zero traffic and a definition id or version mismatch are accepted (they are result statuses). Only the core checks calendar-valid times, end after start, bad not above eligible, and a JSON integer without a fraction part (1.0 is rejected).",
+  "type": "object",
+  "required": [
+    "schema",
+    "definition",
+    "objective",
+    "window"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.slo-window/1"
+    },
+    "definition": {
+      "$ref": "#/$defs/definition"
+    },
+    "objective": {
+      "type": "string",
+      "description": "Exact decimal strictly between 0 and 1, such as \"0.999\".",
+      "allOf": [
+        {
+          "pattern": "^0{1,18}\\.[0-9]{1,18}$"
+        },
+        {
+          "pattern": "[1-9]"
+        }
+      ]
+    },
+    "window": {
+      "$ref": "#/$defs/window_counts"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "definition": {
+      "type": "object",
+      "required": [
+        "sli_id",
+        "version",
+        "eligibility",
+        "good_event"
+      ],
+      "properties": {
+        "sli_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "eligibility": {
+          "type": "string"
+        },
+        "good_event": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "window_counts": {
+      "type": "object",
+      "required": [
+        "window_id",
+        "start",
+        "end",
+        "revision",
+        "sli_id",
+        "sli_version",
+        "eligible",
+        "bad"
+      ],
+      "properties": {
+        "window_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "start": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "end": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "sli_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "sli_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "eligible": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "bad": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

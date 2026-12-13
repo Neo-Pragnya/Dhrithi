@@ -14,7 +14,9 @@
 
 use crate::error::{Code, Error, Issue, Result};
 use crate::json::{obj, Value};
-use crate::signals::{epoch_seconds, finish, reasons_value, require_schema, Obj, Ratio, Reason};
+use crate::signals::{
+    epoch_seconds, finish, reasons_value, require_schema, safe_int, Obj, Ratio, Reason,
+};
 
 /// Request schema of [`project_window`].
 pub const WINDOW_SCHEMA: &str = "dhrithi.obs-window/1";
@@ -324,7 +326,8 @@ fn project_counter(
         value: obj([
             ("start", start),
             ("end", end),
-            ("delta", delta.into()),
+            // beyond the safe integer range the delta is withheld as null, like a ratio part
+            ("delta", delta.map_or(Value::Null, |d| safe_int(u128::from(d)))),
             ("reset", reset.as_str().into()),
         ]),
         missing,
@@ -412,8 +415,8 @@ pub fn project_window(v: &Value) -> Result<Value> {
             inconsistent = true;
             issues.push(
                 Reason::new("errors_exceed_requests")
-                    .with("errors_delta", e)
-                    .with("requests_delta", r),
+                    .with("errors_delta", safe_int(u128::from(e)))
+                    .with("requests_delta", safe_int(u128::from(r))),
             );
         }
     }

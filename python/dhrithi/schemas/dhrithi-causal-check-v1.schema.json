@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi causal check request v1",
+  "description": "Does the recovery span causally follow the failure span? Spans on the same run and branch are ordered, and a parent link orders the parent first; global time alone orders nothing. A refused recovery is a result, not an error. Only the core checks that failure and recovery name listed spans, span ids are unique, seconds never decrease, a parent names an earlier span, and a JSON integer without a fraction part (1.0 is rejected).",
+  "type": "object",
+  "required": [
+    "schema",
+    "spans",
+    "failure",
+    "recovery"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.causal-check/1"
+    },
+    "spans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "second"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "second": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+            "description": "Defaults to \"run\"."
+          },
+          "branch": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+            "description": "Defaults to \"main\"."
+          },
+          "parent": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "failure": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "recovery": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    }
+  },
+  "additionalProperties": false
+}

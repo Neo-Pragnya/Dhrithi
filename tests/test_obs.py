@@ -55,6 +55,22 @@ def test_dhr_obs_ac03_reset_without_details_withholds_the_rate() -> None:
     assert detailed.requests_delta == 105
 
 
+def test_a_delta_beyond_the_safe_integer_range_is_withheld_not_emitted() -> None:
+    """A detailed reset can add up past 2**53 - 1; the delta is then null, never out of profile."""
+    big = 9_007_199_254_740_991
+    p = dhrithi.project_window(obs_window(requests_end=big, reset={"value_before_reset": big}))
+    assert p.raw["counters"]["requests"]["delta"] is None
+    assert all(v is None or (isinstance(v, int) and abs(v) <= big) for v in _ints(p.raw))
+
+
+def _ints(node: object) -> list[object]:
+    if isinstance(node, dict):
+        return [x for v in node.values() for x in _ints(v)]
+    if isinstance(node, list):
+        return [x for v in node for x in _ints(v)]
+    return [node] if isinstance(node, int) and not isinstance(node, bool) else []
+
+
 def test_dhr_obs_ac04_missing_or_invalid_capture_time_is_typed_and_never_filled() -> None:
     n = dhrithi.normalize_events(obs_events())
     by_id = {e.event_id: e for e in n.events}

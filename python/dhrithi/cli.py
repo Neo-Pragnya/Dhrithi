@@ -16,7 +16,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from dhrithi import api, conformance
+from dhrithi import _schema, api, conformance
 from dhrithi._native import version
 from dhrithi.errors import DhrithiError
 from dhrithi.types import CoverageStatus, ImportStatus, VerdictStatus
@@ -122,6 +122,19 @@ def _cmd_verdict(a: argparse.Namespace) -> int:
     )
 
 
+def _cmd_schema(a: argparse.Namespace) -> int:
+    if a.name is None:
+        sys.stdout.write("\n".join(_schema.schema_names()) + "\n")
+        return EXIT_OK
+    try:
+        text = _schema.schema_text(a.name)
+    except KeyError as exc:
+        sys.stderr.write(f"dhrithi: {exc.args[0]}\n")
+        return EXIT_INPUT
+    sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    return EXIT_OK
+
+
 def _cmd_adapter(_: argparse.Namespace) -> int:
     return conformance.main()
 
@@ -179,13 +192,15 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("conformance-adapter", help="answer one runner request on stdin")
     s.set_defaults(func=_cmd_adapter)
 
-    # --- ledger (Stage B) ---
-    from dhrithi import cli_ledger
+    s = sub.add_parser("schema", help="print a shipped JSON Schema (no name: list the records)")
+    s.add_argument(
+        "name", nargs="?", help="record name, for example dhrithi.obs-window/1 or obs-window"
+    )
+    s.set_defaults(func=_cmd_schema)
+
+    from dhrithi import cli_ledger, cli_signals
 
     cli_ledger.register(sub, _emit, _read)
-    # --- signals (Stage B) ---
-    from dhrithi import cli_signals
-
     cli_signals.register(sub)
     return p
 

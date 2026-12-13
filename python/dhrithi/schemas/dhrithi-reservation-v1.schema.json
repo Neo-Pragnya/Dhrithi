@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi budget reservation request v1",
+  "description": "A request to reserve budget on a root-run ledger before an action is dispatched. Every field is required and the record is closed. The unit is reserved_attempts: the other units (deadline_seconds, billable_tokens, destination_slots) are typed in the core but rejected as unsupported_budget_unit in this release. Rules only the core checks: the time is a calendar-valid UTC instant (year 1-9999), integers are written without a fraction or exponent, every string is ASCII, the deployment is inside the store's scope, and the inclusive limit equals the one already held by the run's ledger for the rule. The trace_id, time, lease_id, epoch and worker_id may change on a retry; every other field is the request's identity.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "dhrithi.reservation/1"
+    },
+    "producer": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "deployment_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "release_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "bundle_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "trace_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "rule_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "operation": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "scope": {
+      "const": "root_run"
+    },
+    "unit": {
+      "const": "reserved_attempts"
+    },
+    "enforcement_point": {
+      "const": "before_dispatch"
+    },
+    "action_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "action_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "lease_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "worker_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "requested_increment": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "limit_inclusive": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    }
+  },
+  "required": [
+    "schema",
+    "producer",
+    "deployment_id",
+    "subject",
+    "release_id",
+    "bundle_sha256",
+    "run_id",
+    "trace_id",
+    "rule_id",
+    "operation",
+    "scope",
+    "unit",
+    "enforcement_point",
+    "action_key",
+    "action_id",
+    "lease_id",
+    "epoch",
+    "worker_id",
+    "requested_increment",
+    "limit_inclusive",
+    "time"
+  ],
+  "additionalProperties": false
+}

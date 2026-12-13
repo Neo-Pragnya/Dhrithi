@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi regression case v1",
+  "description": "A sanitized regression case, written by the sanitizer and read back by case evaluation. Only the core checks that input_sha256 is the content digest of input (an edited case is refused), that event seconds never decrease, event ids are unique, a parent names an earlier event, and a JSON integer without a fraction part (1.0 is rejected).",
+  "type": "object",
+  "required": [
+    "schema",
+    "case_id",
+    "synthetic_request",
+    "lineage",
+    "input",
+    "input_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.regression-case/1"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "synthetic_request": {
+      "type": "string"
+    },
+    "lineage": {
+      "type": "object",
+      "required": [
+        "incident_ids",
+        "run_id",
+        "release_id",
+        "bundle_sha256"
+      ],
+      "properties": {
+        "incident_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "uniqueItems": true
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "release_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "bundle_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "input": {
+      "$ref": "#/$defs/case_input"
+    },
+    "input_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Content digest of input (core check)."
+    },
+    "dropped_fields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Paths of dropped raw fields, never their values."
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "case_input": {
+      "type": "object",
+      "required": [
+        "events",
+        "known_sections",
+        "rules"
+      ],
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/tool_event"
+              },
+              {
+                "$ref": "#/$defs/response_event"
+              }
+            ]
+          }
+        },
+        "known_sections": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "uniqueItems": true
+        },
+        "rules": {
+          "type": "object",
+          "required": [
+            "max_calls",
+            "allowed",
+            "deadline_s",
+            "guide_revision"
+          ],
+          "properties": {
+            "max_calls": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "allowed": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+              },
+              "uniqueItems": true
+            },
+            "deadline_s": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "guide_revision": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            },
+            "recovery_tools": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+              },
+              "uniqueItems": true,
+              "description": "Defaults to [\"mirror\"]."
+            }
+          },
+          "additionalProperties": false
+        },
+        "complete": {
+          "type": "boolean",
+          "description": "False marks an explicitly incomplete trace; defaults to true."
+        }
+      },
+      "additionalProperties": false
+    },
+    "tool_event": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "second",
+        "tool",
+        "result"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "kind": {
+          "const": "tool"
+        },
+        "second": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Seconds from the start of the run; never decreases along the list (core check)."
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "section": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "Defaults to \"run\"."
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "Defaults to \"main\"."
+        },
+        "parent": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "An earlier event's id (core check)."
+        },
+        "tool": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "result": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "\"timeout\" and \"error\" are failures; \"found\" is a committed result."
+        }
+      },
+      "additionalProperties": false
+    },
+    "response_event": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "second",
+        "outcome"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "kind": {
+          "const": "response"
+        },
+        "second": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Seconds from the start of the run; never decreases along the list (core check)."
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "section": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "Defaults to \"run\"."
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "Defaults to \"main\"."
+        },
+        "parent": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "An earlier event's id (core check)."
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "full",
+            "partial"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

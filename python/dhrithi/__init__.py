@@ -7,6 +7,7 @@ decision events and contract conformance. All rules are evaluated by the Rust co
 from __future__ import annotations
 
 from dhrithi._native import version as _version
+from dhrithi._schema import schema, schema_names, schema_text
 from dhrithi._signals import ExactRatio
 from dhrithi.api import (
     EvidenceStore,
@@ -270,6 +271,9 @@ __all__ = [
     "reserve",
     "review_oracle",
     "sanitize_candidate",
+    "schema",
+    "schema_names",
+    "schema_text",
     "semantic_diff",
     "settlement",
     "validate",

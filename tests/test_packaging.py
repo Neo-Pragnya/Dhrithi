@@ -27,11 +27,13 @@ def test_typed_package_and_package_data() -> None:
     pkg = Path(dhrithi.__file__).parent
     assert (pkg / "py.typed").exists()
     assert (pkg / "_native.pyi").exists()
-    assert sorted(p.name for p in (pkg / "schemas").glob("*.json")) == [
+    shipped = {p.name for p in (pkg / "schemas").glob("*.json")}
+    assert {
         "dhrithi-contract-v1.schema.json",
         "dhrithi-decision-v1.schema.json",
         "dhrithi-receipt-v1.schema.json",
-    ]
+    } <= shipped
+    assert len(shipped) == len(dhrithi.schema_names())  # every file is a named record
 
 
 def test_no_runtime_dependencies() -> None:
