@@ -145,11 +145,24 @@ from dhrithi.budget import (
     reserve,
     settlement,
 )
+from dhrithi.provenance import (
+    ArtifactSpec,
+    DiffStatus,
+    SemanticDiff,
+    VerificationReport,
+    VerificationStatus,
+    artifact_digest,
+    build_manifest,
+    semantic_diff,
+    verify,
+)
 
 __all__ += [
+    "ArtifactSpec",
     "BudgetState",
     "BudgetUnit",
     "CoverageSummary",
+    "DiffStatus",
     "ImportBatch",
     "ObservationOutcome",
     "ObservationStatus",
@@ -157,8 +170,13 @@ __all__ += [
     "ReservationOutcome",
     "ReservationRequest",
     "ReservationStatus",
+    "SemanticDiff",
+    "VerificationReport",
+    "VerificationStatus",
+    "artifact_digest",
     "assess_coverage_many",
     "budget_state",
+    "build_manifest",
     "canonicalize_bytes",
     "digest_bytes",
     "digest_many",
@@ -166,7 +184,9 @@ __all__ += [
     "observe",
     "record_events",
     "reserve",
+    "semantic_diff",
     "settlement",
     "validate_bytes",
     "validate_many",
+    "verify",
 ]

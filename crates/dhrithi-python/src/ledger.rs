@@ -10,6 +10,7 @@ use dhrithi_core::budget;
 use dhrithi_core::error::Error;
 use dhrithi_core::import;
 use dhrithi_core::json::{self, Limits};
+use dhrithi_core::provenance;
 use dhrithi_core::store::sqlite::SqliteStore;
 use dhrithi_core::store::{Durability, EvidenceStore, Imported};
 use dhrithi_core::wire::Kind;
@@ -295,6 +296,50 @@ fn budget_state(py: Python<'_>, store: &Bound<'_, Store>, run_id: &str) -> Strin
     py.detach(|| api::envelope(budget::state(inner, run_id)))
 }
 
+/// Verify an evidence manifest (file or directory holding `manifest.json`): report envelope.
+#[pyfunction]
+fn provenance_verify(py: Python<'_>, path: PathBuf) -> String {
+    py.detach(|| api::envelope(provenance::verify_path(&path).map(|r| r.to_value())))
+}
+
+/// Read and validate a manifest from raw bytes: envelope with `{"manifest_id", "artifacts"}`.
+#[pyfunction]
+fn provenance_manifest(py: Python<'_>, data: &[u8]) -> String {
+    py.detach(|| {
+        api::envelope(provenance::manifest(data).map(|m| {
+            json::obj([
+                ("manifest_id", m.manifest_id.as_str().into()),
+                ("artifacts", m.artifacts.len().into()),
+            ])
+        }))
+    })
+}
+
+/// Identity digest of an artifact's bytes for its kind: `{"sha256": ...}` envelope.
+#[pyfunction]
+fn artifact_digest(py: Python<'_>, kind: &str, data: &[u8]) -> String {
+    py.detach(|| {
+        let r = provenance::ArtifactKind::from_name(kind)
+            .ok_or_else(|| {
+                Error::at(
+                    dhrithi_core::error::Code::InvalidRequest,
+                    "$.kind",
+                    format!("unknown artifact kind {kind:?}"),
+                )
+            })
+            .and_then(|k| provenance::artifact_digest(k, data))
+            .map(|d| json::obj([("sha256", d.into())]));
+        api::envelope(r)
+    })
+}
+
+/// Semantic diff of two bundles, optionally against a migration record: envelope.
+#[pyfunction]
+#[pyo3(signature = (old, new, migration=None))]
+fn semantic_diff(py: Python<'_>, old: &[u8], new: &[u8], migration: Option<&[u8]>) -> String {
+    py.detach(|| api::envelope(provenance::semantic_diff(old, new, migration)))
+}
+
 /// Register the ledger functions and classes on the native module.
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(digest_bytes, m)?)?;
@@ -311,5 +356,9 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(budget_observe, m)?)?;
     m.add_function(wrap_pyfunction!(budget_grant_epoch, m)?)?;
     m.add_function(wrap_pyfunction!(budget_state, m)?)?;
+    m.add_function(wrap_pyfunction!(provenance_verify, m)?)?;
+    m.add_function(wrap_pyfunction!(provenance_manifest, m)?)?;
+    m.add_function(wrap_pyfunction!(artifact_digest, m)?)?;
+    m.add_function(wrap_pyfunction!(semantic_diff, m)?)?;
     Ok(())
 }

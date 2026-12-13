@@ -177,6 +177,51 @@ _LEDGER_ROWS: list[tuple[str, str, bool, str, str]] = [
         "That the runtime reports dispatch and timeout truthfully; only the reserved-attempt unit is settled "
         "(deadline, token and destination-slot units are refused as unsupported).",
     ),
+    (
+        "DHR-PROVENANCE",
+        "DHR-PROVENANCE-AC01",
+        True,
+        "pass",
+        "That the receipt is authentic or that the instance really loaded that bundle (no signatures); "
+        "joins by deployment_id and bundle digest only, not by request time.",
+    ),
+    (
+        "DHR-PROVENANCE",
+        "DHR-PROVENANCE-AC02",
+        True,
+        "pass",
+        "Which side is right: the verifier reports the contradiction, not whether the bundle or the receipt was altered.",
+    ),
+    (
+        "DHR-PROVENANCE",
+        "DHR-PROVENANCE-AC03",
+        True,
+        "pass",
+        "Why the file is missing, or a redacted artifact's disposition (the manifest has no redaction field yet).",
+    ),
+    (
+        "DHR-PROVENANCE",
+        "DHR-PROVENANCE-AC04",
+        True,
+        "pass",
+        "Duplicate keys in a `file` artifact, which is digested as raw bytes and never parsed.",
+    ),
+    (
+        "INT-RELEASE",
+        "INT-RELEASE-AC03",
+        True,
+        "pass",
+        "That a migration record is correct or approved; it only proves the change was declared for exactly these two bundle digests. "
+        "Only the five semantic rule fields (and removed rules) are classed as needing a migration.",
+    ),
+    (
+        "INT-RELEASE",
+        "INT-RELEASE-AC04",
+        True,
+        "pass",
+        "Compatibility beyond digest equality (a dependency is compatible only when its digest is the declared one); "
+        "the reference demo's own artifacts are not part of this repository.",
+    ),
 ]
 _LEDGER_BY_ID = {row[1]: row for row in _LEDGER_ROWS}
 _STAGE_A_IDS = {row[1] for row in ROWS}

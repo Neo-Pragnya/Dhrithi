@@ -10,7 +10,7 @@ import argparse
 from collections.abc import Callable
 from typing import Any
 
-from dhrithi import api, budget
+from dhrithi import api, budget, provenance
 
 EXIT_OK, EXIT_NEGATIVE, EXIT_INPUT, EXIT_INCONCLUSIVE = 0, 1, 2, 3
 
@@ -87,3 +87,32 @@ def register(sub: Any, emit: Emit, read: Read) -> None:
     s.add_argument("--run", required=True)
     _store_args(s)
     s.set_defaults(func=state)
+
+    def verify(a: argparse.Namespace) -> int:
+        report = provenance.verify(a.path)
+        emit(report)
+        return {
+            provenance.VerificationStatus.VERIFIED: EXIT_OK,
+            provenance.VerificationStatus.MISSING_EVIDENCE: EXIT_INCONCLUSIVE,
+        }.get(report.status, EXIT_NEGATIVE)
+
+    def diff(a: argparse.Namespace) -> int:
+        mig = read(a.migration) if a.migration else None
+        d = provenance.semantic_diff(read(a.old), read(a.new), mig)
+        emit(d)
+        return EXIT_NEGATIVE if d.status is provenance.DiffStatus.MIGRATION_REQUIRED else EXIT_OK
+
+    s = sub.add_parser(
+        "verify",
+        help="verify an evidence manifest offline (exit 0 verified, 1 conflict or invalid, 3 missing)",
+    )
+    s.add_argument("path", help="a dhrithi.manifest/1 file, or a directory holding manifest.json")
+    s.set_defaults(func=verify)
+
+    s = sub.add_parser(
+        "diff", help="semantic diff of two bundles (exit 1 when a migration is required)"
+    )
+    s.add_argument("old")
+    s.add_argument("new")
+    s.add_argument("--migration", help="a dhrithi.migration/1 record covering the changes")
+    s.set_defaults(func=diff)
