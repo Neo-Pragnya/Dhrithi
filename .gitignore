@@ -1,0 +1,42 @@
+# secrets: never commit
+.env
+.env.*
+!.env.example
+
+# local-only material
+.DS_Store
+CLAUDE.local.md
+.workbench/
+/Ananke-Tensegrity/
+
+# Rust
+target/
+**/*.rs.bk
+
+# Python
+__pycache__/
+*.pyc
+*.so
+*.pyd
+.venv/
+.acceptance-venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Acceptance suite: wheel-under-test venv and generated reports
+acceptance/report/
+scan-report/
+trivy-*.json
+trivy-results.sarif
+# Local context tools
+.serena/
+graphify-out/
