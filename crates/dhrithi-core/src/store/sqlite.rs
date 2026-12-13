@@ -163,8 +163,9 @@ impl SqliteStore {
         conn.busy_timeout(Duration::from_secs(60)).map_err(fail)?;
         conn.set_prepared_statement_cache_capacity(32);
         // WAL lets readers proceed while one writer holds the lock; FULL syncs each commit.
-        conn.pragma_update(None, "journal_mode", "WAL")
-            .map_err(fail)?;
+        // Switching a new file to WAL can report SQLITE_BUSY without consulting the busy handler
+        // while another connection is creating the same file, so that step is retried here.
+        retry_busy(|| conn.pragma_update(None, "journal_mode", "WAL"))?;
         conn.pragma_update(None, "synchronous", durability.synchronous())
             .map_err(fail)?;
         conn.pragma_update(None, "foreign_keys", "ON")
@@ -231,6 +232,22 @@ impl SqliteStore {
 
     fn ns(&self) -> (&str, &str) {
         (&self.scope.tenant, self.scope.deployment_scope())
+    }
+}
+
+/// Run `f` again while SQLite reports the database busy, for up to the busy timeout.
+fn retry_busy<T>(mut f: impl FnMut() -> rusqlite::Result<T>) -> Result<T> {
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    loop {
+        match f() {
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if e.code == rusqlite::ErrorCode::DatabaseBusy
+                    && std::time::Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            other => return other.map_err(fail),
+        }
     }
 }
 
