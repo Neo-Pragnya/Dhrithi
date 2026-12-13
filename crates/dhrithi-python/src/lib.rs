@@ -110,6 +110,64 @@ impl Store {
     }
 }
 
+// --- signals (Stage B) ---
+
+/// Run one stateless signals operation (`obs_window`, `slo_window`, `bind`, ...) on JSON text.
+#[pyfunction]
+fn signal(py: Python<'_>, operation: &str, text: &str) -> String {
+    py.detach(|| dhrithi_core::signals_api::run(operation, text))
+}
+
+/// Run the signals operation named by the document's `schema`.
+#[pyfunction]
+fn signal_dispatch(py: Python<'_>, text: &str) -> String {
+    py.detach(|| dhrithi_core::signals_api::dispatch(text))
+}
+
+/// Record an oracle review in a book (`book` empty for a new book).
+#[pyfunction]
+fn review_oracle(py: Python<'_>, book: &str, review: &str) -> String {
+    py.detach(|| dhrithi_core::signals_api::review_oracle(book, review))
+}
+
+/// In-memory run-ID ledger for capability binding: executes at most once per run ID.
+#[pyclass(frozen, module = "dhrithi._native")]
+struct BindingLedger {
+    inner: dhrithi_core::bind::MemoryLedger,
+}
+
+#[pymethods]
+impl BindingLedger {
+    #[new]
+    fn new() -> Self {
+        BindingLedger {
+            inner: dhrithi_core::bind::MemoryLedger::new(),
+        }
+    }
+
+    fn bind(&self, py: Python<'_>, run_id: &str, request: &str) -> String {
+        py.detach(|| dhrithi_core::signals_api::bind_run(&self.inner, run_id, request))
+    }
+
+    fn result(&self, py: Python<'_>, run_id: &str) -> String {
+        py.detach(|| dhrithi_core::signals_api::bind_result(&self.inner, run_id))
+    }
+
+    #[getter]
+    fn executions(&self) -> u64 {
+        use dhrithi_core::bind::ResultLedger;
+        self.inner.executions()
+    }
+}
+
+fn register_signals(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(signal, m)?)?;
+    m.add_function(wrap_pyfunction!(signal_dispatch, m)?)?;
+    m.add_function(wrap_pyfunction!(review_oracle, m)?)?;
+    m.add_class::<BindingLedger>()?;
+    Ok(())
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
@@ -123,5 +181,6 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(evaluate_admission, m)?)?;
     m.add_function(wrap_pyfunction!(aggregate_verdict, m)?)?;
     m.add_class::<Store>()?;
+    register_signals(m)?; // signals (Stage B)
     Ok(())
 }
