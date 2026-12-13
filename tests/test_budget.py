@@ -6,6 +6,7 @@ released together by a ``multiprocessing.Barrier`` against the last slot of a li
 
 from __future__ import annotations
 
+import json
 import multiprocessing as mp
 from pathlib import Path
 from typing import Any
@@ -214,3 +215,58 @@ def test_dhr_budget_ac01_two_processes_race_for_the_last_slot_sqlite(tmp_path: P
             p.join(timeout=30)
     assert all(p.exitcode == 0 for p in procs)
     parent.close()
+
+
+def _first_open_worker(path: str, i: int, barrier: Any, results: Any) -> None:
+    try:
+        barrier.wait()
+        store = EvidenceStore.open(path, "tenant-a")
+        out = reserve(store, request(f"k{i}", lease=f"lease-{i}"))
+        results.put((i, out.status.value))
+        store.close()
+    except Exception as exc:  # reported to the parent, which fails the test
+        results.put((i, f"error: {exc}"))
+
+
+def test_concurrent_first_open_across_processes_migrates_once(tmp_path: Path) -> None:
+    """Four processes open a new SQLite file at the same moment and make the first ledger call:
+    the first open (format 1) and migration 2 both succeed in every process, 10 rounds."""
+    ctx = mp.get_context("spawn")
+    for r in range(10):
+        path = str(tmp_path / f"first-{r}.db")
+        barrier = ctx.Barrier(4)
+        results = ctx.Queue()
+        procs = [
+            ctx.Process(target=_first_open_worker, args=(path, i, barrier, results))
+            for i in range(4)
+        ]
+        for p in procs:
+            p.start()
+        got = [results.get(timeout=60) for _ in procs]
+        for p in procs:
+            p.join(timeout=30)
+        statuses = sorted(s for _, s in got)
+        assert statuses == ["admitted", "admitted", "admitted", "rejected"], (r, got)
+        store = EvidenceStore.open(path, "tenant-a")
+        assert used(store) == 3
+        store.close()
+
+
+def test_budget_cli_reserve_observe_state(tmp_path: Path) -> None:
+    from dhrithi import cli
+
+    db = str(tmp_path / "cli.db")
+    req_file = tmp_path / "req.json"
+    req_file.write_text(json.dumps(request("k1").to_json()), "utf-8")
+    cmd_file = tmp_path / "settle.json"
+    cmd_file.write_text(json.dumps(settle("k1", "dispatched")), "utf-8")
+    common = ["--store", db, "--tenant", "tenant-a"]
+    assert cli.main(["budget", "grant-epoch", "--run", RUN, "--lease", "lease-a", *common]) == 0
+    assert cli.main(["budget", "reserve", str(req_file), *common]) == 0
+    assert cli.main(["budget", "reserve", str(req_file), *common]) == 0  # replay of an admission
+    assert cli.main(["budget", "observe", str(cmd_file), *common]) == 0
+    assert cli.main(["budget", "state", "--run", RUN, *common]) == 0
+    for k in ("k2", "k3"):
+        reserve(EvidenceStore.open(db, "tenant-a"), request(k))
+    req_file.write_text(json.dumps(request("k4").to_json()), "utf-8")
+    assert cli.main(["budget", "reserve", str(req_file), *common]) == 1  # rejected

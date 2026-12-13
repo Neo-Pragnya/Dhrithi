@@ -467,3 +467,39 @@ fn ledger_migration_is_applied_on_first_use_only() {
     let s = SqliteStore::open(&path, scope()).unwrap();
     assert_eq!(used(&s), 1, "the ledger survives a restart");
 }
+
+/// Eight threads open a new file at once and make the first ledger call together: the first open
+/// and migration 2 each run once under an immediate (write-locked) transaction, every call
+/// succeeds, and exactly three of the eight reservations are admitted.
+#[test]
+fn concurrent_first_ledger_use_migrates_once() {
+    for round in 0..20 {
+        let path = tmpdir(&format!("budget-first-use-{round}")).join("m.db");
+        let barrier = Arc::new(Barrier::new(8));
+        let handles: Vec<_> = (0..8)
+            .map(|i| {
+                let (path, barrier) = (path.clone(), Arc::clone(&barrier));
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    let s = SqliteStore::open(&path, scope()).unwrap();
+                    reserve(&s, &req(&format!("k{i}"), &format!("lease-{i}"), 1)).status
+                })
+            })
+            .collect();
+        let statuses: Vec<ReserveStatus> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+        let admitted = statuses
+            .iter()
+            .filter(|s| **s == ReserveStatus::Admitted)
+            .count();
+        assert_eq!(admitted, 3, "round {round}: {statuses:?}");
+        let c = rusqlite::Connection::open(&path).unwrap();
+        let v: String = c
+            .query_row(
+                "SELECT value FROM dhrithi_meta WHERE key = 'format_version'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(v, "2");
+    }
+}
