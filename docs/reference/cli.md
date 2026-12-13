@@ -12,7 +12,7 @@ of `-` reads standard input.
 
 | Command | Does |
 | --- | --- |
-| `dhrithi validate FILE [--kind contract\|receipt\|decision]` | Validate a v1 record; prints the report |
+| `dhrithi validate FILE [--kind contract\|receipt\|decision]` | Validate a v1 record; prints the report. Content that is not profile JSON (including text that is not JSON at all) is an invalid record, exit 1; an unreadable file is exit 2 |
 | `dhrithi digest FILE` | Canonical bytes and SHA-256 of a JSON document |
 | `dhrithi compile REQUIREMENTS --release RELEASE_ID [--out FILE]` | Compile a requirement set; prints `{bundle, bundle_sha256}`, and `--out` writes the bare bundle |
 | `dhrithi target --bundle FILE --target FILE` | Compare a bundle with a target's declared capabilities |
