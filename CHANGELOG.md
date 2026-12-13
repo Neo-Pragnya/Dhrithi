@@ -62,8 +62,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
 - **JSON Schema files.** Draft 2020-12 schemas, all objects closed, for all 35 versioned records, shipped in the
   wheel. The three v1 files are byte-identical to the specification's. `dhrithi.schema()`, `schema_names()`,
   `schema_text()` and `dhrithi schema [NAME]`.
-- **SQLite store formats.** Format 1 (decision events) is created at open. Format 2 (budget ledger) and format 3
-  (binding results) are applied together by the first call that needs either. `EvidenceStore.open(...,
+- **SQLite store formats.** Format 1 (decision events) is created at open. Format 2 (budget ledger), format 3
+  (binding results) and format 4 (scope modes) are applied together by the first write of any kind. `EvidenceStore.open(...,
   durability="normal")` is an explicit faster option; `full` is the default.
 - **Guide-agent example** (`examples/guide-agent/`, not in the wheel). A synthetic executed fixture with three
   independent columns: forecast (from an optional numerical package), claimed coverage and observed domain
@@ -83,6 +83,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
 
 
 ### Fixed
+
+- A pinned and an unpinned handle of one tenant could share a store file with separate namespaces, so the
+  same event was accepted once through each and two differently opened workers could admit 4 against a
+  ceiling of 3. A tenant is now used either pinned or unpinned in one store, recorded at its first write;
+  the other mode is refused with the new code `store_scope_mode_mismatch` (family `store`) for reads and
+  writes, in both stores. Older data holding both modes for a tenant stays readable but refuses writes
+  (open question 2, now decided).
 
 - A concurrent first open of a new SQLite file could fail with `database is locked`. The switch to WAL is now
   retried while another connection holds the file.

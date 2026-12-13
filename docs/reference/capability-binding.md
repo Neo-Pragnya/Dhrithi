@@ -73,9 +73,8 @@ Where the results live:
   execution, primary key `(tenant, deployment_scope, run_id)` in the `binding_runs` table). With
   `EvidenceStore.memory(...)` it behaves like the default but shares the store's scope.
 
-The first stored result moves a SQLite store to its newest format (format 3), the same way the first
-budget-ledger call does; opening a store or calling `result` never migrates it. A store that never
-binds under a run ID stays at format 1. Closing the store makes later registry calls raise
+The first stored result moves a SQLite store to its newest format (format 4), the same way any first
+write does; opening a store or calling `result` never migrates it. Closing the store makes later registry calls raise
 `StoreError`.
 
 ## What this does not do

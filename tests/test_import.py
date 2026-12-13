@@ -169,11 +169,15 @@ def test_scope_isolates_tenants_and_pinned_deployments(tmp_path: Path) -> None:
     a, b = EvidenceStore.open(path, "tenant-a"), EvidenceStore.open(path, "tenant-b")
     assert record_event(a, event()).status is ImportStatus.ACCEPTED
     assert record_event(b, event()).status is ImportStatus.ACCEPTED
-    pinned = EvidenceStore.open(path, "tenant-a", "guide-canary-02")
+    pinned = EvidenceStore.open(path, "tenant-c", "guide-canary-02")
     with pytest.raises(dhrithi.StoreError) as exc:
         record_event(pinned, event())
     assert exc.value.code == "out_of_scope"
     assert [r.code for r in pinned.rejections()] == ["out_of_scope"]
+    # tenant-a is used unpinned in this file, so a pinned handle on it is refused.
+    with pytest.raises(dhrithi.StoreError) as mode:
+        EvidenceStore.open(path, "tenant-a", "guide-canary-02")
+    assert mode.value.code == "store_scope_mode_mismatch"
     # Unpinned: changing deployment_id under the same key is a conflict, not a second event.
     assert record_event(a, event(deployment_id="guide-canary-02")).status is ImportStatus.CONFLICT
     with pytest.raises(dhrithi.ValidationError) as bad:
@@ -225,7 +229,43 @@ def test_on_disk_layout_is_the_documented_one(tmp_path: Path) -> None:
     record_event(s, event())
     con = sqlite3.connect(path)
     tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert {"dhrithi_meta", "decision_events", "decision_conflicts", "import_rejections"} <= tables
+    assert {
+        "dhrithi_meta",
+        "decision_events",
+        "decision_conflicts",
+        "import_rejections",
+        "dhrithi_scope_modes",
+    } <= tables
     meta = dict(con.execute("SELECT key, value FROM dhrithi_meta").fetchall())
-    assert meta == {"format": "dhrithi.store", "format_version": "1"}
+    assert meta == {"format": "dhrithi.store", "format_version": "4"}
+    assert con.execute("SELECT tenant, mode FROM dhrithi_scope_modes").fetchall() == [
+        ("t", "unpinned")
+    ]
     con.close()
+
+
+def test_same_event_cannot_be_accepted_twice_through_mixed_handles(tmp_path: Path) -> None:
+    """Open question 2: a tenant is used pinned or unpinned in one file, fixed at its first write.
+    Both handles open before any write; the second mode can neither accept nor read."""
+    path = tmp_path / "mixed.db"
+    unpinned = EvidenceStore.open(path, "tenant-a")
+    pinned = EvidenceStore.open(path, "tenant-a", "guide-canary-01")
+    assert record_event(unpinned, event()).status is ImportStatus.ACCEPTED
+    with pytest.raises(dhrithi.StoreError) as exc:
+        record_event(pinned, event())
+    assert exc.value.code == "store_scope_mode_mismatch"
+    assert "is used unpinned" in exc.value.message
+    with pytest.raises(dhrithi.StoreError) as read:
+        pinned.events()
+    assert read.value.code == "store_scope_mode_mismatch"
+    assert len(unpinned.events()) == 1
+
+
+def test_two_pinned_deployments_work_side_by_side(tmp_path: Path) -> None:
+    path = tmp_path / "pinned.db"
+    a = EvidenceStore.open(path, "tenant-a", "dep-a")
+    b = EvidenceStore.open(path, "tenant-a", "dep-b")
+    assert record_event(a, event(deployment_id="dep-a")).status is ImportStatus.ACCEPTED
+    assert record_event(b, event(deployment_id="dep-b")).status is ImportStatus.ACCEPTED
+    assert [e.payload["deployment_id"] for e in a.events()] == ["dep-a"]
+    assert [e.payload["deployment_id"] for e in b.events()] == ["dep-b"]

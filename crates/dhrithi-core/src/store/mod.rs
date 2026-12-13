@@ -64,6 +64,77 @@ impl Scope {
             ("deployment_id", self.deployment_id.clone().into()),
         ])
     }
+
+    /// Whether this handle is pinned to a deployment or unpinned.
+    pub fn mode(&self) -> ScopeMode {
+        if self.deployment_id.is_some() {
+            ScopeMode::Pinned
+        } else {
+            ScopeMode::Unpinned
+        }
+    }
+}
+
+/// How a tenant is used in one store: every handle pinned to a deployment (each deployment its own
+/// namespace) or every handle unpinned (one namespace for all deployments). A store records the
+/// mode at the tenant's first write and refuses the other mode afterwards, so a pinned and an
+/// unpinned handle never keep two views (two ledgers, two copies of an event) of one tenant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScopeMode {
+    /// Handles name a deployment.
+    Pinned,
+    /// Handles name no deployment.
+    Unpinned,
+}
+
+impl ScopeMode {
+    /// Stored string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ScopeMode::Pinned => "pinned",
+            ScopeMode::Unpinned => "unpinned",
+        }
+    }
+
+    /// Parse a stored string.
+    pub fn from_name(s: &str) -> Option<ScopeMode> {
+        match s {
+            "pinned" => Some(ScopeMode::Pinned),
+            "unpinned" => Some(ScopeMode::Unpinned),
+            _ => None,
+        }
+    }
+}
+
+/// The refusal for a handle whose mode differs from the tenant's recorded (or found) mode.
+pub fn mode_mismatch(tenant: &str, recorded: ScopeMode, handle: ScopeMode) -> Error {
+    Error::at(
+        Code::StoreScopeModeMismatch,
+        "$.deployment_id",
+        format!(
+            "tenant {tenant:?} is used {} in this store; this handle is {}. Open every handle of \
+             the tenant {}",
+            recorded.as_str(),
+            handle.as_str(),
+            match recorded {
+                ScopeMode::Pinned => "with a deployment_id",
+                ScopeMode::Unpinned => "without a deployment_id",
+            }
+        ),
+    )
+}
+
+/// The refusal for a tenant whose data in an older file already holds both modes.
+pub fn mode_mixed(tenant: &str) -> Error {
+    Error::at(
+        Code::StoreScopeModeMismatch,
+        "$.tenant",
+        format!(
+            "tenant {tenant:?} has both pinned and unpinned data in this store (written before \
+             the scope mode was recorded); writes are refused until it is resolved: export each \
+             namespace with a read-only handle and re-import it into a new store in one mode"
+        ),
+    )
 }
 
 /// The redelivery key of one event inside a store handle's scope.
@@ -292,8 +363,7 @@ pub trait EvidenceStore: Send + Sync {
     /// Return the stored run for `run_id`, or run `exec` (which returns the canonical result
     /// text), store its result and return it, atomically: concurrent callers in any thread or
     /// process execute at most once per run ID. The flag is true when this call executed. In
-    /// SQLite this is the first write that needs store format 3, so it applies the pending
-    /// migrations in the same immediate transaction.
+    /// SQLite this write applies any pending migrations in the same immediate transaction.
     fn run_execute_once(
         &self,
         run_id: &str,

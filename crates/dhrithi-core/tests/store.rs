@@ -201,13 +201,21 @@ fn scopes_isolate_tenants_and_pinned_deployments() {
         record_event(&b, &event_text("t"), None).unwrap().status,
         ImportStatus::Accepted
     );
+    // A pinned handle (on a tenant not used unpinned) refuses another deployment's event.
     let pinned = SqliteStore::open(
         &path,
-        Scope::new("tenant-a", Some("guide-canary-02")).unwrap(),
+        Scope::new("tenant-c", Some("guide-canary-02")).unwrap(),
     )
     .unwrap();
     let e = record_event(&pinned, &event_text("t"), None).unwrap_err();
     assert_eq!(e.code, Code::OutOfScope);
+    // tenant-a is used unpinned, so a pinned handle on it is refused at open.
+    let e = SqliteStore::open(
+        &path,
+        Scope::new("tenant-a", Some("guide-canary-02")).unwrap(),
+    )
+    .unwrap_err();
+    assert_eq!(e.code, Code::StoreScopeModeMismatch);
     // Unpinned: a redelivery that changes the deployment is a conflict, not a second event.
     let moved = json::to_string(&with(
         &with(&wire("decision"), "trace_id", "t".into()),

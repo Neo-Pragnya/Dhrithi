@@ -1,7 +1,7 @@
 //! Persistent evidence store in one embedded SQLite file.
 //!
-//! On-disk layout (store format 1; formats 2 and 3 add the budget ledger and binding-run tables,
-//! see below):
+//! On-disk layout (store format 1; formats 2 to 4 add the budget ledger, binding-run and
+//! scope-mode tables, see below):
 //!
 //! | table | purpose |
 //! |---|---|
@@ -22,20 +22,22 @@
 //! action_key)`) and `budget_events` (an audit row for every ledger operation, refused ones
 //! included). Format 3 (`DHR-BIND`) adds `binding_runs` (one stored capability-binding result per
 //! run ID, with the digest of the request that produced it; primary key `(tenant,
-//! deployment_scope, run_id)`).
+//! deployment_scope, run_id)`). Format 4 adds `dhrithi_scope_modes` (whether each tenant is used
+//! pinned or unpinned, recorded at its first write; the other mode is refused with
+//! `store_scope_mode_mismatch`).
 //!
-//! Formats 2 and 3 are applied together inside the first transaction that needs either (a budget
-//! ledger call or the first stored binding result), not at open, so a store that never uses them
-//! keeps format 1 and stays readable by a build that only knows format 1.
+//! Formats 2 to 4 are applied together inside the first write transaction of any kind, never at
+//! open or on a read, so a file that was only opened keeps format 1.
 
 use super::{
-    classify, BatchDone, BatchOp, ConflictRecord, Durability, EventKey, EvidenceStore,
-    ImportStatus, Imported, LeaseRow, LedgerEvent, LedgerRow, LedgerTx, Rejection, ReservationRow,
-    RunRow, Scope, StoredEvent,
+    classify, mode_mismatch, mode_mixed, BatchDone, BatchOp, ConflictRecord, Durability, EventKey,
+    EvidenceStore, ImportStatus, Imported, LeaseRow, LedgerEvent, LedgerRow, LedgerTx, Rejection,
+    ReservationRow, RunRow, Scope, ScopeMode, StoredEvent,
 };
 use crate::error::{Code, Error, Result};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -142,11 +144,16 @@ const MIGRATIONS: &[&str] = &[
         result           TEXT    NOT NULL,
         PRIMARY KEY (tenant, deployment_scope, run_id)
      );",
+    // 4: the scope mode of each tenant (pinned or unpinned), recorded at its first write; applied
+    // with the other pending migrations by the first write of any kind
+    "CREATE TABLE dhrithi_scope_modes (
+        tenant TEXT PRIMARY KEY,
+        mode   TEXT NOT NULL CHECK (mode IN ('pinned', 'unpinned'))
+     );",
 ];
 
-/// The format a newly opened store is migrated to. Later migrations (the budget ledger and the
-/// binding-run table) are applied by the first operation that needs them, so a store that never
-/// uses them stays readable by a build that only knows format 1.
+/// The format a newly opened store is created at. Later migrations (the budget ledger, the
+/// binding-run table and the scope-mode table) are applied by the first write.
 const BASE_FORMAT: i64 = 1;
 
 /// The store format this build writes and reads.
@@ -161,6 +168,9 @@ fn fail(e: rusqlite::Error) -> Error {
 pub struct SqliteStore {
     scope: Scope,
     conn: Mutex<Connection>,
+    /// Set once the file is seen to record this handle's mode for the tenant. A recorded mode
+    /// never changes, so later calls skip the check.
+    confirmed: AtomicBool,
 }
 
 impl SqliteStore {
@@ -233,10 +243,13 @@ impl SqliteStore {
             ));
         }
         migrate_to(&tx, version, BASE_FORMAT)?;
+        // a handle in the other mode than the tenant's recorded (or found) one is refused at open
+        let confirmed = check_mode(&tx, &scope)?;
         tx.commit().map_err(fail)?;
         Ok(SqliteStore {
             scope,
             conn: Mutex::new(conn),
+            confirmed: AtomicBool::new(confirmed),
         })
     }
 
@@ -249,6 +262,146 @@ impl SqliteStore {
     fn ns(&self) -> (&str, &str) {
         (&self.scope.tenant, self.scope.deployment_scope())
     }
+
+    /// Refuse a read through a handle in the other mode than the tenant's.
+    fn read_check(&self, conn: &Connection) -> Result<()> {
+        if self.confirmed.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        if check_mode(conn, &self.scope)? {
+            self.confirmed.store(true, Ordering::Release);
+        }
+        Ok(())
+    }
+
+    /// Inside a write transaction: bring the file to this build's format and record (or confirm)
+    /// the handle's mode for the tenant; refuse the other mode or a tenant whose data already
+    /// holds both. Call `confirm` after the commit.
+    fn write_check(&self, tx: &Connection) -> Result<()> {
+        if self.confirmed.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        upgrade(tx)?;
+        claim_mode(tx, &self.scope)
+    }
+
+    fn confirm(&self) {
+        self.confirmed.store(true, Ordering::Release);
+    }
+}
+
+/// The first format with the `dhrithi_scope_modes` table.
+const MODES_FORMAT: i64 = 4;
+
+/// Tables holding tenant data, with the format that adds each.
+const TENANT_TABLES: &[(&str, i64)] = &[
+    ("decision_events", 1),
+    ("decision_conflicts", 1),
+    ("import_rejections", 1),
+    ("budget_ledgers", 2),
+    ("budget_leases", 2),
+    ("budget_reservations", 2),
+    ("budget_events", 2),
+    ("binding_runs", 3),
+];
+
+/// The mode recorded for `tenant`, if the file has the table and a row.
+fn recorded_mode(conn: &Connection, version: i64, tenant: &str) -> Result<Option<ScopeMode>> {
+    if version < MODES_FORMAT {
+        return Ok(None);
+    }
+    let found: Option<String> = conn
+        .prepare_cached("SELECT mode FROM dhrithi_scope_modes WHERE tenant = ?1")
+        .map_err(fail)?
+        .query_row(params![tenant], |r| r.get(0))
+        .optional()
+        .map_err(fail)?;
+    match found {
+        None => Ok(None),
+        Some(s) => ScopeMode::from_name(&s).map(Some).ok_or_else(|| {
+            Error::at(
+                Code::StoreFailure,
+                "$",
+                format!("unknown scope mode {s:?} recorded for tenant {tenant:?}"),
+            )
+        }),
+    }
+}
+
+/// The modes present in the tenant's data: (pinned rows exist, unpinned rows exist).
+fn data_modes(conn: &Connection, version: i64, tenant: &str) -> Result<(bool, bool)> {
+    let (mut pinned, mut unpinned) = (false, false);
+    for &(table, since) in TENANT_TABLES {
+        if since > version {
+            continue;
+        }
+        let (p, u): (bool, bool) = conn
+            .prepare_cached(&format!(
+                "SELECT EXISTS (SELECT 1 FROM {table} WHERE tenant = ?1 AND deployment_scope <> '*'),
+                        EXISTS (SELECT 1 FROM {table} WHERE tenant = ?1 AND deployment_scope = '*')"
+            ))
+            .map_err(fail)?
+            .query_row(params![tenant], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(fail)?;
+        pinned |= p;
+        unpinned |= u;
+    }
+    Ok((pinned, unpinned))
+}
+
+/// The read rule: refuse a handle whose mode differs from the tenant's recorded mode, or (no mode
+/// recorded yet, as in a file written before modes were recorded) from the only mode its data
+/// holds. A tenant with data in both modes and no record stays readable through either, so it
+/// can be exported. Returns true when the recorded mode is the handle's.
+fn check_mode(conn: &Connection, scope: &Scope) -> Result<bool> {
+    let version = current_version(conn)?;
+    let mine = scope.mode();
+    if let Some(m) = recorded_mode(conn, version, &scope.tenant)? {
+        return if m == mine {
+            Ok(true)
+        } else {
+            Err(mode_mismatch(&scope.tenant, m, mine))
+        };
+    }
+    match data_modes(conn, version, &scope.tenant)? {
+        (true, false) if mine == ScopeMode::Unpinned => {
+            Err(mode_mismatch(&scope.tenant, ScopeMode::Pinned, mine))
+        }
+        (false, true) if mine == ScopeMode::Pinned => {
+            Err(mode_mismatch(&scope.tenant, ScopeMode::Unpinned, mine))
+        }
+        _ => Ok(false),
+    }
+}
+
+/// The write rule (inside an immediate transaction, on a file at this build's format): record
+/// the handle's mode at the tenant's first write; refuse the other mode, and refuse any write for
+/// a tenant whose existing data holds both modes.
+fn claim_mode(tx: &Connection, scope: &Scope) -> Result<()> {
+    let mine = scope.mode();
+    if let Some(m) = recorded_mode(tx, FORMAT_VERSION, &scope.tenant)? {
+        return if m == mine {
+            Ok(())
+        } else {
+            Err(mode_mismatch(&scope.tenant, m, mine))
+        };
+    }
+    match data_modes(tx, FORMAT_VERSION, &scope.tenant)? {
+        (true, true) => return Err(mode_mixed(&scope.tenant)),
+        (true, false) if mine == ScopeMode::Unpinned => {
+            return Err(mode_mismatch(&scope.tenant, ScopeMode::Pinned, mine))
+        }
+        (false, true) if mine == ScopeMode::Pinned => {
+            return Err(mode_mismatch(&scope.tenant, ScopeMode::Unpinned, mine))
+        }
+        _ => {}
+    }
+    tx.execute(
+        "INSERT INTO dhrithi_scope_modes (tenant, mode) VALUES (?1, ?2)",
+        params![scope.tenant, mine.as_str()],
+    )
+    .map_err(fail)?;
+    Ok(())
 }
 
 /// Run `f` again while SQLite reports the database busy, for up to the busy timeout.
@@ -317,6 +470,12 @@ fn migrate_to(conn: &Connection, version: i64, target: i64) -> Result<()> {
     )
     .map_err(fail)?;
     Ok(())
+}
+
+/// Rows changed on this connection since it opened (SQLite's `total_changes()`).
+fn total_changes(conn: &Connection) -> Result<i64> {
+    conn.query_row("SELECT total_changes()", [], |r| r.get(0))
+        .map_err(fail)
 }
 
 fn current_version(conn: &Connection) -> Result<i64> {
@@ -480,24 +639,35 @@ impl EvidenceStore for SqliteStore {
         let tx = conn
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(fail)?;
+        self.write_check(&tx)?;
         let out = import_in(&tx, tenant, dep, key, payload_sha256, payload, None)?;
         tx.commit().map_err(fail)?;
+        self.confirm();
         Ok(out)
     }
 
     fn reject(&self, rejection: Rejection) -> Result<Rejection> {
-        let conn = self.lock()?;
-        reject_in(&conn, rejection)
+        let mut conn = self.lock()?;
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(fail)?;
+        self.write_check(&tx)?;
+        let out = reject_in(&tx, rejection)?;
+        tx.commit().map_err(fail)?;
+        self.confirm();
+        Ok(out)
     }
 
     fn get(&self, key: &EventKey) -> Result<Option<StoredEvent>> {
         let conn = self.lock()?;
+        self.read_check(&conn)?;
         let (tenant, dep) = self.ns();
         find(&conn, tenant, dep, key)
     }
 
     fn events(&self) -> Result<Vec<StoredEvent>> {
         let conn = self.lock()?;
+        self.read_check(&conn)?;
         let (tenant, dep) = self.ns();
         let mut stmt = conn
             .prepare(&format!(
@@ -513,6 +683,7 @@ impl EvidenceStore for SqliteStore {
 
     fn conflicts(&self) -> Result<Vec<ConflictRecord>> {
         let conn = self.lock()?;
+        self.read_check(&conn)?;
         let (tenant, dep) = self.ns();
         let mut stmt = conn
             .prepare(
@@ -544,6 +715,7 @@ impl EvidenceStore for SqliteStore {
 
     fn rejections(&self) -> Result<Vec<Rejection>> {
         let conn = self.lock()?;
+        self.read_check(&conn)?;
         let (tenant, dep) = self.ns();
         let mut stmt = conn
             .prepare(
@@ -576,6 +748,9 @@ impl EvidenceStore for SqliteStore {
         let tx = conn
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(fail)?;
+        if !ops.is_empty() {
+            self.write_check(&tx)?;
+        }
         let mut out = Vec::with_capacity(ops.len());
         let mut seen = BatchSeen::new();
         for op in ops {
@@ -597,6 +772,9 @@ impl EvidenceStore for SqliteStore {
             });
         }
         tx.commit().map_err(fail)?;
+        if !out.is_empty() {
+            self.confirm();
+        }
         Ok(out)
     }
 
@@ -607,6 +785,9 @@ impl EvidenceStore for SqliteStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(fail)?;
         upgrade(&tx)?;
+        // a read (budget state) through a mismatched handle is refused like a write
+        check_mode(&tx, &self.scope)?;
+        let before = total_changes(&tx)?;
         {
             let mut ltx = SqliteTx {
                 tx: &tx,
@@ -615,12 +796,22 @@ impl EvidenceStore for SqliteStore {
             };
             f(&mut ltx)?;
         }
+        // the transaction wrote tenant data: record (or confirm) the mode in the same commit
+        let wrote = total_changes(&tx)? != before;
+        if wrote {
+            self.write_check(&tx)?;
+        }
         // Dropping `tx` without commit (on any error above) rolls everything back.
-        tx.commit().map_err(fail)
+        tx.commit().map_err(fail)?;
+        if wrote {
+            self.confirm();
+        }
+        Ok(())
     }
 
     fn run_get(&self, run_id: &str) -> Result<Option<RunRow>> {
         let conn = self.lock()?;
+        self.read_check(&conn)?;
         let (tenant, dep) = self.ns();
         if current_version(&conn)? < RUNS_FORMAT {
             return Ok(None);
@@ -640,9 +831,11 @@ impl EvidenceStore for SqliteStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(fail)?;
         upgrade(&tx)?;
+        check_mode(&tx, &self.scope)?;
         if let Some(row) = find_run(&tx, tenant, dep, run_id)? {
             return Ok((row, false));
         }
+        self.write_check(&tx)?;
         let row = RunRow {
             request_sha256: request_sha256.to_owned(),
             result: exec()?,
@@ -654,6 +847,7 @@ impl EvidenceStore for SqliteStore {
         )
         .map_err(fail)?;
         tx.commit().map_err(fail)?;
+        self.confirm();
         Ok((row, true))
     }
 }
@@ -662,7 +856,7 @@ impl EvidenceStore for SqliteStore {
 const RUNS_FORMAT: i64 = 3;
 
 /// Bring the file to this build's format inside the caller's immediate transaction, refusing a
-/// newer one. Used by every operation that needs a table beyond format 1.
+/// newer one. Used by every write and by every operation that needs a table beyond format 1.
 fn upgrade(tx: &Connection) -> Result<()> {
     let version = current_version(tx)?;
     if version > FORMAT_VERSION {

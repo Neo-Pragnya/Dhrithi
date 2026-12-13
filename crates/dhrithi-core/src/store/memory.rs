@@ -2,9 +2,9 @@
 //! the process. Several handles with different scopes can share one [`MemoryStore::shared`] state.
 
 use super::{
-    classify, BatchDone, BatchOp, ConflictRecord, EventKey, EvidenceStore, ImportStatus, Imported,
-    LeaseRow, LedgerEvent, LedgerRow, LedgerTx, Rejection, ReservationRow, RunRow, Scope,
-    StoredEvent,
+    classify, mode_mismatch, BatchDone, BatchOp, ConflictRecord, EventKey, EvidenceStore,
+    ImportStatus, Imported, LeaseRow, LedgerEvent, LedgerRow, LedgerTx, Rejection, ReservationRow,
+    RunRow, Scope, ScopeMode, StoredEvent,
 };
 use crate::error::{Code, Error, Result};
 use std::collections::BTreeMap;
@@ -27,6 +27,27 @@ pub struct MemoryState {
     next_reservation: i64,
     // capability-binding run results, keyed by (tenant, deployment scope, run)
     runs: BTreeMap<(String, String, String), RunRow>,
+    // the scope mode of each tenant, recorded at its first write (see `ScopeMode`)
+    modes: BTreeMap<String, ScopeMode>,
+}
+
+impl MemoryState {
+    /// Refuse a handle whose mode differs from the tenant's recorded one.
+    fn check_mode(&self, scope: &Scope) -> Result<()> {
+        match self.modes.get(&scope.tenant) {
+            Some(&m) if m != scope.mode() => Err(mode_mismatch(&scope.tenant, m, scope.mode())),
+            _ => Ok(()),
+        }
+    }
+
+    /// The write rule: refuse the other mode, record the handle's mode at the first write.
+    fn claim_mode(&mut self, scope: &Scope) -> Result<()> {
+        self.check_mode(scope)?;
+        self.modes
+            .entry(scope.tenant.clone())
+            .or_insert_with(|| scope.mode());
+        Ok(())
+    }
 }
 
 /// An in-memory store handle.
@@ -139,6 +160,7 @@ impl EvidenceStore for MemoryStore {
 
     fn import(&self, key: &EventKey, payload_sha256: &str, payload: &str) -> Result<Imported> {
         let mut st = self.lock()?;
+        st.claim_mode(&self.scope)?;
         Ok(import_locked(
             &mut st,
             &self.scope,
@@ -150,11 +172,13 @@ impl EvidenceStore for MemoryStore {
 
     fn reject(&self, rejection: Rejection) -> Result<Rejection> {
         let mut st = self.lock()?;
+        st.claim_mode(&self.scope)?;
         Ok(reject_locked(&mut st, rejection))
     }
 
     fn get(&self, key: &EventKey) -> Result<Option<StoredEvent>> {
         let st = self.lock()?;
+        st.check_mode(&self.scope)?;
         let ns = (
             self.scope.tenant.clone(),
             self.scope.deployment_scope().to_owned(),
@@ -165,6 +189,7 @@ impl EvidenceStore for MemoryStore {
 
     fn events(&self) -> Result<Vec<StoredEvent>> {
         let st = self.lock()?;
+        st.check_mode(&self.scope)?;
         let mut out: Vec<StoredEvent> = st
             .events
             .values()
@@ -177,6 +202,7 @@ impl EvidenceStore for MemoryStore {
 
     fn conflicts(&self) -> Result<Vec<ConflictRecord>> {
         let st = self.lock()?;
+        st.check_mode(&self.scope)?;
         Ok(st
             .conflicts
             .iter()
@@ -187,6 +213,7 @@ impl EvidenceStore for MemoryStore {
 
     fn rejections(&self) -> Result<Vec<Rejection>> {
         let st = self.lock()?;
+        st.check_mode(&self.scope)?;
         Ok(st
             .rejections
             .iter()
@@ -197,6 +224,9 @@ impl EvidenceStore for MemoryStore {
 
     fn apply_batch(&self, ops: Vec<BatchOp>) -> Result<Vec<BatchDone>> {
         let mut st = self.lock()?;
+        if !ops.is_empty() {
+            st.claim_mode(&self.scope)?;
+        }
         Ok(ops
             .into_iter()
             .map(|op| match op {
@@ -218,6 +248,7 @@ impl EvidenceStore for MemoryStore {
 
     fn with_ledger(&self, f: &mut dyn FnMut(&mut dyn LedgerTx) -> Result<()>) -> Result<()> {
         let mut st = self.lock()?;
+        st.check_mode(&self.scope)?;
         let mut tx = MemoryTx {
             st: &mut st,
             scope: &self.scope,
@@ -230,12 +261,18 @@ impl EvidenceStore for MemoryStore {
             for u in undo.into_iter().rev() {
                 tx.revert(u);
             }
+            return r;
+        }
+        let wrote = !tx.undo.is_empty();
+        if wrote {
+            st.claim_mode(&self.scope)?;
         }
         r
     }
 
     fn run_get(&self, run_id: &str) -> Result<Option<RunRow>> {
         let st = self.lock()?;
+        st.check_mode(&self.scope)?;
         Ok(st.runs.get(&self.run_key(run_id)).cloned())
     }
 
@@ -246,6 +283,7 @@ impl EvidenceStore for MemoryStore {
         exec: &mut dyn FnMut() -> Result<String>,
     ) -> Result<(RunRow, bool)> {
         let mut st = self.lock()?;
+        st.check_mode(&self.scope)?;
         let key = self.run_key(run_id);
         if let Some(row) = st.runs.get(&key) {
             return Ok((row.clone(), false));
@@ -254,6 +292,7 @@ impl EvidenceStore for MemoryStore {
             request_sha256: request_sha256.to_owned(),
             result: exec()?,
         };
+        st.claim_mode(&self.scope)?;
         st.runs.insert(key, row.clone());
         Ok((row, true))
     }

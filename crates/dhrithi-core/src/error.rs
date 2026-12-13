@@ -92,6 +92,10 @@ pub enum Code {
     DuplicateArtifact,
     /// A manifest path is absolute or leaves the manifest's directory.
     UnsafePath,
+    // store scope mode
+    /// The store file records the tenant as used pinned to a deployment (or unpinned), and this
+    /// handle is opened in the other mode; or the file holds both modes for the tenant already.
+    StoreScopeModeMismatch,
 }
 
 impl Code {
@@ -137,6 +141,7 @@ impl Code {
             Code::BudgetLimitMismatch => "budget_limit_mismatch",
             Code::DuplicateArtifact => "duplicate_artifact",
             Code::UnsafePath => "unsafe_path",
+            Code::StoreScopeModeMismatch => "store_scope_mode_mismatch",
         }
     }
 
@@ -191,20 +196,22 @@ impl Code {
             | Code::UnsupportedScope
             | Code::UnsupportedEnforcementPoint
             | Code::UnsupportedMode => "compile",
-            Code::OutOfScope | Code::StoreFailure => "store",
+            Code::OutOfScope | Code::StoreFailure | Code::StoreScopeModeMismatch => "store",
             _ => "validation",
         }
     }
 }
 
 impl Code {
-    /// The budget-ledger and provenance codes, in declaration order. `ALL` keeps the
-    /// contract-boundary codes; together the two lists name every code.
-    pub const LEDGER: [Code; 4] = [
+    /// The codes added after the contract boundary (budget ledger, provenance, store scope
+    /// mode), in declaration order. `ALL` keeps the contract-boundary codes; together the two
+    /// lists name every code.
+    pub const LEDGER: [Code; 5] = [
         Code::UnsupportedBudgetUnit,
         Code::BudgetLimitMismatch,
         Code::DuplicateArtifact,
         Code::UnsafePath,
+        Code::StoreScopeModeMismatch,
     ];
 }
 
@@ -303,5 +310,6 @@ mod tests {
         assert_eq!(names.len(), all.len());
         assert_eq!(Code::UnsupportedBudgetUnit.family(), "validation");
         assert_eq!(Code::UnsafePath.family(), "validation");
+        assert_eq!(Code::StoreScopeModeMismatch.family(), "store");
     }
 }

@@ -76,11 +76,16 @@ record_event(store: EvidenceStore, event: Document, *, bundle: Document | None =
 stored event (the first one, for a duplicate or conflict). An invalid, out-of-scope or non-joining event raises
 and is logged in `rejections()`.
 
+Scope mode: a tenant is used either pinned (`deployment_id` given) or unpinned in one store, fixed at the
+tenant's first write. A handle of the other mode raises `StoreError` with code `store_scope_mode_mismatch`,
+naming the recorded mode, at `open` or on its first read or write. Several pinned deployments of one tenant in
+one file are fine and stay separate. See [open question 2](../open-questions.md).
+
 Store format: a new SQLite file is created at format 1 (decision events). The budget-ledger tables
-(format 2) and the binding-run table (format 3) are added together by the first call that needs
-either — a budget-ledger call or the first `BindingRegistry(store).bind` — inside that call's
-immediate transaction, never at open. A build refuses a file written by a newer format
-(`store_format_unsupported`).
+(format 2), the binding-run table (format 3) and the scope-mode table (format 4) are added together by
+the first write of any kind — an import, a budget-ledger call or the first `BindingRegistry(store).bind` —
+inside that call's immediate transaction, never at open. A build refuses a file written by a newer
+format (`store_format_unsupported`).
 
 One SQLite caveat: the wheel carries its own SQLite. Do not open a store file with Python's
 `sqlite3` module (or any other SQLite library) **in the same process** while a Dhrithi handle on that

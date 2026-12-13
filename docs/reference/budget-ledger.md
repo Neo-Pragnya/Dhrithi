@@ -34,9 +34,10 @@ mapping, JSON text or bytes.
 
 1. The store's pinned deployment, if any, must match (`out_of_scope`).
 
-   The ledger lives in the handle's namespace. A pinned and an unpinned handle of the same tenant keep
-   separate ledgers even on one file, so every worker sharing a budget must open the store the same way
-   (see [open question 2](../open-questions.md)).
+   The ledger lives in the handle's namespace. A tenant is used either pinned or unpinned in one store,
+   fixed at its first write; a handle of the other mode is refused with `store_scope_mode_mismatch`, so
+   two differently opened workers cannot each get a ledger for the same run (see
+   [open question 2](../open-questions.md)).
 2. **Replay or identity conflict.** If the action key was decided before for this run, the result is:
    - `replay` when the normalized request is the same. The recorded decision comes back and nothing new is
      reserved.
@@ -124,9 +125,9 @@ A request that carries a higher epoch than any granted raises the lease's epoch 
 
 The SQLite store's migration 2 adds `budget_ledgers`, `budget_leases`, `budget_reservations` (unique per tenant,
 deployment scope, run and action key) and `budget_events`. Migration 3 adds `binding_runs` (capability-binding
-results by run ID). Opening a store migrates it only to format 1. The first ledger call, or the first stored
-binding result, migrates to format 3 inside its own `BEGIN IMMEDIATE` transaction. A store that never uses either
-stays at format 1. A newer format is refused with `store_format_unsupported`. See
+results by run ID) and migration 4 adds `dhrithi_scope_modes` (each tenant's pinned or unpinned mode). Opening a
+store creates it only at format 1. The first write of any kind migrates to format 4 inside its own
+`BEGIN IMMEDIATE` transaction. A newer format is refused with `store_format_unsupported`. See
 [Open questions](../open-questions.md) §17.
 
 ## CLI

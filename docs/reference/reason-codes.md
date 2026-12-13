@@ -57,6 +57,7 @@ Python exception: `validation` → `ValidationError`, `compile` → `CompileErro
 | `bundle_join_failed` | `validation` | The event does not join to the bundle it was imported against |
 | `store_format_unsupported` | `unsupported_version` | The store file was written by a newer format |
 | `store_failure` | `store` | The embedded store failed (I/O, locking, corruption) |
+| `store_scope_mode_mismatch` | `store` | The tenant is used pinned in this store and the handle is unpinned, or the reverse; the message names the recorded mode. Also refuses writes for a tenant whose older data holds both modes (see [open question 2](../open-questions.md)) |
 | `invalid_request` | `validation` | A request argument has the wrong shape |
 
 ## Coverage reasons

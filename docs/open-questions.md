@@ -1,8 +1,8 @@
 # Open questions
 
 Choices 0.1.0 had to make where the specification leaves room. Each open question states what Dhrithi does now
-and what would change it; the decided ones follow at the end. None of these changes a reason code; a different
-answer would add codes or fields.
+and what would change it; the decided ones follow at the end. None of the open ones changes a reason code; a
+different answer would add codes or fields. Deciding §2 added `store_scope_mode_mismatch`.
 
 ## 1. What counts as `observe_only`
 
@@ -10,21 +10,6 @@ answer would add codes or fields.
 and/or `enforcement_point`. Observation of the same operation, unit and scope at any point is observational
 evidence; it never counts toward preventive coverage. Any other mismatch makes the claim `unsupported`.
 **Open**: whether an observation after export should count as observational at all.
-
-## 2. Deployment in the store namespace, or a conflict
-
-**Now**: a store is scoped to a tenant and optionally pinned to one deployment. Pinned, an event from another
-deployment is rejected with `out_of_scope`. Unpinned, the namespace uses `*` for the deployment, so the same
-`(producer, event_id)` arriving with a different `deployment_id` is a **conflict** (the bytes differ), not a
-second event. **Open**: whether unpinned stores should namespace by deployment instead.
-
-**Caution, same file**: a pinned handle and an unpinned handle of the same tenant use different
-namespaces (`dep-1` and `*`), even on one SQLite file. Neither sees the other's decision events,
-budget ledgers or binding results: the same event is `accepted` once through each, and two workers
-that open the store differently each get their own ledger for a run, so a ceiling of 3 can admit 4.
-Open every handle that shares evidence or a budget the same way (all pinned to the deployment, or all
-unpinned). **Open**: whether to key the ledger by the request's deployment rather than the handle's
-scope, or to refuse mixing the two modes for one tenant in one file.
 
 ## 3. A receipt that claims a rule the bundle does not have
 
@@ -101,6 +86,27 @@ past its start value is indistinguishable from growth. **Open**: whether a proce
 
 ## Decided in 0.1.0
 
+## 2. Deployment in the store namespace, or a conflict
+
+**Decided**: a store is scoped to a tenant and optionally pinned to one deployment. Pinned, an event from
+another deployment is rejected with `out_of_scope`. Unpinned, the namespace uses `*` for the deployment, so the
+same `(producer, event_id)` arriving with a different `deployment_id` is a **conflict** (the bytes differ), not a
+second event.
+
+A tenant is used **either pinned or unpinned in one store, never both**. The store records the tenant's mode at
+its first write of any kind (a decision event, a rejection, a budget-ledger change or a stored binding result).
+After that, a handle of the other mode is refused with `store_scope_mode_mismatch` (family `store`), naming the
+recorded mode: at open for SQLite, and on every read or write through a handle opened before the mode was
+recorded (and through a shared in-memory store). So the same event cannot be accepted twice through
+differently opened handles, and two workers cannot double a budget ceiling. Several pinned deployments of one
+tenant in one file are allowed and stay separate namespaces. Other tenants choose their own mode.
+
+**A file written before the mode was recorded** (a pre-release build) is handled from its data: a tenant whose
+data is all pinned or all unpinned gets that mode at its next write. A tenant with data in **both** modes stays
+readable through either mode, but every write for it is refused with `store_scope_mode_mismatch`. To resolve
+it, read each namespace with its own handle (`events()`, and `budget_state` for the runs you need), import the
+events into a new store file through handles of one mode, and switch writers to the new file.
+
 ## 16. Regression inputs are read as strictly as their schemas
 
 **Decided**: the core refuses what the shipped schemas refuse. Reading a regression case, it checks
@@ -114,10 +120,11 @@ breaks them is refused with the issue's path.
 
 ## 17. When the SQLite store moves to a newer format
 
-**Decided**: a new file is created at format 1. The budget-ledger tables (format 2) and the binding-run
-table (format 3) are added together by the first call that needs either — a budget-ledger call or the
-first stored capability-binding result — inside that call's `BEGIN IMMEDIATE` transaction, never at
-open and never on a read. A store that never uses them stays at format 1, which every 0.1.0 build opens.
+**Decided**: a new file is created at format 1. Formats 2 (budget-ledger tables), 3 (the binding-run
+table) and 4 (`dhrithi_scope_modes`, the tenant's scope mode, see §2) are added together by the first
+write of any kind — a decision import or rejection, a budget-ledger change or a stored capability-binding
+result — inside that write's `BEGIN IMMEDIATE` transaction, never at open and never on a read. A file
+that was only opened stays at format 1.
 
 ## 18. Alert threshold boundary
 

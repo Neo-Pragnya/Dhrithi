@@ -272,14 +272,64 @@ def test_budget_cli_reserve_observe_state(tmp_path: Path) -> None:
     assert cli.main(["budget", "reserve", str(req_file), *common]) == 1  # rejected
 
 
-def test_pinned_and_unpinned_handles_keep_separate_ledgers(tmp_path: Path) -> None:
-    """Documents open question 2's caution: the ledger lives in the handle's namespace, so a pinned
-    and an unpinned handle of one tenant on one file each admit up to the ceiling. If this changes,
-    it changes on purpose (update docs/open-questions.md and budget-ledger.md)."""
+def test_scope_mode_refusal_survives_close_and_reopen(tmp_path: Path) -> None:
+    """Open question 2: the first ledger write fixes the tenant's mode in the file; the other mode
+    is refused, also after closing and reopening, so the ceiling cannot be doubled."""
     db = tmp_path / "ledger.db"
     unpinned = EvidenceStore.open(db, "tenant-a")
-    pinned = EvidenceStore.open(db, "tenant-a", "guide-canary-01")
     for k in ("k1", "k2", "k3"):
         assert reserve(unpinned, request(k)).status is ReservationStatus.ADMITTED
-    assert reserve(unpinned, request("k4")).status is ReservationStatus.REJECTED
-    assert reserve(pinned, request("k4")).status is ReservationStatus.ADMITTED
+    unpinned.close()
+    for _ in range(2):
+        with pytest.raises(dhrithi.StoreError) as exc:
+            EvidenceStore.open(db, "tenant-a", "guide-canary-01")
+        assert exc.value.code == "store_scope_mode_mismatch"
+        assert "is used unpinned" in exc.value.message
+    again = EvidenceStore.open(db, "tenant-a")
+    assert reserve(again, request("k4")).status is ReservationStatus.REJECTED
+    assert used(again) == 3
+    again.close()
+
+
+def _mode_race_worker(path: str, i: int, barrier: Any, results: Any) -> None:
+    deployment = None if i % 2 == 0 else "guide-canary-01"
+    mode = "unpinned" if deployment is None else "pinned"
+    try:
+        barrier.wait()
+        store = EvidenceStore.open(path, "tenant-a", deployment)
+        out = reserve(store, request(f"k{i}", lease=f"lease-{i}"))
+        results.put((mode, out.status.value))
+        store.close()
+    except dhrithi.StoreError as exc:
+        results.put((mode, f"refused: {exc.code}"))
+    except Exception as exc:  # reported to the parent, which fails the test
+        results.put((mode, f"error: {exc}"))
+
+
+def test_budget_ceiling_holds_when_pinned_and_unpinned_handles_race(tmp_path: Path) -> None:
+    """Eight processes, half pinned and half unpinned, make the first ledger call on a new file at
+    the same moment (so the format migration races too): exactly 3 admitted, all from one mode,
+    and every handle of the other mode refused with store_scope_mode_mismatch. 10 rounds."""
+    ctx = mp.get_context("spawn")
+    for r in range(10):
+        path = str(tmp_path / f"mode-{r}.db")
+        barrier = ctx.Barrier(8)
+        results = ctx.Queue()
+        procs = [
+            ctx.Process(target=_mode_race_worker, args=(path, i, barrier, results))
+            for i in range(8)
+        ]
+        for p in procs:
+            p.start()
+        got = [results.get(timeout=60) for _ in procs]
+        for p in procs:
+            p.join(timeout=30)
+        winners = {m for m, s in got if not s.startswith("refused")}
+        assert len(winners) == 1, (r, got)
+        (winner,) = winners
+        assert sorted(s for m, s in got if m == winner) == ["admitted"] * 3 + ["rejected"]
+        assert [s for m, s in got if m != winner] == ["refused: store_scope_mode_mismatch"] * 4
+        deployment = None if winner == "unpinned" else "guide-canary-01"
+        store = EvidenceStore.open(path, "tenant-a", deployment)
+        assert used(store) == 3
+        store.close()
