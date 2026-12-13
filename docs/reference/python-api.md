@@ -1,0 +1,95 @@
+# Python API
+
+Everything is importable from `dhrithi`. Functions take a *document* (a `Mapping`, JSON text as `str`, UTF-8 JSON
+as `bytes`, or an object with `to_json()`), return frozen dataclasses, and raise a subclass of `DhrithiError` on
+invalid input. Enumerations are `StrEnum`s whose values are the wire strings.
+
+## Records and digests
+
+```python
+loads_strict(text: str | bytes) -> Any
+canonical_bytes(obj: Any) -> bytes          # obj is a Python value; pass JSON text as bytes
+content_digest(obj: Any) -> str             # SHA-256 hex of canonical_bytes(obj)
+validate(record: Document, kind: str | None = None) -> ValidationReport
+```
+
+`validate` never raises for an invalid record; it returns
+`ValidationReport(valid, kind, schema, issues, codes)`. `kind` is `"contract"`, `"receipt"` or `"decision"`, or
+inferred from `schema`.
+
+## Compiling and targets
+
+```python
+compile_contract(requirements: RequirementSet | Mapping | str | bytes,
+                 release: ReleaseRef | str) -> ContractBundle   # .bundle, .bundle_sha256
+check_target(bundle: Document, target: Mapping) -> CompatibilityReport
+```
+
+Inputs can be built with `RequirementSet(subject, sources=[Source(id, revision)], obligations=[Obligation(
+rule_id, source, operation, bound=Bound(comparison, limit), scope="root_run", unit="reserved_attempts",
+enforcement_point="before_dispatch", mode="enforce")])`. `CompatibilityReport` has `compatible`, `preventive`
+and `observational` (`Ratio(covered, total)`) and `rules: tuple[TargetRule]` with `outcome: TargetOutcome` and
+`mismatches: tuple[TargetMismatch(field, required, offered)]`.
+
+## Coverage
+
+```python
+assess_coverage(bundle: Document, receipt: Document, deployment: DeploymentRef | str,
+                events: Sequence[Document] | None = None) -> CoverageReport
+```
+
+`CoverageReport`: `status: CoverageStatus`, `bundle_sha256`, `deployment_id`, `preventive` and `observational`
+(`Ratio | None`; `None` only for an unsupported schema major), `rules: tuple[RuleCoverage(rule_id, source_id, assessment,
+mismatches, exercised)]`, `reasons: tuple[Reason(code, field, expected, found)]`, `evidence` (`supported`,
+`exercised`, `complete`) and `unmatched_events`. `exercised` and `unmatched_events` are `None` unless `events`
+were given.
+
+## Admission and verdicts
+
+```python
+evaluate_admission(current: int, increment: int, limit_inclusive: int) -> AdmissionDecision
+aggregate_verdict(mandatory: Sequence[CheckResult | Mapping | str],
+                  advisory: Sequence[Advisory | Mapping] = ()) -> Verdict
+```
+
+`AdmissionDecision(action, admitted, current, increment, limit_inclusive, used_after)` admits exactly when
+`current + increment <= limit_inclusive`; `current >= 0`, `increment >= 1`, `limit_inclusive >= 0`.
+`Verdict(status, failed, missing, passed, total, advisory)`; a bare status string is named `mandatory[i]`.
+`Advisory(name, value)` takes a decimal string and is never read.
+
+## Evidence store
+
+```python
+EvidenceStore.memory(tenant: str, deployment_id: str | None = None) -> EvidenceStore
+EvidenceStore.open(path: str | os.PathLike, tenant: str, deployment_id: str | None = None) -> EvidenceStore
+store.get(producer, event_id) -> StoredEvent | None
+store.events() -> tuple[StoredEvent, ...]
+store.conflicts() -> tuple[ConflictRecord, ...]
+store.rejections() -> tuple[Rejection, ...]
+store.close();  with EvidenceStore.open(...) as store: ...
+
+record_event(store: EvidenceStore, event: Document, *, bundle: Document | None = None) -> ImportOutcome
+```
+
+`ImportOutcome(status: ImportStatus, receipt: ImportReceipt, delivered_sha256, conflict: ConflictRecord | None)`.
+`ImportReceipt(sequence, tenant, deployment_scope, schema_major, producer, event_id, payload_sha256)` describes the
+stored event (the first one, for a duplicate or conflict). An invalid, out-of-scope or non-joining event raises
+and is logged in `rejections()`.
+
+## Enumerations
+
+| Enum | Values |
+| --- | --- |
+| `CoverageStatus` | `supported`, `insufficient_coverage`, `identity_mismatch`, `unsupported_major` |
+| `RuleAssessment` | `supported`, `observe_only`, `unsupported`, `not_claimed`, `not_evaluated` |
+| `TargetOutcome` | `preventive`, `observation_only`, `unsupported` |
+| `AdmissionAction` | `admit_before_dispatch`, `reject_before_dispatch` |
+| `ImportStatus` | `accepted`, `duplicate`, `conflict` |
+| `CheckStatus` | `pass`, `fail`, `unknown` |
+| `VerdictStatus` | `pass`, `fail`, `inconclusive` |
+
+## Errors
+
+`DhrithiError(code, message, issues)`, with `issues: tuple[Issue(code, path, message)]`, and subclasses by family:
+`ValidationError`, `CompileError` (a `ValidationError`), `UnsupportedVersionError`, `StoreError`. See
+[reason codes](reason-codes.md).
