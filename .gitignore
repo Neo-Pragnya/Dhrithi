@@ -41,3 +41,8 @@ trivy-results.sarif
 # Local context tools
 .serena/
 graphify-out/
+
+# Documentation site (website/): dependencies and build output
+website/node_modules/
+website/dist/
+website/.astro/

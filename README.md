@@ -87,6 +87,8 @@ measurement of a production system.
 
 ## Documentation
 
+The documentation site is at <https://neo-pragnya.github.io/Dhrithi/>; it renders the same files as `docs/`.
+
 - [Getting started](docs/guides/getting-started.md) · [Python API](docs/reference/python-api.md) ·
   [CLI](docs/reference/cli.md) · [Reason codes](docs/reference/reason-codes.md) ·
   [Wire profile](docs/reference/wire-profile.md) · [JSON Schemas](docs/reference/schemas.md)
