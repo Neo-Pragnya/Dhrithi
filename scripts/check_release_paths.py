@@ -20,9 +20,19 @@ import zipfile
 from pathlib import Path
 
 
-def leaks(wheel: Path, needle: bytes) -> list[str]:
+def spellings(home: Path) -> list[bytes]:
+    """The ways the path can be written inside a file: as is, with forward slashes, and JSON-escaped."""
+    text = str(home)
+    return [s.encode() for s in sorted({text, home.as_posix(), text.replace("\\", "\\\\")})]
+
+
+def leaks(wheel: Path, needles: list[bytes]) -> list[str]:
     with zipfile.ZipFile(wheel) as z:
-        return [n for n in z.namelist() if needle in z.read(n)]
+        return [
+            n
+            for n in z.namelist()
+            if any(needle in data for data in [z.read(n)] for needle in needles)
+        ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -30,8 +40,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--home", default=os.path.expanduser("~"), help="path that must not appear")
     ap.add_argument("files", nargs="*", type=Path)
     args = ap.parse_args(argv)
-    home = str(args.home).rstrip("/")
-    if not home.startswith("/") or home.count("/") < 2:
+    home = Path(args.home)
+    # an absolute path at least two levels below the root, on any platform ("/Users/x", "C:\\Users\\x")
+    if not home.is_absolute() or len(home.parts) < 3:
         print(f"check_release_paths: refusing to check against home {args.home!r}", file=sys.stderr)
         return 2
     wheels = [f for f in args.files if f.suffix == ".whl"]
@@ -40,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     refused = False
     for w in wheels:
-        hits = leaks(w, home.encode())
+        hits = leaks(w, spellings(home))
         if hits:
             refused = True
             print(f"{w.name}: contains {home} in:", file=sys.stderr)
