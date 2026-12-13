@@ -166,3 +166,19 @@ def test_target_matrix_preventive_and_observation_only() -> None:
     assert obs.observational == dhrithi.Ratio(1, 1)
     other = dhrithi.check_target(wire("contract"), target(operation="search"))
     assert other.rules[0].mismatches[0].field == "operation"
+
+
+def test_requirement_set_takes_lists_as_documented_and_stays_hashable() -> None:
+    """The documented form passes lists; the value is stored as tuples (frozen and hashable)."""
+    from dhrithi import Bound, Obligation, ReleaseRef, RequirementSet, Source
+
+    rs = RequirementSet(
+        subject="guide-agent",
+        sources=[Source("GUIDE-17", "r7")],
+        obligations=[
+            Obligation("retrieval-attempt-ceiling", "GUIDE-17", "retrieve", Bound("<=", 3))
+        ],
+    )
+    assert isinstance(rs.sources, tuple) and isinstance(rs.obligations, tuple)
+    assert hash(rs) == hash(RequirementSet("guide-agent", (rs.sources[0],), (rs.obligations[0],)))
+    assert dhrithi.compile_contract(rs, ReleaseRef("guide-r7")).bundle_sha256.startswith("259b")

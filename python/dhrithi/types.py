@@ -7,7 +7,7 @@ dataclasses here are the inputs the compiler takes and the results every functio
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
@@ -148,8 +148,14 @@ class RequirementSet:
     """A subject's obligations and the source requirements they cite."""
 
     subject: str
-    sources: tuple[Source, ...]
-    obligations: tuple[Obligation, ...]
+    sources: Sequence[Source]
+    obligations: Sequence[Obligation]
+
+    def __post_init__(self) -> None:
+        # any sequence is accepted (the documented form uses lists); stored as tuples so the
+        # frozen value stays hashable and cannot change after construction
+        object.__setattr__(self, "sources", tuple(self.sources))
+        object.__setattr__(self, "obligations", tuple(self.obligations))
 
     def to_json(self) -> dict[str, Any]:
         return {
