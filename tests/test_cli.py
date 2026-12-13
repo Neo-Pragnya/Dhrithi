@@ -99,6 +99,12 @@ def test_import_compile_target_admission_verdict(
     )
     status, body = run(capsys, "compile", str(reqs), "--release", "guide-r7")
     assert status == 0 and body["bundle_sha256"] == FIXTURE_DIGEST
+    # --out writes the bare bundle, so it can be digested and passed on as it is
+    out = tmp_path / "contract.json"
+    status, body = run(capsys, "compile", str(reqs), "--release", "guide-r7", "--out", str(out))
+    assert status == 0 and body["bundle_sha256"] == FIXTURE_DIGEST
+    status, body = run(capsys, "digest", str(out))
+    assert body["sha256"] == FIXTURE_DIGEST
 
     target = tmp_path / "target.json"
     target.write_text(

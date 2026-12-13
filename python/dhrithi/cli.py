@@ -62,6 +62,8 @@ def _cmd_digest(a: argparse.Namespace) -> int:
 
 def _cmd_compile(a: argparse.Namespace) -> int:
     bundle = api.compile_contract(_read(a.requirements), a.release)
+    if a.out:
+        Path(a.out).write_text(json.dumps(bundle.bundle, indent=2, sort_keys=True) + "\n", "utf-8")
     _emit(bundle)
     return EXIT_OK
 
@@ -141,6 +143,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("compile", help="compile a requirement set into a contract bundle")
     s.add_argument("requirements")
     s.add_argument("--release", required=True)
+    s.add_argument("--out", help="also write the bare bundle to this file")
     s.set_defaults(func=_cmd_compile)
 
     s = sub.add_parser("target", help="compare a bundle with a target's declared capabilities")
