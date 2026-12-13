@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi SLO fixture quality result v1",
+  "description": "Offline fixture quality: a release property, never a production SLO. Only the core relates the status and counts to the failed and missing case lists.",
+  "type": "object",
+  "required": [
+    "schema",
+    "result_type",
+    "suite_id",
+    "revision",
+    "status",
+    "counts",
+    "failed",
+    "missing",
+    "measures",
+    "production_slo"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.slo-fixture-quality/1"
+    },
+    "result_type": {
+      "const": "offline_fixture_quality"
+    },
+    "suite_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "status": {
+      "enum": [
+        "pass",
+        "fail",
+        "inconclusive"
+      ]
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "pass",
+        "fail",
+        "unknown",
+        "total"
+      ],
+      "properties": {
+        "pass": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "fail": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
+    "failed": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+      }
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+      }
+    },
+    "measures": {
+      "const": "release_property"
+    },
+    "production_slo": {
+      "const": "not_measured"
+    }
+  },
+  "additionalProperties": false
+}

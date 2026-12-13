@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi SLO experiment request v1",
+  "description": "An offline fault experiment over frozen cohorts with a miss-count stop condition. Only the core checks that cohort ids are unique, that no request is planned in two cohorts, that every observed request is planned, that no request is observed twice, and that integers carry no fraction part.",
+  "type": "object",
+  "required": [
+    "schema",
+    "experiment_id",
+    "environment",
+    "revision",
+    "clock",
+    "cohorts",
+    "stop",
+    "observations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.slo-experiment/1"
+    },
+    "experiment_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "environment": {
+      "const": "offline_fixture"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "clock": {
+      "const": "synthetic"
+    },
+    "cohorts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "cohort_id",
+          "requests"
+        ],
+        "properties": {
+          "cohort_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "requests": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "stop": {
+      "type": "object",
+      "required": [
+        "max_misses"
+      ],
+      "properties": {
+        "max_misses": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "request_id",
+          "outcome"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "outcome": {
+            "enum": [
+              "good",
+              "miss"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

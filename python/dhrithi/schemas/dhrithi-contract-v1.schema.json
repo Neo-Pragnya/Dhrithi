@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi contract v1 pilot",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "dhrithi.contract/1"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "release_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "source_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "operation": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "scope": {
+            "const": "root_run"
+          },
+          "unit": {
+            "const": "reserved_attempts"
+          },
+          "enforcement_point": {
+            "const": "before_dispatch"
+          },
+          "required_mode": {
+            "const": "enforce"
+          },
+          "limit_inclusive": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "rule_id",
+          "source_id",
+          "operation",
+          "scope",
+          "unit",
+          "enforcement_point",
+          "required_mode",
+          "limit_inclusive"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "release_id",
+    "rules"
+  ],
+  "additionalProperties": false
+}

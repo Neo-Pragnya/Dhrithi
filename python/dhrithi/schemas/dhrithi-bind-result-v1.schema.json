@@ -1,0 +1,344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi capability binding result v1",
+  "description": "One binding per grant: bound, rejected with every reason kept, or unresolved when the artifact's protocol major is not supported (every binding then carries the supported majors). bound_operations is empty unless the binding is bound.",
+  "type": "object",
+  "required": [
+    "schema",
+    "pins",
+    "deployment_id",
+    "supported_majors",
+    "request_sha256",
+    "bindings"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.bind-result/1"
+    },
+    "pins": {
+      "type": "object",
+      "required": [
+        "capability_id",
+        "capability_sha256",
+        "protocol_major",
+        "bundle_sha256"
+      ],
+      "properties": {
+        "capability_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "capability_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "protocol_major": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "bundle_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "deployment_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "supported_majors": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Sorted, without repeats."
+    },
+    "request_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "bindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "grant_id",
+          "status",
+          "reasons",
+          "requested_scopes",
+          "granted_scopes",
+          "effective_scopes",
+          "bound_operations",
+          "not_bound_operations"
+        ],
+        "properties": {
+          "grant_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "bound",
+              "rejected",
+              "unresolved"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/reason"
+            }
+          },
+          "requested_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            },
+            "uniqueItems": true
+          },
+          "granted_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            },
+            "uniqueItems": true
+          },
+          "effective_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            },
+            "uniqueItems": true
+          },
+          "bound_operations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            },
+            "uniqueItems": true
+          },
+          "not_bound_operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "operation",
+                "mandatory",
+                "missing_scopes",
+                "runtime_supported"
+              ],
+              "properties": {
+                "operation": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+                },
+                "mandatory": {
+                  "type": "boolean"
+                },
+                "missing_scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+                  },
+                  "uniqueItems": true
+                },
+                "runtime_supported": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "reason": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "field",
+            "expected",
+            "found"
+          ],
+          "properties": {
+            "code": {
+              "const": "capability_id_mismatch"
+            },
+            "field": {
+              "const": "artifact.capability_id"
+            },
+            "expected": {
+              "type": "string"
+            },
+            "found": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "field",
+            "expected",
+            "found"
+          ],
+          "properties": {
+            "code": {
+              "const": "capability_digest_mismatch"
+            },
+            "field": {
+              "const": "artifact.capability_sha256"
+            },
+            "expected": {
+              "type": "string"
+            },
+            "found": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "found",
+            "supported_majors"
+          ],
+          "properties": {
+            "code": {
+              "const": "unsupported_protocol_major"
+            },
+            "found": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "supported_majors": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "field",
+            "expected",
+            "found"
+          ],
+          "properties": {
+            "code": {
+              "const": "protocol_major_mismatch"
+            },
+            "field": {
+              "const": "artifact.protocol_major"
+            },
+            "expected": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "found": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "field",
+            "expected",
+            "found"
+          ],
+          "properties": {
+            "code": {
+              "const": "bundle_digest_mismatch"
+            },
+            "field": {
+              "const": "runtime.loaded_bundle_sha256"
+            },
+            "expected": {
+              "type": "string"
+            },
+            "found": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "operation"
+          ],
+          "properties": {
+            "code": {
+              "const": "runtime_operation_unsupported"
+            },
+            "operation": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "operation",
+            "scope"
+          ],
+          "properties": {
+            "code": {
+              "const": "missing_scope"
+            },
+            "operation": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            },
+            "scope": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

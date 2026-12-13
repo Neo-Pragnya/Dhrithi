@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi evidence manifest v1",
+  "description": "A list of evidence artifacts (contract bundles, capability receipts, decision events and other files) by name, kind, relative path and SHA-256, read by the offline verifier. A path is relative to the manifest's directory: ASCII, forward slashes, no empty, '.' or '..' segment, no backslash, colon or control character, at most 1024 characters. Rules only the core checks: artifact names are unique within the manifest, every depends_on name is an artifact of the same manifest, every string is ASCII, and (when verifying) each digest is the canonical SHA-256 of a JSON artifact or the raw SHA-256 of a file.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "dhrithi.manifest/1"
+    },
+    "manifest_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/artifact"
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "manifest_id",
+    "artifacts"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "artifact": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "contract_bundle",
+            "capability_receipt",
+            "decision_event",
+            "file"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^(?!\\.{1,2}(?:/|$))(?!.*/\\.{1,2}(?:/|$))[\\x20-\\x2e\\x30-\\x39\\x3b-\\x5b\\x5d-\\x7f]+(?:/[\\x20-\\x2e\\x30-\\x39\\x3b-\\x5b\\x5d-\\x7f]+)*$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dependency"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "path",
+        "sha256",
+        "required"
+      ],
+      "additionalProperties": false
+    },
+    "dependency": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "name",
+        "sha256"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

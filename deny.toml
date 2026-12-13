@@ -1,0 +1,35 @@
+# cargo-deny: licences, advisories, bans and sources. A failure here blocks CI and a release.
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+# Permissive licences only; no copyleft.
+allow = [
+  "MIT",
+  "Apache-2.0",
+  # target-lexicon (a build-time dependency of PyO3): Apache-2.0 plus the LLVM exception, which only widens it
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+]
+# The list is a policy, not an inventory: an allowed licence nobody uses yet is fine.
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

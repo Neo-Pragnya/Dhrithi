@@ -1,0 +1,9 @@
+title = "dhrithi gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fixture digests are sha256 hex strings, not secrets"
+regexes = ['''sha256:[0-9a-f]{64}''']
+paths = ['''conformance/vectors/.*\.json''', '''conformance/wire/.*\.json''', '''acceptance/fixtures/.*''']

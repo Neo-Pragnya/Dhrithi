@@ -1,0 +1,21 @@
+[package]
+name = "dhrithi-python"
+description = "Dhrithi Python bindings (PyO3): a thin JSON bridge over dhrithi-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+dhrithi-core.workspace = true
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
+
+# Not `lints.workspace = true`: PyO3 macros expand to unsafe code, so `unsafe_code = "forbid"` stays on the core only.
+[lints.clippy]
+all = { level = "warn", priority = -1 }

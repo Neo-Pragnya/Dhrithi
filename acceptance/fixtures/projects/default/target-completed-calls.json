@@ -1,0 +1,8 @@
+{
+  "target_id": "mock-runtime",
+  "version": "1.0.0",
+  "capabilities": [
+    {"operation": "retrieve", "scope": "root_run", "unit": "completed_calls",
+     "enforcement_point": "before_dispatch", "modes": ["enforce", "observe"]}
+  ]
+}

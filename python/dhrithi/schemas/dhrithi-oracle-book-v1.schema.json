@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi oracle book v1",
+  "description": "Reviewed oracles keyed by sanitized input digest and layer; each key keeps every revision. Written by review_oracle and passed back to it. On read the core checks every entry against the shape below, and also what a schema cannot state: one entry per input digest and layer, revisions numbered 1..n in order, each oracle_id naming its entry's layer and revision, each oracle in its entry's layer, and each oracle_sha256 the content digest of its oracle.",
+  "type": "object",
+  "required": [
+    "schema",
+    "entries"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.oracle-book/1"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "input_sha256",
+          "case_id",
+          "layer",
+          "revisions"
+        ],
+        "properties": {
+          "input_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "case_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "layer": {
+            "type": "string",
+            "enum": [
+              "historical_characterization",
+              "product_behavior",
+              "positive_control"
+            ]
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "revision",
+                "oracle_id",
+                "oracle",
+                "oracle_sha256",
+                "reviewer",
+                "reason",
+                "incident_ids"
+              ],
+              "properties": {
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "oracle_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}/(historical_characterization|product_behavior|positive_control)@[1-9][0-9]*$"
+                },
+                "oracle": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "expected",
+                    "layer"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "recovery_attempted",
+                        "full_recovery",
+                        "degraded_outcome",
+                        "full_answer_control"
+                      ]
+                    },
+                    "expected": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ]
+                    },
+                    "layer": {
+                      "type": "string",
+                      "enum": [
+                        "historical_characterization",
+                        "product_behavior",
+                        "positive_control"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "oracle_sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "reviewer": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "incident_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "additionalProperties": false
+            },
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

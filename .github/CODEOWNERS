@@ -1,0 +1,7 @@
+# The release gate's reviewed exceptions, the gate itself and the workflows that run it need the owner's review.
+/.scan-dist.toml @abhikanap
+/scripts/scan_dist.py @abhikanap
+/scripts/prepush_scan.py @abhikanap
+/deny.toml @abhikanap
+/.github/workflows/ @abhikanap
+/.github/CODEOWNERS @abhikanap

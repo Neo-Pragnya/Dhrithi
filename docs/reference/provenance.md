@@ -1,0 +1,115 @@
+# Evidence manifest and offline verifier
+
+Which bundle did a deployment instance actually run, and is the evidence for it complete and consistent?
+`dhrithi verify` answers that from one manifest and the files it names. It uses no network and no other paths.
+It covers DHR-PROVENANCE AC01–AC04 and INT-RELEASE AC03–AC04.
+
+## The manifest: `dhrithi.manifest/1`
+
+```json
+{
+  "schema": "dhrithi.manifest/1",
+  "manifest_id": "evidence-r8",
+  "artifacts": [
+    {"name": "bundle-a", "kind": "contract_bundle", "path": "bundles/a.json", "sha256": "259b…1ae7", "required": true},
+    {"name": "receipt-a", "kind": "capability_receipt", "path": "receipts/a.json", "sha256": "…", "required": true},
+    {"name": "gate-report", "kind": "file", "path": "reports/gate.txt", "sha256": "…", "required": true,
+     "depends_on": [{"name": "bundle-a", "sha256": "259b…1ae7"}]}
+  ]
+}
+```
+
+- **kind** is `contract_bundle`, `capability_receipt`, `decision_event` or `file`.
+  - A JSON kind is identified by the SHA-256 of its canonical bytes. This is the digest a receipt's
+    `bundle_sha256` uses.
+  - A `file` is identified by the SHA-256 of its raw bytes.
+- **path** must stay inside the manifest's directory: relative, forward slashes, no `.`, `..`, empty component,
+  drive letter or backslash. Anything else is `unsafe_path`.
+- **name** must be unique; a repeat is `duplicate_artifact`.
+- **depends_on** names other artifacts and the digest this artifact was built or tested against.
+
+The manifest is read by the strict reader. A duplicate key anywhere in it is `duplicate_key`.
+
+`build_manifest(root, manifest_id, [ArtifactSpec(...)])` digests the files as they are now and returns a manifest.
+`artifact_digest(kind, data)` gives one digest.
+
+## Outcomes
+
+Each artifact and each join gets one of four outcomes. The overall status is the worst:
+
+| Status | Meaning | What to do |
+| --- | --- | --- |
+| `verified` | Bytes match and every join holds | — |
+| `missing_evidence` | A required artifact is absent, or a receipt or bundle a join needs is absent. The finding's `expected` names it | Repair the archive |
+| `invalid_evidence` | An artifact cannot be read under the strict profile, or is not a valid v1 record of its kind | Replace the artifact |
+| `integrity_conflict` | Present evidence contradicts itself | Investigate |
+
+Missing evidence and an integrity conflict are never merged into one failure.
+
+| Finding code | Status | Raised when |
+| --- | --- | --- |
+| `artifact_missing` | missing | A required file is absent. `expected` is `{name, kind, path, sha256}` (DHR-PROVENANCE-AC03) |
+| `artifact_unreadable` | invalid | The strict reader refused the bytes, for example for a duplicate key. No digest is computed, and `actual.sha256` is null (DHR-PROVENANCE-AC04) |
+| `artifact_invalid` | invalid | Readable, but not a valid record of its kind |
+| `digest_mismatch` | conflict | The file's digest differs from the manifest's |
+| `bundle_missing` | missing | A receipt names a bundle digest, and no bundle of that release is present |
+| `receipt_bundle_mismatch` | conflict | A receipt names a digest, but the bundle present for its subject and release has another. This happens when a rule changed and the receipt kept the old SHA-256 (DHR-PROVENANCE-AC02) |
+| `receipt_missing` | missing | No receipt of the decision's own deployment names the decision's bundle digest |
+| `decision_rule_mismatch` | conflict | The decision's limit, unit, scope, operation or point differs from the bound rule |
+| `decision_replay_mismatch` | conflict | Replaying the bound rule gives another action than the one recorded |
+| `dependency_missing` | missing | A `depends_on` artifact is absent |
+| `dependency_mismatch` | conflict | A `depends_on` digest differs from the artifact found. The finding names the dependency, the expected digest and the actual digest (INT-RELEASE-AC04) |
+
+## Joins
+
+1. **Receipt to bundle.** The receipt's `bundle_sha256` must resolve to a bundle in the manifest, matched by the
+   digest of the bundle's bytes.
+2. **Decision to its own deployment.** A decision joins to the receipt with the same `deployment_id` *and* the same
+   `bundle_sha256`, then to that bundle, then to the rule with its `rule_id`. It must replay under that rule.
+
+   An old deployment's trace uploaded after a new release went live is therefore judged by the old rule. Take
+   release A at limit 3 and release B at limit 2: the third attempt is admissible under A only. The verifier
+   finds A's bundle through instance A's receipt and replays limit 3 (DHR-PROVENANCE-AC01). Each join appears in
+   the report's `joins` with the receipt, bundle digest, limit and replayed action.
+3. **Dependencies.** Each `depends_on` digest must equal the digest of the artifact found.
+
+The verifier does not authenticate anything. A receipt is the runtime's claim. Joins use `deployment_id` and the
+bundle digest, not request time.
+
+## Semantic release diff
+
+`semantic_diff(old_bundle, new_bundle, migration=None)` compares two bundles rule by rule. Both are read
+structurally, so a value v1 cannot express (a `worker` scope, say) is still compared. Each side's v1 issues are
+reported separately.
+
+| Status | When |
+| --- | --- |
+| `unchanged` | Nothing differs |
+| `revised` | Only `limit_inclusive`, `source_id`, `subject` or `release_id` changed, or rules were added |
+| `migration_required` | A semantic field changed (`operation`, `scope`, `unit`, `enforcement_point`, `required_mode`), a rule was removed, or a rule's field names differ, and no migration covers it |
+| `migrated` | Every such change is listed in a migration record for exactly these two bundle digests |
+
+A change of scope with the same JSON field names is therefore flagged and needs an explicit migration
+(INT-RELEASE-AC03):
+
+```json
+{
+  "schema": "dhrithi.migration/1",
+  "from_bundle_sha256": "…",
+  "to_bundle_sha256": "…",
+  "reason": "per-worker accounting",
+  "changes": [{"rule_id": "retrieval-attempt-ceiling", "field": "scope", "from": "root_run", "to": "worker"}]
+}
+```
+
+The migration record proves only that the change was declared for those two digests. It does not prove the change
+is correct or approved.
+
+## CLI
+
+| Command | Exit |
+| --- | --- |
+| `dhrithi verify DIR_OR_MANIFEST` | 0 verified, 1 integrity conflict or invalid evidence, 3 missing evidence, 2 unreadable or invalid manifest |
+| `dhrithi diff OLD NEW [--migration FILE]` | 0 unchanged, revised or migrated; 1 migration required |
+
+Given a directory, `verify` reads the `manifest.json` inside it.

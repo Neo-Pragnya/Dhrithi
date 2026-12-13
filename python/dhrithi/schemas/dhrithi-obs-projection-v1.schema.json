@@ -1,0 +1,602 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi observation window projection v1",
+  "description": "Result of projecting one observation window: counter deltas, the error fraction with its measured denominator, inclusive freshness and a consumer state. The status follows the precedence unknown, incomplete, stale, zero_traffic, measured; that precedence and the arithmetic between fields are computed by the core, not checked here.",
+  "type": "object",
+  "required": [
+    "schema",
+    "window_id",
+    "signal",
+    "start",
+    "end",
+    "interval",
+    "interval_s",
+    "as_of",
+    "freshness_profile",
+    "status",
+    "counters",
+    "error_fraction",
+    "request_rate_per_s",
+    "issues",
+    "consumer"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.obs-projection/1"
+    },
+    "window_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "signal": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "start": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "end": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "interval": {
+      "const": "half_open"
+    },
+    "interval_s": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "as_of": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "freshness_profile": {
+      "type": "object",
+      "required": [
+        "profile_id",
+        "version",
+        "max_age_s",
+        "limit"
+      ],
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "max_age_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "const": "inclusive"
+        }
+      },
+      "additionalProperties": false
+    },
+    "status": {
+      "enum": [
+        "unknown",
+        "incomplete",
+        "stale",
+        "zero_traffic",
+        "measured"
+      ]
+    },
+    "counters": {
+      "type": "object",
+      "required": [
+        "requests",
+        "errors"
+      ],
+      "properties": {
+        "requests": {
+          "$ref": "#/$defs/counter"
+        },
+        "errors": {
+          "$ref": "#/$defs/counter"
+        }
+      },
+      "additionalProperties": false
+    },
+    "error_fraction": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ratio"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "request_rate_per_s": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ratio"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/issue"
+      }
+    },
+    "consumer": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "state",
+            "value",
+            "age_s"
+          ],
+          "properties": {
+            "state": {
+              "const": "measured"
+            },
+            "value": {
+              "$ref": "#/$defs/ratio"
+            },
+            "age_s": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "state",
+            "value",
+            "last_value",
+            "age_s"
+          ],
+          "properties": {
+            "state": {
+              "const": "stale"
+            },
+            "value": {
+              "type": "null"
+            },
+            "last_value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ratio"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "age_s": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "state",
+            "value",
+            "denominator",
+            "age_s"
+          ],
+          "properties": {
+            "state": {
+              "const": "zero_traffic"
+            },
+            "value": {
+              "type": "null"
+            },
+            "denominator": {
+              "const": 0
+            },
+            "age_s": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "state",
+            "value",
+            "reasons"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "incomplete",
+                "unknown"
+              ]
+            },
+            "value": {
+              "type": "null"
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "missing_reading",
+                  "observed_after_as_of",
+                  "stale_reading",
+                  "counter_reset_without_details",
+                  "reset_detail_inconsistent",
+                  "errors_exceed_requests"
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ratio": {
+      "type": "object",
+      "description": "Exact ratio: numerator and denominator as computed (null beyond the safe integer range), the reduced text, and the exact decimal when it terminates.",
+      "required": [
+        "numerator",
+        "denominator",
+        "reduced",
+        "decimal"
+      ],
+      "properties": {
+        "numerator": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "denominator": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reduced": {
+          "type": "string",
+          "pattern": "^[0-9]+(/[0-9]+)?$"
+        },
+        "decimal": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "counter": {
+      "type": "object",
+      "required": [
+        "start",
+        "end",
+        "delta",
+        "reset"
+      ],
+      "properties": {
+        "start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/reading"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/reading"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "delta": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reset": {
+          "enum": [
+            "none",
+            "detailed",
+            "undetailed"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "reading": {
+      "type": "object",
+      "description": "age_s is null for a reading observed after as_of; freshness is null for a start reading whose age can be stated.",
+      "required": [
+        "value",
+        "observed_at",
+        "age_s",
+        "freshness"
+      ],
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "observed_at": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "age_s": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "freshness": {
+          "anyOf": [
+            {
+              "enum": [
+                "fresh",
+                "stale",
+                "unknown"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "issue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "counter",
+            "reading"
+          ],
+          "properties": {
+            "code": {
+              "const": "missing_reading"
+            },
+            "counter": {
+              "enum": [
+                "requests",
+                "errors"
+              ]
+            },
+            "reading": {
+              "enum": [
+                "start",
+                "end"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "counter",
+            "reading"
+          ],
+          "properties": {
+            "code": {
+              "const": "observed_after_as_of"
+            },
+            "counter": {
+              "enum": [
+                "requests",
+                "errors"
+              ]
+            },
+            "reading": {
+              "enum": [
+                "start",
+                "end"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "counter",
+            "reading",
+            "age_s",
+            "max_age_s"
+          ],
+          "properties": {
+            "code": {
+              "const": "stale_reading"
+            },
+            "counter": {
+              "enum": [
+                "requests",
+                "errors"
+              ]
+            },
+            "reading": {
+              "enum": [
+                "start",
+                "end"
+              ]
+            },
+            "age_s": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "max_age_s": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "counter",
+            "start_value",
+            "end_value"
+          ],
+          "properties": {
+            "code": {
+              "const": "counter_reset_without_details"
+            },
+            "counter": {
+              "enum": [
+                "requests",
+                "errors"
+              ]
+            },
+            "start_value": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "end_value": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "counter",
+            "value_before_reset",
+            "start_value"
+          ],
+          "properties": {
+            "code": {
+              "const": "reset_detail_inconsistent"
+            },
+            "counter": {
+              "enum": [
+                "requests",
+                "errors"
+              ]
+            },
+            "value_before_reset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "start_value": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "errors_delta",
+            "requests_delta"
+          ],
+          "properties": {
+            "code": {
+              "const": "errors_exceed_requests"
+            },
+            "errors_delta": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "requests_delta": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

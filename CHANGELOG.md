@@ -1,0 +1,101 @@
+# Changelog
+
+All notable changes to Dhrithi are documented here.
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](https://semver.org/).
+
+---
+
+## [0.1.0] — 2026-12-13
+
+### Added
+
+- **Rust core with a thin Python package.** `dhrithi-core` (pure Rust, `#![forbid(unsafe_code)]`) holds every
+  rule; the `dhrithi` wheel is an abi3 build for CPython 3.11 and later with no runtime dependencies, and ships
+  `py.typed` and a `_native.pyi` stub. See `docs/adr/0001-rust-core.md`.
+- **Strict reader and the v1 wire profile.** Duplicate keys, floats, non-ASCII strings, unsafe integers,
+  oversize and over-deep documents are rejected with stable codes; `dhrithi.contract/1`, `dhrithi.receipt/1` and
+  `dhrithi.decision/1` are validated against closed schemas, the schema major first. Canonical bytes and the
+  SHA-256 content digest reproduce the specification's fixture digest (`259b6677…e1ae7`).
+- **Contract compilation (DHR-COMPILE).** `compile_contract` turns a requirement set into a sorted, self-validated
+  bundle, refusing unresolved or ambiguous sources and boundaries and anything the v1 profile cannot express;
+  `check_target` reports each rule as preventive, observation-only or unsupported with its mismatches.
+- **Receipts and coverage (DHR-WIRE).** `assess_coverage` checks identity (bundle digest, release, deployment)
+  before any rule, keeps preventive and observational ratios with their denominators, and reports claimed,
+  exercised and complete evidence separately.
+- **Idempotent decision import.** `record_event` validates, scopes and joins each event, then stores it in one
+  transaction: accepted, duplicate (same bytes) or conflict (same key, different bytes, both kept). Rejections
+  are logged with their code and the raw SHA-256 only. In-memory and SQLite stores share one trait; the SQLite
+  store uses WAL, `synchronous=FULL` and an ordered migration list, and refuses a newer file format.
+- **Admission boundary and hard-gate verdicts.** `evaluate_admission` admits exactly when
+  `current + increment <= limit`; `aggregate_verdict` applies
+  `fail` > `unknown` > `pass` and carries advisory scores without reading them (INT-QUALITY-AC01–03).
+- **CLI and conformance.** `dhrithi` subcommands for every operation; `dhrithi conformance-adapter` and
+  `conformance/adapter.py` pass the specification runner's coverage (8), decision (2), redelivery (3) and verdict (3)
+  suites, from the project environment and from a venv holding only the wheel.
+- **Bytes and batch entry points.** `digest_bytes`, `canonicalize_bytes`, `digest_many`, `validate_bytes`,
+  `validate_many`, `assess_coverage_many` and `record_events` (many events in one store transaction, with the
+  same accepted / duplicate / conflict rules inside one batch). Results equal the single-record functions. A
+  one-pass canonicalizer reads raw bytes, checks the profile and writes canonical bytes without building a tree.
+  Batches of 64 or more run on a Dhrithi-owned thread pool sized by `DHRITHI_THREADS`.
+- **Budget ledger (DHR-BUDGET).** `reserve`, `observe`, `grant_epoch` and `budget_state` over both stores.
+  Reservation is atomic (two workers racing for the last slot: exactly one wins). Identical retries replay. A
+  reused key with a different request is an identity conflict. A timeout after dispatch is counted once. Stale
+  epochs are fenced. Every admission and rejection is stored as a `dhrithi.decision/1` event. Records
+  `dhrithi.reservation/1` and `dhrithi.settlement/1`. CLI `dhrithi budget reserve|observe|grant-epoch|state`.
+- **Evidence manifest and offline verifier (DHR-PROVENANCE, INT-RELEASE-AC03/AC04).** `dhrithi.manifest/1`,
+  `verify`, `build_manifest`, `artifact_digest`, and `semantic_diff` with `dhrithi.migration/1`. CLI
+  `dhrithi verify` and `dhrithi diff`.
+- **Observation windows (DHR-OBS).** `project_window`, `normalize_events` and `project_series`: counter deltas
+  with their denominators as exact ratios, inclusive freshness against an injected clock, declared and
+  undeclared counter resets, and capture time kept apart from receive time. Five states: measured, stale,
+  zero traffic, incomplete, unknown.
+- **SLO evaluation (DHR-SLO).** Exact burn rates under a pinned, versioned SLI definition; multi-window alerts
+  (a burn rate equal to the threshold fires); offline experiments with a stop condition and the exposed cohort;
+  CI fixture quality as its own result type.
+- **Capability binding (DHR-BIND).** `bind_capability` binds a pinned capability per grant and lists every
+  rejection reason; an unsupported protocol major is `unresolved`. `BindingRegistry` gives run-ID idempotent
+  execution and read-only retrieval, in memory by default or in an evidence store (persistent for SQLite).
+- **Regression cases (DHR-REGRESS, INT-QUALITY-AC04).** Allowlist sanitizer with digest-bound inputs; oracles
+  for full recovery, degraded outcome and a positive control; reviewed oracle revisions; evaluation manifests;
+  a causal-recovery check that refuses recoveries on unrelated branches or other runs.
+- **JSON Schema files.** Draft 2020-12 schemas, all objects closed, for all 35 versioned records, shipped in the
+  wheel. The three v1 files are byte-identical to the specification's. `dhrithi.schema()`, `schema_names()`,
+  `schema_text()` and `dhrithi schema [NAME]`.
+- **SQLite store formats.** Format 1 (decision events) is created at open. Format 2 (budget ledger), format 3
+  (binding results) and format 4 (scope modes) are applied together by the first write of any kind. `EvidenceStore.open(...,
+  durability="normal")` is an explicit faster option; `full` is the default.
+- **Guide-agent example** (`examples/guide-agent/`, not in the wheel). A synthetic executed fixture with three
+  independent columns: forecast (from an optional numerical package), claimed coverage and observed domain
+  verdict. It shows the INT-GUIDE and INT-PROMISE separations.
+- **CLI and conformance.** Subcommands `obs`, `slo`, `bind`, `regress`, `budget`, `verify`, `diff` and `schema`
+  were added.
+- **Gates.** `make verify` (Rust fmt, clippy, tests, cargo-deny; ruff, mypy strict, pytest with an 85% floor;
+  conformance; traceability; the wheel on Python 3.11), Gherkin acceptance with the PROMOTE/CONDITIONAL/BLOCK
+  gate, a distribution scan, and committed benchmarks. The specification's runner and the byte comparison with
+  the specification run only when `SPEC_VAULT` is set.
+- **Committed benchmarks** (`benchmarks/README.md`). These are measured on one machine against pure-Python
+  reference functions that start from the same input bytes. The batch paths are faster than the reference:
+  bytes to validated digest 7.0x, decision validation 35.5x, coverage 2.5x, in-memory import 4.0x, window
+  projection about 11x, SLO series about 3.7x. SQLite import with FULL durability takes 7.86 µs per event in
+  a batch. One `assess_coverage` call through the Python API is still slower than the reference: 11.74 µs
+  against 10.76 µs (0.92x).
+
+
+### Fixed
+
+- A pinned and an unpinned handle of one tenant could share a store file with separate namespaces, so the
+  same event was accepted once through each and two differently opened workers could admit 4 against a
+  ceiling of 3. A tenant is now used either pinned or unpinned in one store, recorded at its first write;
+  the other mode is refused with the new code `store_scope_mode_mismatch` (family `store`) for reads and
+  writes, in both stores. Older data holding both modes for a tenant stays readable but refuses writes
+  (open question 2, now decided).
+
+- A concurrent first open of a new SQLite file could fail with `database is locked`. The switch to WAL is now
+  retried while another connection holds the file.
+- An observation-window delta beyond the safe-integer range is now `null`. Before, it was written as an
+  integer outside the profile.
+- Regression cases and oracle books are now read as strictly as their shipped schemas: a case's `lineage`
+  and `dropped_fields` are checked, and every entry of an oracle book is checked, with its revision numbering,
+  `oracle_id` and `oracle_sha256`. Before, the core read these loosely and a hand-edited book could get a
+  repeated revision number.

@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi SLO experiment result v1",
+  "description": "Experiment stop condition: the cohort actually exposed before the stop. abort is null unless the status is aborted. Only the core relates the counts to each other.",
+  "type": "object",
+  "required": [
+    "schema",
+    "result_type",
+    "experiment_id",
+    "environment",
+    "revision",
+    "clock",
+    "stop_condition",
+    "status",
+    "abort",
+    "planned",
+    "exposed",
+    "truncated",
+    "observations_after_stop",
+    "cohorts"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.slo-experiment-result/1"
+    },
+    "result_type": {
+      "const": "experiment_stop_condition"
+    },
+    "experiment_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "environment": {
+      "const": "offline_fixture"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "clock": {
+      "const": "synthetic"
+    },
+    "stop_condition": {
+      "type": "object",
+      "required": [
+        "max_misses"
+      ],
+      "properties": {
+        "max_misses": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
+    "status": {
+      "enum": [
+        "aborted",
+        "completed",
+        "incomplete"
+      ]
+    },
+    "abort": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "reason",
+            "max_misses",
+            "misses",
+            "at_request",
+            "after_observations"
+          ],
+          "properties": {
+            "reason": {
+              "const": "max_misses_reached"
+            },
+            "max_misses": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "misses": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "at_request": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            },
+            "after_observations": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "planned": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "exposed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "observations_after_stop": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "cohorts": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "planned",
+          "exposed",
+          "good",
+          "miss",
+          "exposed_requests",
+          "not_exposed"
+        ],
+        "properties": {
+          "planned": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exposed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "good": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "miss": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exposed_requests": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            }
+          },
+          "not_exposed": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi SLO series result v1",
+  "description": "Burn rates of a window series as reduced exact fractions, null for a window without traffic. Only the core checks that the array length equals windows.",
+  "type": "object",
+  "required": [
+    "schema",
+    "result_type",
+    "definition",
+    "objective",
+    "allowed_fraction",
+    "windows",
+    "insufficient_traffic",
+    "burn_rate"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.slo-series-result/1"
+    },
+    "result_type": {
+      "const": "production_window_coverage"
+    },
+    "definition": {
+      "$ref": "#/$defs/definition"
+    },
+    "objective": {
+      "$ref": "#/$defs/ratio"
+    },
+    "allowed_fraction": {
+      "$ref": "#/$defs/ratio"
+    },
+    "windows": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "insufficient_traffic": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "burn_rate": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^[0-9]+(/[1-9][0-9]*)?$"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "definition": {
+      "type": "object",
+      "required": [
+        "sli_id",
+        "version",
+        "sha256"
+      ],
+      "properties": {
+        "sli_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ratio": {
+      "type": "object",
+      "required": [
+        "numerator",
+        "denominator",
+        "reduced",
+        "decimal"
+      ],
+      "properties": {
+        "numerator": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "denominator": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "reduced": {
+          "type": "string",
+          "pattern": "^[0-9]+(/[1-9][0-9]*)?$"
+        },
+        "decimal": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]+(\\.[0-9]+)?$"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Exact ratio as computed; numerator or denominator is null beyond the safe integer range, decimal is null when the value has no terminating decimal form. reduced is always exact."
+    }
+  }
+}

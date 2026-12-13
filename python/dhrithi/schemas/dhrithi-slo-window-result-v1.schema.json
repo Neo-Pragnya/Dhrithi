@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi SLO window result v1",
+  "description": "Production window coverage for one window. burn_rate and bad_fraction are null unless the status is evaluated. Only the core relates status, reasons and counts.",
+  "type": "object",
+  "required": [
+    "schema",
+    "result_type",
+    "definition",
+    "objective",
+    "allowed_fraction",
+    "window",
+    "status",
+    "burn_rate"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.slo-window-result/1"
+    },
+    "result_type": {
+      "const": "production_window_coverage"
+    },
+    "definition": {
+      "$ref": "#/$defs/definition"
+    },
+    "objective": {
+      "$ref": "#/$defs/ratio"
+    },
+    "allowed_fraction": {
+      "$ref": "#/$defs/ratio"
+    },
+    "window": {
+      "$ref": "#/$defs/window"
+    },
+    "status": {
+      "enum": [
+        "evaluated",
+        "insufficient_traffic",
+        "definition_mismatch"
+      ]
+    },
+    "burn_rate": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/ratio"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "definition": {
+      "type": "object",
+      "required": [
+        "sli_id",
+        "version",
+        "sha256"
+      ],
+      "properties": {
+        "sli_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ratio": {
+      "type": "object",
+      "required": [
+        "numerator",
+        "denominator",
+        "reduced",
+        "decimal"
+      ],
+      "properties": {
+        "numerator": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "denominator": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "reduced": {
+          "type": "string",
+          "pattern": "^[0-9]+(/[1-9][0-9]*)?$"
+        },
+        "decimal": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]+(\\.[0-9]+)?$"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Exact ratio as computed; numerator or denominator is null beyond the safe integer range, decimal is null when the value has no terminating decimal form. reduced is always exact."
+    },
+    "reason": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "expected",
+            "found"
+          ],
+          "properties": {
+            "code": {
+              "const": "definition_mismatch"
+            },
+            "expected": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}@[1-9][0-9]*$"
+            },
+            "found": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}@[1-9][0-9]*$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "eligible"
+          ],
+          "properties": {
+            "code": {
+              "const": "insufficient_traffic"
+            },
+            "eligible": {
+              "const": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "window": {
+      "type": "object",
+      "required": [
+        "window_id",
+        "start",
+        "end",
+        "revision",
+        "counted_under",
+        "counts",
+        "status",
+        "bad_fraction",
+        "burn_rate",
+        "reasons"
+      ],
+      "properties": {
+        "window_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "start": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "end": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "counted_under": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}@[1-9][0-9]*$"
+        },
+        "counts": {
+          "type": "object",
+          "required": [
+            "eligible",
+            "bad",
+            "good"
+          ],
+          "properties": {
+            "eligible": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "bad": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "good": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        },
+        "status": {
+          "enum": [
+            "evaluated",
+            "insufficient_traffic",
+            "definition_mismatch"
+          ]
+        },
+        "bad_fraction": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ratio"
+            }
+          ]
+        },
+        "burn_rate": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ratio"
+            }
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "maxItems": 1,
+          "items": {
+            "$ref": "#/$defs/reason"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

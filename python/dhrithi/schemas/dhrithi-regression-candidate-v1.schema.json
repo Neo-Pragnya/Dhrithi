@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi regression candidate v1",
+  "description": "A raw incident record to sanitize. raw, raw.rules and each raw event may carry any other field: the sanitizer drops it and lists its path. What survives must be a usable case input. Only the core checks that event seconds never decrease, event ids are unique, a parent names an earlier event, and a JSON integer without a fraction part (1.0 is rejected).",
+  "type": "object",
+  "required": [
+    "schema",
+    "candidate_id",
+    "synthetic_request",
+    "incident",
+    "raw"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.regression-candidate/1"
+    },
+    "candidate_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "synthetic_request": {
+      "type": "string",
+      "description": "A synthetic stand-in for the user's request; the raw prompt is never copied."
+    },
+    "incident": {
+      "type": "object",
+      "required": [
+        "incident_ids",
+        "run_id",
+        "release_id",
+        "bundle_sha256"
+      ],
+      "properties": {
+        "incident_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "uniqueItems": true
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "release_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "bundle_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "raw": {
+      "$ref": "#/$defs/raw"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "raw": {
+      "type": "object",
+      "required": [
+        "events",
+        "known_sections",
+        "rules"
+      ],
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/raw_tool_event"
+              },
+              {
+                "$ref": "#/$defs/raw_response_event"
+              }
+            ]
+          }
+        },
+        "known_sections": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "uniqueItems": true
+        },
+        "rules": {
+          "type": "object",
+          "required": [
+            "max_calls",
+            "allowed",
+            "deadline_s",
+            "guide_revision"
+          ],
+          "properties": {
+            "max_calls": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "allowed": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+              },
+              "uniqueItems": true
+            },
+            "deadline_s": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "guide_revision": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            },
+            "recovery_tools": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+              },
+              "uniqueItems": true,
+              "description": "Defaults to [\"mirror\"]."
+            }
+          },
+          "additionalProperties": {
+            "description": "Any other field is dropped by the sanitizer and listed by path in dropped_fields."
+          }
+        },
+        "complete": {
+          "type": "boolean",
+          "description": "False marks an explicitly incomplete trace; defaults to true."
+        }
+      },
+      "additionalProperties": {
+        "description": "Any other field is dropped by the sanitizer and listed by path in dropped_fields."
+      }
+    },
+    "raw_tool_event": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "second",
+        "tool",
+        "result"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "kind": {
+          "const": "tool"
+        },
+        "second": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Seconds from the start of the run; never decreases along the list (core check)."
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "section": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "Defaults to \"run\"."
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "Defaults to \"main\"."
+        },
+        "parent": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "An earlier event's id (core check)."
+        },
+        "tool": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "result": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "\"timeout\" and \"error\" are failures; \"found\" is a committed result."
+        },
+        "outcome": false
+      },
+      "additionalProperties": {
+        "description": "Any other field is dropped by the sanitizer and listed by path in dropped_fields."
+      }
+    },
+    "raw_response_event": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "second",
+        "outcome"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "kind": {
+          "const": "response"
+        },
+        "second": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Seconds from the start of the run; never decreases along the list (core check)."
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "section": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "Defaults to \"run\"."
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "Defaults to \"main\"."
+        },
+        "parent": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+          "description": "An earlier event's id (core check)."
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "full",
+            "partial"
+          ]
+        },
+        "tool": false,
+        "result": false
+      },
+      "additionalProperties": {
+        "description": "Any other field is dropped by the sanitizer and listed by path in dropped_fields."
+      }
+    }
+  }
+}

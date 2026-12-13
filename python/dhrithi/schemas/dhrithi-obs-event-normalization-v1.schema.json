@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi observation event normalization v1",
+  "description": "Result of normalizing an event batch: capture and receive times kept apart, each event attributed to the deployment active at its capture time. in_window and outside_window are null when the request had no window. The counts' arithmetic is computed by the core, not checked here.",
+  "type": "object",
+  "required": [
+    "schema",
+    "source",
+    "counts",
+    "events"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dhrithi.obs-event-normalization/1"
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "received",
+        "usable_for_ordering",
+        "unusable_for_ordering",
+        "attributed",
+        "unattributed",
+        "in_window",
+        "outside_window"
+      ],
+      "properties": {
+        "received": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "usable_for_ordering": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "unusable_for_ordering": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "attributed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "unattributed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "in_window": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outside_window": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "event": {
+      "type": "object",
+      "required": [
+        "event_id",
+        "captured_at",
+        "event_time",
+        "received_at",
+        "ordering",
+        "deployment_id",
+        "attribution",
+        "window",
+        "quality"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "captured_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "event_time": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "received_at": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "ordering": {
+          "enum": [
+            "usable",
+            "unusable"
+          ]
+        },
+        "deployment_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attribution": {
+          "enum": [
+            "capture_time",
+            "before_first_deployment",
+            "unusable_event_time"
+          ]
+        },
+        "window": {
+          "anyOf": [
+            {
+              "enum": [
+                "inside",
+                "outside"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quality": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/quality"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "quality": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "code"
+          ],
+          "properties": {
+            "code": {
+              "const": "missing_event_time"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "found"
+          ],
+          "properties": {
+            "code": {
+              "const": "invalid_event_time"
+            },
+            "found": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "found_type"
+          ],
+          "properties": {
+            "code": {
+              "const": "invalid_event_time"
+            },
+            "found_type": {
+              "enum": [
+                "boolean",
+                "integer",
+                "array",
+                "object"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "skew_s"
+          ],
+          "properties": {
+            "code": {
+              "const": "captured_after_received"
+            },
+            "skew_s": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

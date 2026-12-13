@@ -1,0 +1,149 @@
+# Python API
+
+Everything is importable from `dhrithi`. Functions take a *document* (a `Mapping`, JSON text as `str`, UTF-8 JSON
+as `bytes`, or an object with `to_json()`), return frozen dataclasses, and raise a subclass of `DhrithiError` on
+invalid input. Enumerations are `StrEnum`s whose values are the wire strings.
+
+## Records and digests
+
+```python
+loads_strict(text: str | bytes) -> Any
+canonical_bytes(obj: Any) -> bytes          # obj is a Python value; pass JSON text as bytes
+content_digest(obj: Any) -> str             # SHA-256 hex of canonical_bytes(obj)
+validate(record: Document, kind: str | None = None) -> ValidationReport
+```
+
+`validate` never raises for an invalid record; it returns
+`ValidationReport(valid, kind, schema, issues, codes)`. `kind` is `"contract"`, `"receipt"` or `"decision"`, or
+inferred from `schema`.
+
+## Compiling and targets
+
+```python
+compile_contract(requirements: RequirementSet | Mapping | str | bytes,
+                 release: ReleaseRef | str) -> ContractBundle   # .bundle, .bundle_sha256
+check_target(bundle: Document, target: Mapping) -> CompatibilityReport
+```
+
+Inputs can be built with `RequirementSet(subject, sources=[Source(id, revision)], obligations=[Obligation(
+rule_id, source, operation, bound=Bound(comparison, limit), scope="root_run", unit="reserved_attempts",
+enforcement_point="before_dispatch", mode="enforce")])`. `CompatibilityReport` has `compatible`, `preventive`
+and `observational` (`Ratio(covered, total)`) and `rules: tuple[TargetRule]` with `outcome: TargetOutcome` and
+`mismatches: tuple[TargetMismatch(field, required, offered)]`.
+
+## Coverage
+
+```python
+assess_coverage(bundle: Document, receipt: Document, deployment: DeploymentRef | str,
+                events: Sequence[Document] | None = None) -> CoverageReport
+```
+
+`CoverageReport`: `status: CoverageStatus`, `bundle_sha256`, `deployment_id`, `preventive` and `observational`
+(`Ratio | None`; `None` only for an unsupported schema major), `rules: tuple[RuleCoverage(rule_id, source_id, assessment,
+mismatches, exercised)]`, `reasons: tuple[Reason(code, field, expected, found)]`, `evidence` (`supported`,
+`exercised`, `complete`) and `unmatched_events`. `exercised` and `unmatched_events` are `None` unless `events`
+were given.
+
+## Admission and verdicts
+
+```python
+evaluate_admission(current: int, increment: int, limit_inclusive: int) -> AdmissionDecision
+aggregate_verdict(mandatory: Sequence[CheckResult | Mapping | str],
+                  advisory: Sequence[Advisory | Mapping] = ()) -> Verdict
+```
+
+`AdmissionDecision(action, admitted, current, increment, limit_inclusive, used_after)` admits exactly when
+`current + increment <= limit_inclusive`; `current >= 0`, `increment >= 1`, `limit_inclusive >= 0`.
+`Verdict(status, failed, missing, passed, total, advisory)`; a bare status string is named `mandatory[i]`.
+`Advisory(name, value)` takes a decimal string and is never read.
+
+## Evidence store
+
+```python
+EvidenceStore.memory(tenant: str, deployment_id: str | None = None) -> EvidenceStore
+EvidenceStore.open(path: str | os.PathLike, tenant: str, deployment_id: str | None = None) -> EvidenceStore
+store.get(producer, event_id) -> StoredEvent | None
+store.events() -> tuple[StoredEvent, ...]
+store.conflicts() -> tuple[ConflictRecord, ...]
+store.rejections() -> tuple[Rejection, ...]
+store.close();  with EvidenceStore.open(...) as store: ...
+
+record_event(store: EvidenceStore, event: Document, *, bundle: Document | None = None) -> ImportOutcome
+```
+
+`ImportOutcome(status: ImportStatus, receipt: ImportReceipt, delivered_sha256, conflict: ConflictRecord | None)`.
+`ImportReceipt(sequence, tenant, deployment_scope, schema_major, producer, event_id, payload_sha256)` describes the
+stored event (the first one, for a duplicate or conflict). An invalid, out-of-scope or non-joining event raises
+and is logged in `rejections()`.
+
+Scope mode: a tenant is used either pinned (`deployment_id` given) or unpinned in one store, fixed at the
+tenant's first write. A handle of the other mode raises `StoreError` with code `store_scope_mode_mismatch`,
+naming the recorded mode, at `open` or on its first read or write. Several pinned deployments of one tenant in
+one file are fine and stay separate. See [open question 2](../open-questions.md).
+
+Store format: a new SQLite file is created at format 1 (decision events). The budget-ledger tables
+(format 2), the binding-run table (format 3) and the scope-mode table (format 4) are added together by
+the first write of any kind — an import, a budget-ledger call or the first `BindingRegistry(store).bind` —
+inside that call's immediate transaction, never at open. A build refuses a file written by a newer
+format (`store_format_unsupported`).
+
+One SQLite caveat: the wheel carries its own SQLite. Do not open a store file with Python's
+`sqlite3` module (or any other SQLite library) **in the same process** while a Dhrithi handle on that
+file is open: two SQLite copies in one process do not see each other's POSIX locks, and closing the
+other connection can checkpoint and remove the write-ahead log the Dhrithi handle is still using.
+Inspect a store from another process, or after closing every handle.
+
+## Enumerations
+
+| Enum | Values |
+| --- | --- |
+| `CoverageStatus` | `supported`, `insufficient_coverage`, `identity_mismatch`, `unsupported_major` |
+| `RuleAssessment` | `supported`, `observe_only`, `unsupported`, `not_claimed`, `not_evaluated` |
+| `TargetOutcome` | `preventive`, `observation_only`, `unsupported` |
+| `AdmissionAction` | `admit_before_dispatch`, `reject_before_dispatch` |
+| `ImportStatus` | `accepted`, `duplicate`, `conflict` |
+| `CheckStatus` | `pass`, `fail`, `unknown` |
+| `VerdictStatus` | `pass`, `fail`, `inconclusive` |
+
+## Errors
+
+`DhrithiError(code, message, issues)`, with `issues: tuple[Issue(code, path, message)]`, and subclasses by family:
+`ValidationError`, `CompileError` (a `ValidationError`), `UnsupportedVersionError`, `StoreError`. See
+[reason codes](reason-codes.md).
+
+## Bytes, batch, budget ledger and evidence
+
+- Bytes and batch: `digest_bytes`, `canonicalize_bytes`, `digest_many`, `validate_bytes`, `validate_many`,
+  `record_events`, `assess_coverage_many`; `EvidenceStore.open(..., durability="full" | "normal")`. See
+  [Bytes and batch API](batch-api.md).
+- Budget ledger: `reserve`, `observe`, `settlement`, `grant_epoch`, `budget_state`, `ReservationRequest`,
+  `ReservationOutcome`, `ReservationStatus`, `ObservationOutcome`, `ObservationStatus`, `BudgetUnit`,
+  `BudgetState`. See [Budget ledger](budget-ledger.md).
+- Evidence: `verify`, `build_manifest`, `ArtifactSpec`, `artifact_digest`, `semantic_diff`, `VerificationReport`,
+  `VerificationStatus`, `SemanticDiff`, `DiffStatus`. See [Evidence manifest and offline verifier](provenance.md).
+
+## Observation windows, SLO, binding and regression cases
+
+All are exported from `dhrithi`. Each function takes a mapping, JSON text or raw JSON bytes and returns a frozen
+dataclass with a `raw` mapping holding the full result document. Exact ratios are `ExactRatio(numerator,
+denominator, reduced, decimal)` with `.fraction()`.
+
+| Module | Functions and classes | Enums |
+| --- | --- | --- |
+| observation | `project_window`, `normalize_events`, `project_series` → `WindowProjection`, `EventNormalization` (`NormalizedEvent`), `SeriesProjection` | `WindowStatus` |
+| SLO | `evaluate_slo_window`, `evaluate_alert`, `evaluate_experiment`, `evaluate_fixture_quality`, `evaluate_slo_series` → `SloWindowResult`, `AlertDecision`, `ExperimentResult` (`CohortExposure`), `FixtureQuality`, `SloSeriesResult` | `SloWindowStatus`, `AlertCondition`, `ExperimentStatus` |
+| binding | `bind_capability` → `BindResult` (`Binding`, `BindReason`); `BindingRegistry(store=None).bind(run_id, request)` → `RunOutcome`, `.result(run_id)`, `.executions` | `BindStatus` |
+| regression | `sanitize_candidate` → `RegressionCase`; `evaluate_case(case, oracle, candidate=None)` → `CaseEvaluation`; `review_oracle(book, review)` → `OracleReview`; `evaluate_manifest` → `EvaluationResult`; `check_causal_recovery(spans, failure, recovery)` → `CausalCheck` | `OracleKind`, `OracleLayer` |
+
+Pages: [observation windows](observation-windows.md), [SLO evaluation](slo.md),
+[capability binding](capability-binding.md), [regression cases](regression-cases.md).
+
+## JSON Schemas
+
+```python
+schema_names() -> tuple[str, ...]      # every shipped record name, e.g. 'dhrithi.reservation/1'
+schema(name) -> dict                   # the parsed schema; 'reservation/1' and 'reservation' also work
+schema_text(name) -> str               # the exact file text
+```
+
+See [JSON Schema files](schemas.md).

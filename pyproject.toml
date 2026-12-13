@@ -1,0 +1,130 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "dhrithi"
+# The version comes from the Cargo workspace (single source); maturin copies it into the metadata.
+dynamic = ["version"]
+description = "Portable obligations for agent runtimes: a strict wire profile, contract compiler, capability coverage, decision import and conformance semantics"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Neo Pragnya" }]
+keywords = ["agents", "contracts", "conformance", "policy", "evidence", "runtime"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "License :: OSI Approved :: MIT License",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Rust",
+  "Topic :: Software Development :: Quality Assurance",
+  "Typing :: Typed",
+]
+# No runtime dependency: standard library plus the native module.
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Neo-Pragnya/Dhrithi"
+Repository = "https://github.com/Neo-Pragnya/Dhrithi"
+Documentation = "https://neo-pragnya.github.io/Dhrithi/"
+Changelog = "https://github.com/Neo-Pragnya/Dhrithi/blob/main/CHANGELOG.md"
+Issues = "https://github.com/Neo-Pragnya/Dhrithi/issues"
+
+[project.scripts]
+dhrithi = "dhrithi.cli:main"
+
+[dependency-groups]
+dev = [
+  "maturin>=1.7,<2",
+  "ziglang>=0.13,<1",
+  "pytest>=8",
+  "pytest-cov>=6",
+  "pytest-bdd>=9.0.1",
+  "pytest-xdist>=3",
+  "hypothesis>=6.100",
+  "jsonschema>=4.23,<5",
+  "mypy>=1.15",
+  "ruff>=0.12",
+  "pyyaml>=6",
+  "types-pyyaml>=6",
+]
+
+[tool.maturin]
+manifest-path = "crates/dhrithi-python/Cargo.toml"
+python-source = "python"
+module-name = "dhrithi._native"
+features = ["pyo3/extension-module"]
+# tests, benchmarks and acceptance stay in git, not in the sdist
+exclude = [
+  { path = "tests/**/*", format = "sdist" },
+  { path = "benchmarks/**/*", format = "sdist" },
+  { path = "acceptance/**/*", format = "sdist" },
+  { path = "crates/*/tests/**/*", format = "sdist" },
+  { path = "crates/*/examples/**/*", format = "sdist" },
+]
+
+[tool.uv]
+# uv does not rebuild the extension after a Rust edit unless one of these changes
+cache-keys = [
+  { file = "pyproject.toml" },
+  { file = "Cargo.toml" },
+  { file = "Cargo.lock" },
+  { file = "crates/**/*.rs" },
+  { file = "crates/**/Cargo.toml" },
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# vendored byte-identical from Ananke-Plexus
+extend-exclude = ["acceptance/harness.py", "scripts/scan_dist.py", "scripts/prepush_scan.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "S", "UP", "SIM", "RUF"]
+ignore = ["E501"]  # E501: ruff format owns line length
+
+[tool.ruff.lint.isort]
+known-first-party = ["dhrithi", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+# S101: asserts are the test idiom; S603/S607: tests start the installed CLI and Python with fixed arguments
+"tests/**/*.py" = ["S101", "S603", "S607"]
+"acceptance/**/*.py" = ["S101", "S603", "S607", "S108"]
+# S101: sanity asserts on the measured results; S603: the benchmark starts no shell
+"benchmarks/**/*.py" = ["S101", "S603", "S607"]
+# S603/S607: release scripts call cargo and git with fixed arguments
+"scripts/**/*.py" = ["S603", "S607"]
+# S603: the runner starts the trusted local adapter with this interpreter, as the specification runner does
+"conformance/**/*.py" = ["S603"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
+files = ["python/dhrithi", "tests", "conformance/adapter.py"]
+
+[[tool.mypy.overrides]]
+module = ["jsonschema", "jsonschema.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config"
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["dhrithi"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true

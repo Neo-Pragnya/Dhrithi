@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi release migration record v1",
+  "description": "An explicit record that a release's semantic rule changes are intended: it names the canonical SHA-256 of the old and new contract bundles and lists each covered change as rule, field, old value and new value (any JSON value in the wire profile). Rules only the core checks: the two digests match the bundles being compared (a mismatch is reported as migration_digest_mismatch in the diff, not rejected), each listed change matches a change the diff finds, integers carry no fraction or exponent and lie within the safe range, and every string, including object keys inside from and to, is ASCII.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "dhrithi.migration/1"
+    },
+    "from_bundle_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "to_bundle_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "changes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/change"
+      }
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "^[\\x00-\\x7f]*$"
+    }
+  },
+  "required": [
+    "schema",
+    "from_bundle_sha256",
+    "to_bundle_sha256",
+    "changes"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "change": {
+      "type": "object",
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+        },
+        "field": {
+          "type": "string",
+          "pattern": "^[\\x00-\\x7f]*$"
+        },
+        "from": {
+          "$ref": "#/$defs/value"
+        },
+        "to": {
+          "$ref": "#/$defs/value"
+        }
+      },
+      "required": [
+        "rule_id",
+        "field",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "value": {
+      "description": "Any JSON value of the wire profile: null, a boolean, a safe integer, an ASCII string, or an array or object of such values.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string",
+          "pattern": "^[\\x00-\\x7f]*$"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[\\x00-\\x7f]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
+        }
+      ]
+    }
+  }
+}
