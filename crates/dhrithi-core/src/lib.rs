@@ -25,5 +25,13 @@ pub mod store;
 pub mod verdict;
 pub mod wire;
 
+// --- signals (Stage B) ---
+pub mod bind;
+pub mod obs;
+pub mod regress;
+pub mod signals;
+pub mod signals_api;
+pub mod slo;
+
 /// The crate version (also the Python package version).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
