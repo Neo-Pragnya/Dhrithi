@@ -83,3 +83,30 @@ reservation; a deadline is not consumed by a count).
 **Now**: the verifier joins a decision to a receipt by deployment and bundle digest, and does not check signatures,
 request time or redaction. **Open**: a `disposition` field for redacted artifacts, and time-windowed receipts for
 rolling deployments.
+<!-- --- signals (Stage B) --- -->
+
+## 14. Freshness of a window
+
+**Now**: only the end reading is judged against the freshness profile, because a
+window's start reading is old by construction. **Open**: whether a profile should also bound the start reading.
+
+## 15. Alert threshold boundary
+
+**Now**: a window breaches when `threshold <= burn_rate` (the threshold itself
+fires). **Open**: whether policies need a strict form.
+
+## 16. Experiment misses
+
+**Now**: `stop.max_misses` counts misses across all cohorts in execution order.
+**Open**: whether the stop should be per cohort (for example treatment only).
+
+## 17. Binding registry persistence
+
+**Now**: run-ID results are kept in memory behind the `ResultLedger`
+trait. **Open**: whether they belong in the persistent evidence store.
+
+## 18. Reset that ends above the start
+
+**Now**: without reset details, a counter that restarted and climbed
+past its start value is indistinguishable from growth. **Open**: whether a process start time should be required.
+<!-- --- end signals (Stage B) --- -->

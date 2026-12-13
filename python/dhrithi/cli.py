@@ -183,6 +183,10 @@ def build_parser() -> argparse.ArgumentParser:
     from dhrithi import cli_ledger
 
     cli_ledger.register(sub, _emit, _read)
+    # --- signals (Stage B) ---
+    from dhrithi import cli_signals
+
+    cli_signals.register(sub)
     return p
 
 

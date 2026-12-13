@@ -37,6 +37,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
 
 - Concurrent first open of a new SQLite file could fail with `database is locked`: the switch to WAL is now retried
   while another connection holds the file.
+<!-- --- signals (Stage B) --- -->
+### Added (signals)
+
+- **Observation windows (DHR-OBS).** `project_window` keeps counter deltas with their denominators, judges the
+  end reading against an inclusive freshness profile using an injected `as_of`, handles declared counter resets and
+  withholds a rate for an undeclared one, and gives consumers distinct measured, stale, zero-traffic, incomplete
+  and unknown states. `normalize_events` keeps capture and receive time apart and attributes events to the
+  deployment active at capture time. `project_series` is the batch path. Exact integer ratios only.
+- **SLO evaluation (DHR-SLO).** Burn rates computed exactly under a pinned, versioned SLI definition
+  (`definition_mismatch` for another version); multi-window alert policies with `both`/`either`; offline fault
+  experiments with a declared stop condition and disclosed truncated exposure per cohort; CI fixture quality as
+  its own result type that does not claim a production SLO.
+- **Capability binding (DHR-BIND).** `bind_capability` binds a pinned capability per grant and lists every
+  reason (id, digest, protocol major, bundle digest, runtime operation, missing scope); `unsupported_protocol_major`
+  is `unresolved`. `BindingRegistry` gives run-ID idempotent execution and read-only retrieval, in memory.
+- **Regression cases (DHR-REGRESS, INT-QUALITY-AC04).** Allowlist sanitizer with digest-bound inputs; oracles for
+  full recovery, degraded outcome and a positive control beside the loose recovery-attempt check; reviewed oracle
+  revisions keyed by input digest and layer; versioned evaluation manifests; a causal-recovery check that refuses
+  recoveries on unrelated branches or other runs.
+- **CLI:** `dhrithi obs`, `dhrithi slo`, `dhrithi bind`, `dhrithi regress`.
+- **Guide-agent reference example** (`examples/guide-agent/`, not in the wheel): a synthetic executed fixture with
+  forecast (optional `samya`), claimed coverage and observed verdict as independent columns.
+- **Benchmarks:** `make bench-signals`, results in `benchmarks/signals-RESULTS.md` (including where the API path
+  is slower than a plain-Python reference).
+- New versioned schema names for every Stage B record; the v1 wire schemas are unchanged.
+<!-- --- end signals (Stage B) --- -->
 
 ---
 

@@ -34,3 +34,15 @@ semantics (`fail` > `unknown` > `pass`) for conformance, and the caller applies 
 Stage B adds the [bytes and batch API](reference/batch-api.md), the [budget ledger](reference/budget-ledger.md) and
 the [evidence manifest and offline verifier](reference/provenance.md). Their measured performance is in
 [ledger benchmarks](../benchmarks/ledger-RESULTS.md).
+<!-- --- signals (Stage B) --- -->
+## Signals (Stage B)
+
+Four evidence families describe what was observed, as distinct from what was claimed:
+[Observation windows](reference/observation-windows.md) (counter deltas with denominators, freshness, resets,
+capture versus receive time), [SLO evaluation](reference/slo.md) (burn rates under a pinned definition,
+multi-window alerts, offline experiment stop conditions, fixture quality),
+[Capability binding](reference/capability-binding.md) (per-grant binding with every rejection reason, run-ID
+idempotence) and [Regression cases](reference/regression-cases.md) (incident to sanitized case, reviewed oracle
+revisions, causal recovery). [The guide-agent example](guides/guide-agent-example.md) puts forecast, claimed
+coverage and observed verdict side by side. Measured speeds: [signals benchmarks](../benchmarks/signals-RESULTS.md).
+<!-- --- end signals (Stage B) --- -->

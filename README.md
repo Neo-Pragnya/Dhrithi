@@ -65,6 +65,15 @@ Dhrithi says what the records prove and what they don't. A receipt is a **claim*
   [Open questions](docs/open-questions.md) · [Traceability](docs/traceability.md) ·
   [Benchmarks](benchmarks/RESULTS.md)
 
+<!-- --- signals (Stage B) --- -->
+## Signals (in development)
+
+Unreleased work adds observed evidence beside the claimed kind: [observation windows](docs/reference/observation-windows.md),
+[SLO evaluation](docs/reference/slo.md), [capability binding](docs/reference/capability-binding.md) and
+[regression cases](docs/reference/regression-cases.md), with CLI commands `obs`, `slo`, `bind` and `regress`, a
+[guide-agent example](docs/guides/guide-agent-example.md) and [benchmarks](benchmarks/signals-RESULTS.md).
+<!-- --- end signals (Stage B) --- -->
+
 ## Status
 
 0.1.0 is alpha. It covers the wire profile, compilation, receipts, import and verdict aggregation. Budget

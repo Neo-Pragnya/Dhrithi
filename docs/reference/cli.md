@@ -53,3 +53,19 @@ $ echo $?
 | `dhrithi diff OLD NEW [--migration FILE]` | Semantic diff of two bundles | 0 unchanged, revised or migrated; 1 migration required |
 
 See [Budget ledger](budget-ledger.md) and [Evidence manifest and offline verifier](provenance.md).
+<!-- --- signals (Stage B) --- -->
+## Signals commands (Stage B)
+
+Each command reads one request file and chooses the operation from its `schema`. A schema from another
+family is an input error (exit 2).
+
+| Command | Accepts | Exit 1 | Exit 3 |
+| --- | --- | --- | --- |
+| `dhrithi obs FILE` | `dhrithi.obs-window/1`, `dhrithi.obs-events/1`, `dhrithi.obs-series/1` | — | `unknown`, `incomplete`, `stale`, `zero_traffic`, unusable events |
+| `dhrithi slo FILE` | `dhrithi.slo-window/1`, `-alert/1`, `-experiment/1`, `-fixtures/1`, `-series/1` | `definition_mismatch`, `firing`, `aborted`, fixtures `fail` | `insufficient_traffic`, `incomplete`, `inconclusive` |
+| `dhrithi bind FILE` | `dhrithi.bind-request/1` | a `rejected` binding | an `unresolved` binding |
+| `dhrithi regress FILE [--book BOOK]` | `dhrithi.regression-candidate/1`, `case-evaluation/1`, `oracle-review/1` (needs `--book`, rewrites it), `evaluation-manifest/1`, `causal-check/1` | `fail`, `refused`, an expectation that does not hold | `inconclusive` |
+
+See [observation windows](observation-windows.md), [SLO evaluation](slo.md),
+[capability binding](capability-binding.md) and [regression cases](regression-cases.md).
+<!-- --- end signals (Stage B) --- -->

@@ -155,6 +155,12 @@ conformance-wheel:
 bench:
 	VIRTUAL_ENV=$(CURDIR)/.venv .venv/bin/maturin develop -q --uv --release
 	$(PYTHON) benchmarks/bench.py --spec-vault "$(SPEC_VAULT)"
+# --- signals (Stage B) ---
+.PHONY: bench-signals
+# Window projection and SLO evaluation against a pure-Python reference; writes benchmarks/signals-RESULTS.md
+bench-signals:
+	VIRTUAL_ENV=$(CURDIR)/.venv .venv/bin/maturin develop -q --uv --release
+	$(PYTHON) benchmarks/signals_bench.py
 
 # ── Publish (the orchestrator runs these after review; only the token line of .env is read, never printed) ──
 publish-testpypi: py-compat-wheel

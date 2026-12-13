@@ -1,0 +1,84 @@
+{
+  "machine": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "python": "3.12.11",
+    "dhrithi": "0.1.0",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "build": "release (maturin develop --release)"
+  },
+  "results": [
+    {
+      "case": "window projection, series of 1,000 samples",
+      "bytes": 33001,
+      "reference_us": 3255.5,
+      "api_us": 338.41,
+      "native_us": 273.79,
+      "api_speedup": 9.62,
+      "native_speedup": 11.89
+    },
+    {
+      "case": "SLO burn rate, 1,000 windows",
+      "bytes": 9409,
+      "reference_us": 810.75,
+      "api_us": 219.6,
+      "native_us": 189.24,
+      "api_speedup": 3.69,
+      "native_speedup": 4.28
+    },
+    {
+      "case": "window projection, series of 10,000 samples",
+      "bytes": 327907,
+      "reference_us": 32776.53,
+      "api_us": 3313.96,
+      "native_us": 2685.18,
+      "api_speedup": 9.89,
+      "native_speedup": 12.21
+    },
+    {
+      "case": "SLO burn rate, 10,000 windows",
+      "bytes": 91903,
+      "reference_us": 7945.13,
+      "api_us": 2135.92,
+      "native_us": 1856.63,
+      "api_speedup": 3.72,
+      "native_speedup": 4.28
+    },
+    {
+      "case": "window projection, series of 100,000 samples",
+      "bytes": 3276997,
+      "reference_us": 356375.0,
+      "api_us": 33531.88,
+      "native_us": 26644.38,
+      "api_speedup": 10.63,
+      "native_speedup": 13.38
+    },
+    {
+      "case": "SLO burn rate, 100,000 windows",
+      "bytes": 916858,
+      "reference_us": 96539.0,
+      "api_us": 21893.33,
+      "native_us": 18608.04,
+      "api_speedup": 4.41,
+      "native_speedup": 5.19
+    },
+    {
+      "case": "one observation window",
+      "bytes": 490,
+      "reference_us": 26.08,
+      "api_us": 18.4,
+      "native_us": 10.24,
+      "api_speedup": 1.42,
+      "native_speedup": 2.55
+    },
+    {
+      "case": "one SLO window",
+      "bytes": 400,
+      "reference_us": 11.9,
+      "api_us": 14.96,
+      "native_us": 8.99,
+      "api_speedup": 0.8,
+      "native_speedup": 1.32
+    }
+  ]
+}
