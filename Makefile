@@ -1,7 +1,7 @@
 .PHONY: help check-uv install develop fmt fmt-check rust-lint rust-test deny audit lint format format-check typecheck \
         test coverage conformance conformance-spec traceability py-compat py-compat-wheel verify wheel build \
         build-check dist dist-linux sbom trivy-scan security scan scan-dist acceptance acceptance-wheel \
-        acceptance-dist conformance-wheel bench publish-testpypi publish-pypi clean
+        acceptance-dist conformance-wheel bench publish-testpypi publish-pypi docs-site docs-check clean
 
 UV := uv
 # cargo lives in ~/.cargo/bin; zig (for dist-linux) is installed into the project venv
@@ -175,6 +175,13 @@ publish-testpypi: py-compat-wheel
 	  dist/dhrithi-$(VERSION)*
 publish-pypi: py-compat-wheel
 	@set -a; eval "$$(grep -E '^UV_PUBLISH_TOKEN=' .env)"; set +a; $(UV) publish dist/dhrithi-$(VERSION)*
+
+# ── Documentation site (website/: Astro, reads docs/ directly; needs Node 22) ─────────────────────────────────
+# SITE_BASE=/Dhrithi/ builds the site as GitHub Pages serves it; unset, it is served from /.
+docs-site:
+	cd website && npm ci && $(if $(SITE_BASE),SITE_BASE=$(SITE_BASE) )npm run build
+docs-check: docs-site
+	python3 website/scripts/check_site.py website/dist --base $(or $(SITE_BASE),/)
 
 clean:
 	rm -rf build dist .pytest_cache .mypy_cache .ruff_cache htmlcov coverage.xml .coverage trivy-* scan-report \
