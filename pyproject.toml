@@ -97,7 +97,7 @@ known-first-party = ["dhrithi", "tests"]
 "tests/**/*.py" = ["S101", "S603", "S607"]
 "acceptance/**/*.py" = ["S101", "S603", "S607", "S108"]
 # S101: sanity asserts on the measured results; S603: the benchmark starts no shell
-"benchmarks/**/*.py" = ["S101", "S603"]
+"benchmarks/**/*.py" = ["S101", "S603", "S607"]
 # S603/S607: release scripts call cargo and git with fixed arguments
 "scripts/**/*.py" = ["S603", "S607"]
 # S603: the runner starts the trusted local adapter with this interpreter, as the specification runner does

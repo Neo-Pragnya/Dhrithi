@@ -419,8 +419,10 @@ pub fn assess(
         .iter()
         .map(|c| (c.rule_id.as_str(), c))
         .collect();
+    let rule_ids: std::collections::BTreeSet<&str> =
+        contract.rules.iter().map(|r| r.rule_id.as_str()).collect();
     for c in &rec.coverage {
-        if !contract.rules.iter().any(|r| r.rule_id == c.rule_id) {
+        if !rule_ids.contains(c.rule_id.as_str()) {
             reasons.push(Reason {
                 code: "unknown_rule_claimed",
                 field: format!("receipt.coverage.{}", c.rule_id),

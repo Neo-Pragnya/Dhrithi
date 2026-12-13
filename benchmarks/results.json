@@ -1,0 +1,59 @@
+{
+  "machine": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "python": "3.12.11",
+    "dhrithi": "0.1.0",
+    "build": "release (maturin develop --release)"
+  },
+  "rows": [
+    {
+      "operation": "canonicalize + digest, fixture bundle (1 rule)",
+      "unit": "per call",
+      "reference_python_us": 4.114,
+      "dhrithi_api_us": 11.565,
+      "rust_core_only_us": 3.763,
+      "api_speedup_vs_reference": 0.36
+    },
+    {
+      "operation": "canonicalize + digest, 1000-rule bundle",
+      "unit": "per call",
+      "reference_python_us": 1577.208,
+      "dhrithi_api_us": 5056.98,
+      "rust_core_only_us": 1893.774,
+      "api_speedup_vs_reference": 0.31
+    },
+    {
+      "operation": "coverage, fixture bundle + receipt (R01)",
+      "unit": "per call",
+      "reference_python_us": 5.44,
+      "dhrithi_api_us": 26.486,
+      "rust_core_only_us": 3.851,
+      "api_speedup_vs_reference": 0.21
+    },
+    {
+      "operation": "coverage, 1000-rule bundle + receipt",
+      "unit": "per call",
+      "reference_python_us": 1968.929,
+      "dhrithi_api_us": 10052.117,
+      "rust_core_only_us": 2058.673,
+      "api_speedup_vs_reference": 0.2
+    },
+    {
+      "operation": "import 10,000 events (8,000 distinct), in memory",
+      "unit": "per batch",
+      "reference_python_us": 58906.5,
+      "dhrithi_api_us": 209458.875,
+      "rust_core_only_us": 87523.0,
+      "api_speedup_vs_reference": 0.28
+    },
+    {
+      "operation": "import 10,000 events into the SQLite store (synchronous=FULL, one transaction per event)",
+      "unit": "per batch",
+      "reference_python_us": null,
+      "dhrithi_api_us": 992819.9,
+      "rust_core_only_us": null,
+      "api_speedup_vs_reference": null
+    }
+  ]
+}
