@@ -270,3 +270,16 @@ def test_budget_cli_reserve_observe_state(tmp_path: Path) -> None:
         reserve(EvidenceStore.open(db, "tenant-a"), request(k))
     req_file.write_text(json.dumps(request("k4").to_json()), "utf-8")
     assert cli.main(["budget", "reserve", str(req_file), *common]) == 1  # rejected
+
+
+def test_pinned_and_unpinned_handles_keep_separate_ledgers(tmp_path: Path) -> None:
+    """Documents open question 2's caution: the ledger lives in the handle's namespace, so a pinned
+    and an unpinned handle of one tenant on one file each admit up to the ceiling. If this changes,
+    it changes on purpose (update docs/open-questions.md and budget-ledger.md)."""
+    db = tmp_path / "ledger.db"
+    unpinned = EvidenceStore.open(db, "tenant-a")
+    pinned = EvidenceStore.open(db, "tenant-a", "guide-canary-01")
+    for k in ("k1", "k2", "k3"):
+        assert reserve(unpinned, request(k)).status is ReservationStatus.ADMITTED
+    assert reserve(unpinned, request("k4")).status is ReservationStatus.REJECTED
+    assert reserve(pinned, request("k4")).status is ReservationStatus.ADMITTED

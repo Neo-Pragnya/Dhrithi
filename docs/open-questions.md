@@ -18,6 +18,14 @@ deployment is rejected with `out_of_scope`. Unpinned, the namespace uses `*` for
 `(producer, event_id)` arriving with a different `deployment_id` is a **conflict** (the bytes differ), not a
 second event. **Open**: whether unpinned stores should namespace by deployment instead.
 
+**Caution, same file**: a pinned handle and an unpinned handle of the same tenant use different
+namespaces (`dep-1` and `*`), even on one SQLite file. Neither sees the other's decision events,
+budget ledgers or binding results: the same event is `accepted` once through each, and two workers
+that open the store differently each get their own ledger for a run, so a ceiling of 3 can admit 4.
+Open every handle that shares evidence or a budget the same way (all pinned to the deployment, or all
+unpinned). **Open**: whether to key the ledger by the request's deployment rather than the handle's
+scope, or to refuse mixing the two modes for one tenant in one file.
+
 ## 3. A receipt that claims a rule the bundle does not have
 
 **Now**: coverage reports an `unknown_rule_claimed` reason and the status is `insufficient_coverage`, even if

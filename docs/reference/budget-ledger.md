@@ -33,6 +33,10 @@ mapping, JSON text or bytes.
 **Order of checks**, all in one transaction:
 
 1. The store's pinned deployment, if any, must match (`out_of_scope`).
+
+   The ledger lives in the handle's namespace. A pinned and an unpinned handle of the same tenant keep
+   separate ledgers even on one file, so every worker sharing a budget must open the store the same way
+   (see [open question 2](../open-questions.md)).
 2. **Replay or identity conflict.** If the action key was decided before for this run, the result is:
    - `replay` when the normalized request is the same. The recorded decision comes back and nothing new is
      reserved.

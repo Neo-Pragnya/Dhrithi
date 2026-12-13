@@ -201,7 +201,9 @@ class EvidenceStore:
 
     The redelivery key is ``(producer, event_id)`` inside the namespace ``(tenant, deployment
     scope, schema major)``. Pinning ``deployment_id`` rejects events from other deployments with
-    ``out_of_scope``; unpinned, every deployment of the tenant shares one namespace.
+    ``out_of_scope``; unpinned, every deployment of the tenant shares one namespace. A pinned and an unpinned
+    handle of one tenant use different namespaces, even on one file: open every handle that shares
+    evidence or a budget the same way.
 
     :meth:`memory` keeps state in this process; :meth:`open` persists it in a SQLite file whose
     uniqueness boundary is atomic across threads, processes and restarts.
