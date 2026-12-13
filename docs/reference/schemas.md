@@ -47,10 +47,9 @@ A schema says less than the core in these places. Each schema's `description` na
   ECMA-262 validators do not have this gap.
 - **ASCII-only strings.** The wire profile refuses non-ASCII text everywhere. A schema enforces it only
   where a field has a pattern.
-- **Loosely read inputs.** When it reads a regression case, the core checks that `lineage` is present
-  but not its shape, and it does not read `dropped_fields`. When it reads an oracle book, it checks only
-  the entry that matches the review. The schemas describe the closed shapes the core writes, so they are
-  stricter than the core on those inputs.
+- **Oracle book bookkeeping.** The core also checks, on every entry of an oracle book, that each
+  input digest and layer has one entry, revisions are numbered 1..n in order, each `oracle_id` names
+  its entry's layer and revision, and each `oracle_sha256` is the content digest of its oracle.
 - **Out-of-range values.** An exact ratio's numerator or denominator, and an observation-window
   delta, are `null` when they fall outside the safe-integer range.
 

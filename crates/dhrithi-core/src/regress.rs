@@ -806,6 +806,41 @@ fn read_oracle_ref(v: &Value, path: &str, is: &mut Vec<Issue>) -> Option<OracleR
     })
 }
 
+/// A case's `lineage`: the closed shape the sanitizer writes.
+fn read_lineage(v: &Value, path: &str, is: &mut Vec<Issue>) {
+    let o = Obj::open(
+        v,
+        path,
+        &["incident_ids", "run_id", "release_id", "bundle_sha256"],
+        is,
+    );
+    let _ = o.idents("incident_ids", is);
+    let _ = o.ident("run_id", is);
+    let _ = o.ident("release_id", is);
+    let _ = o.digest("bundle_sha256", is);
+}
+
+/// An array of strings (a case's `dropped_fields`).
+fn read_strings(v: &Value, path: &str, is: &mut Vec<Issue>) {
+    let Some(items) = v.as_array() else {
+        is.push(Issue::new(
+            Code::InvalidType,
+            path,
+            format!("expected an array, found {}", v.type_name()),
+        ));
+        return;
+    };
+    for (i, item) in items.iter().enumerate() {
+        if item.as_str().is_none() {
+            is.push(Issue::new(
+                Code::InvalidType,
+                format!("{path}[{i}]"),
+                format!("expected a string, found {}", item.type_name()),
+            ));
+        }
+    }
+}
+
 fn read_case(v: &Value, path: &str) -> Result<(String, String, Trace)> {
     require_schema(v, CASE_SCHEMA)?;
     let mut is = Vec::new();
@@ -826,7 +861,12 @@ fn read_case(v: &Value, path: &str) -> Result<(String, String, Trace)> {
     let id = o.ident("case_id", &mut is);
     let sha = o.digest("input_sha256", &mut is);
     let _ = o.str("synthetic_request", &mut is);
-    let _ = o.req("lineage", &mut is);
+    if let Some(l) = o.req("lineage", &mut is) {
+        read_lineage(l, &o.at("lineage"), &mut is);
+    }
+    if let Some(d) = o.get("dropped_fields") {
+        read_strings(d, &o.at("dropped_fields"), &mut is);
+    }
     let input = o.req("input", &mut is);
     finish("invalid regression case", is)?;
     let (Some(id), Some(sha), Some(input)) = (id, sha, input) else {
@@ -1018,6 +1058,141 @@ pub fn evaluate_manifest_digested(v: &Value, manifest_sha256: &str) -> Result<Va
     ]))
 }
 
+/// Read a whole oracle book as strictly as its schema describes it, plus the rules a schema
+/// cannot state: one entry per (input digest, layer), revisions numbered 1..n in order, each
+/// `oracle_id` naming its entry's layer and its revision, each oracle in its entry's layer, each
+/// `oracle_sha256` the content digest of its oracle and distinct within the entry.
+fn read_book(b: &Value) -> Result<Vec<Value>> {
+    require_schema(b, BOOK_SCHEMA)?;
+    let mut is = Vec::new();
+    let bo = Obj::open(b, "$book", &["schema", "entries"], &mut is);
+    let entries = bo.array("entries", &mut is).unwrap_or(&[]);
+    let mut keys: BTreeSet<(&str, &str)> = BTreeSet::new();
+    for (i, e) in entries.iter().enumerate() {
+        let eo = Obj::open(
+            e,
+            &bo.item("entries", i),
+            &["input_sha256", "case_id", "layer", "revisions"],
+            &mut is,
+        );
+        let sha = eo.digest("input_sha256", &mut is);
+        let _ = eo.ident("case_id", &mut is);
+        let layer = eo.one_of("layer", LAYERS, &mut is);
+        if let (Some(sha), Some(layer)) = (sha, layer) {
+            if !keys.insert((sha, layer)) {
+                is.push(Issue::new(
+                    Code::DuplicateRuleId,
+                    eo.at("input_sha256"),
+                    format!("a second entry for input {sha} and layer {layer}"),
+                ));
+            }
+        }
+        let Some(revs) = eo.nonempty("revisions", &mut is) else {
+            continue;
+        };
+        let mut digests: BTreeSet<&str> = BTreeSet::new();
+        for (j, r) in revs.iter().enumerate() {
+            read_revision(r, &eo.item("revisions", j), j, layer, &mut digests, &mut is);
+        }
+    }
+    finish("invalid oracle book", is)?;
+    Ok(entries.to_vec())
+}
+
+fn read_revision<'a>(
+    r: &'a Value,
+    path: &str,
+    index: usize,
+    layer: Option<&str>,
+    digests: &mut BTreeSet<&'a str>,
+    is: &mut Vec<Issue>,
+) {
+    let ro = Obj::open(
+        r,
+        path,
+        &[
+            "revision",
+            "oracle_id",
+            "oracle",
+            "oracle_sha256",
+            "reviewer",
+            "reason",
+            "incident_ids",
+        ],
+        is,
+    );
+    let n = ro.positive("revision", is);
+    if let Some(n) = n {
+        if usize::try_from(n).ok() != index.checked_add(1) {
+            is.push(Issue::new(
+                Code::InvalidValue,
+                ro.at("revision"),
+                format!(
+                    "revision {n} is listed in position {}",
+                    index.saturating_add(1)
+                ),
+            ));
+        }
+    }
+    if let Some(id) = ro.str("oracle_id", is) {
+        let parts = id
+            .rsplit_once('@')
+            .and_then(|(head, num)| head.rsplit_once('/').map(|(c, l)| (c, l, num)));
+        let ok = parts.is_some_and(|(c, l, num)| {
+            crate::wire::is_identifier(c)
+                && LAYERS.contains(&l)
+                && layer.is_none_or(|el| el == l)
+                && num.bytes().all(|d| d.is_ascii_digit())
+                && !num.starts_with('0')
+                && n.is_none_or(|n| num == n.to_string())
+        });
+        if !ok {
+            is.push(Issue::new(
+                Code::InvalidValue,
+                ro.at("oracle_id"),
+                format!("{id:?} is not CASE/LAYER@REVISION for this entry and revision"),
+            ));
+        }
+    }
+    let oracle_ok = ro.req("oracle", is).and_then(|ov| {
+        let oo = Obj::open(ov, &ro.at("oracle"), &["kind", "expected", "layer"], is);
+        let kind = oo.one_of("kind", ORACLE_KINDS, is);
+        let expected = oo.one_of("expected", &["pass", "fail"], is);
+        let ol = oo.one_of("layer", LAYERS, is);
+        if let (Some(ol), Some(el)) = (ol, layer) {
+            if ol != el {
+                is.push(Issue::new(
+                    Code::InvalidValue,
+                    oo.at("layer"),
+                    format!("an oracle of layer {ol} in an entry of layer {el}"),
+                ));
+            }
+        }
+        (kind.is_some() && expected.is_some() && ol.is_some()).then_some(ov)
+    });
+    if let Some(sha) = ro.digest("oracle_sha256", is) {
+        if let Some(ov) = oracle_ok {
+            if content_digest(ov).ok().as_deref() != Some(sha) {
+                is.push(Issue::new(
+                    Code::InvalidDigest,
+                    ro.at("oracle_sha256"),
+                    "oracle_sha256 is not the content digest of the oracle",
+                ));
+            }
+        }
+        if !digests.insert(sha) {
+            is.push(Issue::new(
+                Code::DuplicateRuleId,
+                ro.at("oracle_sha256"),
+                "the same oracle is listed twice in one entry",
+            ));
+        }
+    }
+    let _ = ro.ident("reviewer", is);
+    let _ = ro.str("reason", is);
+    let _ = ro.idents("incident_ids", is);
+}
+
 // ── reviewed oracles ─────────────────────────────────────────────────────────────────────────────
 
 /// Record a review in an oracle book (pure: returns the new book). `book` may be `null` for an
@@ -1098,14 +1273,7 @@ pub fn review_oracle(book: &Value, review: &Value) -> Result<Value> {
 
     let mut entries: Vec<Value> = match book {
         Value::Null => Vec::new(),
-        b => {
-            require_schema(b, BOOK_SCHEMA)?;
-            let mut is = Vec::new();
-            let bo = Obj::open(b, "$book", &["schema", "entries"], &mut is);
-            let e = bo.array("entries", &mut is).map(<[Value]>::to_vec);
-            finish("invalid oracle book", is)?;
-            e.unwrap_or_default()
-        }
+        b => read_book(b)?,
     };
     let pos = entries.iter().position(|e| {
         e.get("input_sha256").and_then(Value::as_str) == Some(input_sha)

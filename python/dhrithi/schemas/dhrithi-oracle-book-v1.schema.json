@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Dhrithi oracle book v1",
-  "description": "Reviewed oracles keyed by sanitized input digest and layer; each key keeps every revision. Written by review_oracle and passed back to it. On read the core checks only the top level and the revisions of the entry being reviewed; the entry shape below is what it writes.",
+  "description": "Reviewed oracles keyed by sanitized input digest and layer; each key keeps every revision. Written by review_oracle and passed back to it. On read the core checks every entry against the shape below, and also what a schema cannot state: one entry per input digest and layer, revisions numbered 1..n in order, each oracle_id naming its entry's layer and revision, each oracle in its entry's layer, and each oracle_sha256 the content digest of its oracle.",
   "type": "object",
   "required": [
     "schema",

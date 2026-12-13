@@ -13,7 +13,13 @@ from typing import Any
 
 import dhrithi
 from dhrithi._signals import call
-from tests.schema_agreement import check_agreement, mutate, raises_validation, shape_negatives
+from tests.schema_agreement import (
+    check_agreement,
+    mutate,
+    raises_validation,
+    shape_negatives,
+    validator,
+)
 from tests.signals_fixtures import bind_request, candidate, lab_case, response, tool
 
 Doc = dict[str, Any]
@@ -156,6 +162,17 @@ def test_regression_case_schema_agrees_with_the_core() -> None:
         reseal(mutate(late, "input.events.1.section", "bad section")),
         mutate(late, "case_id", "bad id"),
         mutate(late, "synthetic_request", delete=True),
+        # lineage and dropped_fields are read as strictly as the schema describes them
+        mutate(late, "lineage", {}),
+        mutate(late, "lineage", "inc-1"),
+        mutate(late, "lineage.extra", 1),
+        mutate(late, "lineage.run_id", delete=True),
+        mutate(late, "lineage.run_id", "bad id"),
+        mutate(late, "lineage.bundle_sha256", "0" * 63),
+        mutate(late, "lineage.incident_ids", ["inc-1", "inc-1"]),
+        mutate(late, "lineage.incident_ids", "inc-1"),
+        mutate(late, "dropped_fields", "$.raw.prompt"),
+        mutate(late, "dropped_fields", [1]),
     ]
     check_agreement(
         "dhrithi.regression-case/1",
@@ -502,15 +519,60 @@ def test_oracle_book_schema_agrees_with_the_core() -> None:
 
 
 def test_oracle_book_schema_rejects_entry_shapes_the_core_never_writes() -> None:
+    """The core reads every entry of a book as strictly as the schema describes it, not only the
+    entry the review matches: a malformed entry anywhere is refused."""
     accepted, _ = books()
     book = accepted[-1]
-    rejected = [
-        mutate(book, "entries.0.extra", 1),
-        mutate(book, "entries.0.layer", "someone"),
-        mutate(book, "entries.0.revisions", []),
-        mutate(book, "entries.0.revisions.0.revision", 0),
-        mutate(book, "entries.0.revisions.0.oracle.extra", 1),
-        mutate(book, "entries.0.revisions.0.oracle_id", "stale/somewhere@1"),
-        mutate(book, "entries.0.revisions.0.oracle_sha256", "x"),
+    assert len(book["entries"]) > 1
+    rejected = []
+    for i in (0, len(book["entries"]) - 1):
+        e = f"entries.{i}"
+        rejected += [
+            mutate(book, f"{e}.extra", 1),
+            mutate(book, f"{e}.layer", "someone"),
+            mutate(book, f"{e}.case_id", "bad id"),
+            mutate(book, f"{e}.input_sha256", "0" * 63),
+            mutate(book, f"{e}.revisions", []),
+            mutate(book, f"{e}.revisions", delete=True),
+            mutate(book, f"{e}.revisions.0.revision", 0),
+            mutate(book, f"{e}.revisions.0.extra", 1),
+            mutate(book, f"{e}.revisions.0.reviewer", delete=True),
+            mutate(book, f"{e}.revisions.0.reason", 1),
+            mutate(book, f"{e}.revisions.0.incident_ids", ["inc-1", "inc-1"]),
+            mutate(book, f"{e}.revisions.0.oracle.extra", 1),
+            mutate(book, f"{e}.revisions.0.oracle.kind", "anything_goes"),
+            mutate(book, f"{e}.revisions.0.oracle_id", "stale/somewhere@1"),
+            mutate(book, f"{e}.revisions.0.oracle_sha256", "x"),
+        ]
+    rejected.append(mutate(book, "entries.0", "not an entry"))
+    check_agreement(
+        "dhrithi.oracle-book/1",
+        accepted,
+        rejected,
+        raises_validation(lambda b: dhrithi.review_oracle(b, reviews()[0])),
+    )
+
+
+def test_oracle_book_rules_only_the_core_checks() -> None:
+    """Rules a schema cannot state: one entry per (input digest, layer), revisions numbered 1..n
+    in order, each oracle digest matching its oracle, and the oracle's layer matching the entry."""
+    accepted, _ = books()
+    book = accepted[-1]
+    first = book["entries"][0]
+    revised = next(e for e in book["entries"] if len(e["revisions"]) > 1)
+    j = book["entries"].index(revised)
+    other_layer = next(
+        x
+        for x in ("historical_characterization", "product_behavior", "positive_control")
+        if x != first["layer"]
+    )
+    bad = [
+        dict(book, entries=[*book["entries"], copy.deepcopy(first)]),
+        mutate(book, f"entries.{j}.revisions.1.revision", 3),
+        mutate(book, f"entries.{j}.revisions.1.oracle_sha256", "0" * 64),
+        mutate(book, "entries.0.revisions.0.oracle.layer", other_layer),
     ]
-    check_agreement("dhrithi.oracle-book/1", accepted, rejected, None)
+    review = raises_validation(lambda b: dhrithi.review_oracle(b, reviews()[0]))
+    for b in bad:
+        assert validator("dhrithi.oracle-book/1").is_valid(b)
+        assert not review(b)

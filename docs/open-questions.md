@@ -91,11 +91,18 @@ window's start reading is old by construction. **Open**: whether a profile shoul
 **Now**: without reset details, a counter that restarted and climbed
 past its start value is indistinguishable from growth. **Open**: whether a process start time should be required.
 
-## 16. Loosely read regression inputs
-
-**Now**: when reading a regression case, the core checks that `lineage` is present but not its shape, and it does not read `dropped_fields`. When reading an oracle book, it checks only the entry that matches the review. The shipped schemas describe the closed shapes the core writes, so they are stricter than the core on these inputs. **Open**: whether the core should refuse what the schemas refuse (a behaviour change for hand-written inputs).
-
 ## Decided in 0.1.0
+
+## 16. Regression inputs are read as strictly as their schemas
+
+**Decided**: the core refuses what the shipped schemas refuse. Reading a regression case, it checks
+the closed shape of `lineage` (incident IDs, unique; run, release, bundle digest) and that
+`dropped_fields`, when present, is an array of strings. Reading an oracle book, it checks every
+entry, not only the one the review matches, and also the rules a schema cannot state: one entry per
+input digest and layer, revisions numbered 1..n in order, each `oracle_id` naming its entry's layer
+and revision, each oracle's layer equal to its entry's, and each `oracle_sha256` the content digest
+of its oracle. Every case and book the core writes passes these checks; a hand-edited one that
+breaks them is refused with the issue's path.
 
 ## 17. When the SQLite store moves to a newer format
 

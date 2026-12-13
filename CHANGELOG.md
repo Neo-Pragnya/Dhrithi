@@ -88,3 +88,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
   retried while another connection holds the file.
 - An observation-window delta beyond the safe-integer range is now `null`. Before, it was written as an
   integer outside the profile.
+- Regression cases and oracle books are now read as strictly as their shipped schemas: a case's `lineage`
+  and `dropped_fields` are checked, and every entry of an oracle book is checked, with its revision numbering,
+  `oracle_id` and `oracle_sha256`. Before, the core read these loosely and a hand-edited book could get a
+  repeated revision number.
