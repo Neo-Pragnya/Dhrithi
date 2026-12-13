@@ -14,6 +14,11 @@ capabilities:
   - { id: DHR-BUDGET, title: "Inclusive admission boundary (admission part only in this release)", dimension: core, blocker: true }
   - { id: INT-QUALITY, title: "Hard-gate verdict: fail outranks unknown outranks pass; missing checks are named", dimension: governance, blocker: true }
   - { id: INT-RELEASE, title: "Offline validation of the v1 fixture with only the wheel installed (INT-RELEASE-AC02)", dimension: release, blocker: true }
+  # --- signals (Stage B) ---
+  - { id: DHR-OBS, title: "Observation windows: exact deltas with denominators, inclusive freshness, reset and timestamp quality", dimension: core, blocker: true }
+  - { id: DHR-SLO, title: "SLO burn rate from counts, insufficient traffic, multi-window policy, experiment stop condition", dimension: core, blocker: true }
+  - { id: DHR-BIND, title: "Pinned capability binding per grant with every rejection reason", dimension: core, blocker: true }
+  - { id: DHR-REGRESS, title: "Incident to sanitized regression case graded by a reviewed oracle", dimension: governance, blocker: true }
 
 surface:
   - dhrithi                 # --version and --help (options are not part of a surface entry)
@@ -26,3 +31,8 @@ surface:
   - dhrithi admission
   - dhrithi verdict
   - dhrithi conformance-adapter
+  # --- signals (Stage B) ---
+  - dhrithi obs
+  - dhrithi slo
+  - dhrithi bind
+  - dhrithi regress
