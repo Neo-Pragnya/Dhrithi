@@ -1,0 +1,198 @@
+---
+import { getCollection } from "astro:content";
+import Glyph from "../components/Glyph.astro";
+import Layout from "../components/Layout.astro";
+import { BENCH, DOC_NAV, DOC_TITLES, FEATURES, NOT_DONE, STATS, docHref, site } from "../lib/site";
+
+const base = import.meta.env.BASE_URL;
+const docs = await getCollection("docs");
+const byId = new Map(docs.map((d) => [d.id, d]));
+const titleOf = (id: string) =>
+  DOC_TITLES[id] ?? byId.get(id)?.data.title ?? (id.split("/").at(-1) ?? id).replace(/[-_]/g, " ");
+const href = (h: string) => (/^https?:/.test(h) ? h : `${base}${h.replace(/^\//, "")}`);
+const blob = (path: string) => `${site.repo}/blob/main/${path}`;
+
+// The wire-profile fixtures in conformance/wire/: the bundle's canonical SHA-256 and the decision that refuses
+// the fourth attempt. The digest is the one `dhrithi digest` prints for that bundle (docs/guides/getting-started.md).
+const digest = "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7";
+const short = `${digest.slice(0, 8)}…${digest.slice(-4)}`;
+---
+
+<Layout title={site.name}>
+  <section class="hero dh-hero">
+    <div class="hero-content">
+      <p class="eyebrow" data-reveal>{site.eyebrow} · {site.version} alpha</p>
+      <h1 data-reveal style="--d: .05s">
+        <span class="h1-lead">{site.headline}</span>
+        <span class="hl">{site.highlight}</span>
+      </h1>
+      <p class="lede" data-reveal style="--d: .1s">{site.lede}</p>
+      <div class="hero-actions" data-reveal style="--d: .15s">
+        {
+          site.ctas.map((c, i) => (
+            <a class:list={["btn", { ghost: i > 0 }]} href={href(c.href)}>
+              {c.label}
+            </a>
+          ))
+        }
+      </div>
+      <div class="install-line" data-reveal style="--d: .2s"><span>$ {site.install}</span></div>
+    </div>
+
+    <figure class="dh-records" data-reveal style="--d: .12s" aria-labelledby="records-caption">
+      <div class="dh-record t-lapis">
+        <p class="dh-kind">Contract bundle <code>dhrithi.contract/1</code></p>
+        <p><code>retrieval-attempt-ceiling</code></p>
+        <p class="dh-kv"><span>limit_inclusive</span><b>3</b></p>
+        <p class="dh-kv"><span>enforcement_point</span><b>before_dispatch</b></p>
+      </div>
+      <div class="dh-join" aria-hidden="true"><span>sha256 {short}</span></div>
+      <div class="dh-record t-slate">
+        <p class="dh-kind">Receipt <code>dhrithi.receipt/1</code></p>
+        <p class="dh-kv"><span>bundle_sha256</span><b>{short}</b></p>
+        <p class="dh-kv"><span>mode</span><b>enforce</b></p>
+        <p class="dh-note">A capability claim, not proof of interception</p>
+      </div>
+      <div class="dh-join" aria-hidden="true"><span>sha256 {short}</span></div>
+      <div class="dh-record t-clay">
+        <p class="dh-kind">Decision <code>dhrithi.decision/1</code></p>
+        <p class="dh-kv"><span>current + increment</span><b>3 + 1</b></p>
+        <p class="dh-kv"><span>limit_inclusive</span><b>3</b></p>
+        <p class="dh-kv"><span>action</span><b>reject_before_dispatch</b></p>
+      </div>
+      <figcaption id="records-caption">
+        The three records, joined by the bundle’s canonical SHA-256. Values from the wire-profile fixtures in
+        <a href={`${site.repo}/tree/main/conformance/wire`}>conformance/wire/</a>.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="stats-h">
+    <h2 id="stats-h" class="sr-only">Counted from the repository</h2>
+    <div class="stats">
+      {
+        STATS.map((s, i) => (
+          <div class={`card stat t-${s.tint}`} data-reveal style={`--d:${i * 0.05}s`}>
+            <strong data-countup>{s.value}</strong>
+            <span>{s.label}</span>
+          </div>
+        ))
+      }
+    </div>
+    <p class="hint dh-source">
+      Counted from the repository at {site.version}: schema files in <code>python/dhrithi/schemas/</code>, rows of
+      <a href={docHref(base, "traceability")}>Traceability</a>, vectors in
+      <code>conformance/vectors/dhrithi-v1.json</code>, the <a href={docHref(base, "reference/reason-codes")}>reason
+      codes</a>, and top-level <a href={docHref(base, "reference/cli")}>CLI</a> commands.
+    </p>
+  </section>
+
+  <h2 data-reveal>What it does</h2>
+  <div class="grid-cards">
+    {
+      FEATURES.map((f, i) => (
+        <a class={`card feature t-${f.tint}`} href={href(f.href)} data-reveal style={`--d:${Math.min(i * 0.04, 0.28)}s`}>
+          <Glyph shapes={f.shapes} tint={f.tint} />
+          <strong>{f.title}</strong>
+          <p>{f.text}</p>
+        </a>
+      ))
+    }
+  </div>
+  <p class="hint">
+    Every record is strict JSON with a closed schema and a stable reason code for every rejection. The core is Rust;
+    the Python package is a thin, typed layer over it, with no runtime dependencies.
+  </p>
+
+  <section class="dh-limits" aria-labelledby="limits-h">
+    <h2 id="limits-h" data-reveal>What it does not do</h2>
+    <ul>
+      {
+        NOT_DONE.map((n) => (
+          <li data-reveal>
+            <strong>{n.title}</strong> {n.text}
+          </li>
+        ))
+      }
+    </ul>
+    <p class="hint">
+      Every example and acceptance scenario in the repository is a synthetic executed fixture. None is a measurement
+      of a production system.
+    </p>
+  </section>
+
+  <h2 data-reveal>Try it</h2>
+  <div class="dh-try">
+    <div class="card" data-reveal>
+      <p class="sidebar-heading">Command line</p>
+      <pre><code>pip install dhrithi
+dhrithi compile requirements.json --release guide-r7 --out contract.json
+dhrithi digest contract.json
+dhrithi admission --current 2 --increment 1 --limit 2   # exit 1: reject_before_dispatch</code></pre>
+    </div>
+    <div class="card" data-reveal style="--d:.05s">
+      <p class="sidebar-heading">Python</p>
+      <pre><code>import dhrithi
+
+bundle = dhrithi.compile_contract(requirements, "guide-r7")
+report = dhrithi.assess_coverage(bundle.bundle, receipt, "guide-canary-01")
+report.status       # CoverageStatus.SUPPORTED
+report.preventive   # Ratio(covered=1, total=1)</code></pre>
+    </div>
+  </div>
+  <p class="hint">From the README and <a href={docHref(base, "guides/getting-started")}>Getting started</a>, which walks through each step with its inputs.</p>
+
+  <section aria-labelledby="bench-h">
+    <h2 id="bench-h" data-reveal>Measured, including where it is slower</h2>
+    <p class="muted">
+      Rows from the committed <a href={blob("benchmarks/README.md")}>benchmarks</a>: one machine (Apple M3 Ultra,
+      macOS 27.2, Python 3.12.11, release build), through the public Python API, against the specification’s
+      pure-Python reference functions. Times in microseconds; outputs are checked equal before timing. Above 1x,
+      Dhrithi is faster. The slower rows (in bold) are single calls made from Python, where fixed costs outweigh
+      the work: Dhrithi reads both records strictly and validates the whole closed schema, while the reference
+      reads only the fields its vectors need. The benchmarks README explains each row.
+    </p>
+    <div class="table-wrap" data-reveal>
+      <table>
+        <thead>
+          <tr><th>Operation</th><th class="num">Reference µs</th><th class="num">Dhrithi µs</th><th class="num">Speed-up</th></tr>
+        </thead>
+        <tbody>
+          {
+            BENCH.map((b) => (
+              <tr class:list={{ "dh-slower": b.slower }}>
+                <td>{b.op}</td>
+                <td class="num">{b.ref}</td>
+                <td class="num">{b.dhr}</td>
+                <td class="num">{b.slower ? <strong>{b.ratio}</strong> : b.ratio}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <h2 data-reveal>Browse the documentation</h2>
+  <div class="grid-cards">
+    {
+      DOC_NAV.map((section) => (
+        <section class={`card dh-section t-${section.tint}`} data-reveal>
+          <p class="sidebar-heading">
+            <Glyph shapes={section.shapes} tint={section.tint} class="" />
+            {section.section}
+          </p>
+          <ul>
+            {section.items
+              .filter((id) => byId.has(id))
+              .map((id) => (
+                <li>
+                  <a href={docHref(base, id)}>{titleOf(id)}</a>
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+</Layout>

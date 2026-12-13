@@ -1,0 +1,16 @@
+---
+// Dhrithi's mark: a plumb weight hanging on a straight line and resting exactly on a level bar.
+// Dhṛti is steadfastness, holding firm; the weight sits at the limit and does not pass it.
+interface Props {
+  class?: string;
+}
+const { class: cls = "brand-emblem" } = Astro.props;
+---
+
+<svg class={cls} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+  <path class="em-anchor" d="M22 9 H42" />
+  <path class="em-line" d="M32 9 V28" />
+  <path class="em-bob" d="M32 26 L39.5 37 L32 48 L24.5 37 Z" />
+  <path class="em-level" d="M9 48 H55" />
+  <path class="em-tick" d="M9 44 V52 M55 44 V52" />
+</svg>
