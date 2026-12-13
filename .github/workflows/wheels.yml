@@ -1,0 +1,116 @@
+name: wheels
+
+# Reusable: builds the sdist and the abi3 wheels (one per platform covers every CPython >= 3.11),
+# smoke-tests each wheel the runner can execute, and uploads them as wheels-* artifacts.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    name: wheel (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: manylinux2014-x86_64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            args: --zig --compatibility manylinux2014
+            smoke: true
+          - name: manylinux2014-aarch64
+            os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            args: --zig --compatibility manylinux2014
+            smoke: false
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            args: ""
+            smoke: true
+          - name: macos-x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            args: ""
+            smoke: false
+          - name: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            args: ""
+            smoke: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081
+        with:
+          enable-cache: false # release builds never restore a cache a pull request could have poisoned
+          version: "latest"
+
+      - name: Rust target
+        env:
+          TARGET: ${{ matrix.target }}
+        run: rustup target add "$TARGET"
+        shell: bash
+
+      - name: Build tools (maturin, ziglang) from the lock file
+        run: uv sync --locked --only-group dev --no-install-project --python 3.12
+
+      - name: Build the wheel
+        env:
+          TARGET: ${{ matrix.target }}
+          ARGS: ${{ matrix.args }}
+        shell: bash
+        # ARGS is a fixed matrix value; word splitting is intended
+        run: |
+          # shellcheck disable=SC2086
+          uv run --no-sync maturin build --release --locked --target "$TARGET" $ARGS --out dist
+
+      - name: Smoke-test the wheel in a clean environment
+        if: ${{ matrix.smoke }}
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          uv run -q --no-project --isolated --python 3.11 --no-index --find-links dist \
+            --with "dhrithi==$VERSION" python -I scripts/py_compat.py
+          uv run -q --no-project --isolated --python 3.12 --no-index --find-links dist \
+            --with "dhrithi==$VERSION" python -I conformance/run.py
+
+      - name: Upload the wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: wheels-${{ matrix.name }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  sdist:
+    name: sdist
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081
+        with:
+          enable-cache: false
+          version: "latest"
+
+      - name: Build the sdist
+        run: uv run --no-project --with "maturin>=1.7,<2" maturin sdist --out dist
+
+      - name: Upload the sdist
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: wheels-sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error

@@ -15,6 +15,8 @@ PYTHON := .venv/bin/python
 # The specification vault (read-only). The spec runner gate runs only when it is present.
 SPEC_VAULT ?= $(CURDIR)/../SAMYA-Dhrithi-workbench/spec-vault/Ananke-Tensegrity
 SUITES := coverage decision redelivery verdict
+# The wheel this machine can install, for scan-dist (dist/ may hold every platform's wheel)
+HOST_WHEEL_TAG := $(if $(filter Darwin,$(shell uname -s)),macosx,manylinux*_$(shell uname -m))
 
 help:
 	@echo "make install | verify | acceptance-wheel | dist | dist-linux | bench | scan | clean"
@@ -120,8 +122,7 @@ security: trivy-scan deny audit
 scan: dist scan-dist
 scan-dist:
 	rm -rf target/scan-dist && mkdir -p target/scan-dist
-	cp "$$(ls -t dist/dhrithi-$(VERSION)-*macosx*.whl dist/dhrithi-$(VERSION)-*manylinux*x86_64*.whl 2>/dev/null | head -1)" \
-	   dist/dhrithi-$(VERSION).tar.gz target/scan-dist/
+	cp "$$(ls -t dist/dhrithi-$(VERSION)-*$(HOST_WHEEL_TAG)*.whl | head -1)" dist/dhrithi-$(VERSION).tar.gz target/scan-dist/
 	$(UV) run --no-project python scripts/scan_dist.py --dist target/scan-dist --out scan-report $(SCAN_ARGS)
 
 # ── Acceptance (capability scenarios + release gate) ─────────────────────────────────────────────────────────

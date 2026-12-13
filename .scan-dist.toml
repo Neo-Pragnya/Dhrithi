@@ -1,0 +1,11 @@
+# Every accepted finding below is an exception: it has an owner, a reason and a date by which someone must look at it
+# again. scripts/scan_dist.py blocks a release when a review date has passed, and lists any due within 30 days.
+[review]
+owner = "Neo-Pragnya maintainers"
+review_by = "2027-06-30"
+
+# Findings a person has reviewed, read by scripts/scan_dist.py at every release. Each needs a reason.
+
+[heuristics.capability-filesystem-read]
+reason = "the dhrithi command reads the JSON files a user names on its command line (or '-' for standard input)"
+paths = ["dhrithi/cli.py", "python/dhrithi/cli.py"]

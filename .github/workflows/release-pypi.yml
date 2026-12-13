@@ -1,0 +1,311 @@
+name: release-pypi
+
+# Triggered by a vX.Y.Z tag push. Build once (wheels.yml), gate (acceptance, distribution scan, Trivy),
+# attest provenance, then publish through OIDC Trusted Publishing with a token fallback.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  # ── 0. The tag names the version Cargo.toml carries ────────────────────────
+  version:
+    name: version matches tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Compare Cargo.toml with the tag
+        run: |
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          TAG="${GITHUB_REF_NAME#v}"
+          echo "Cargo version: $VERSION"
+          echo "Release tag: $TAG"
+          if [ "$VERSION" != "$TAG" ]; then
+            echo "Version mismatch: Cargo.toml ($VERSION) does not match tag ($TAG)."
+            exit 1
+          fi
+
+  # ── 1. Build ───────────────────────────────────────────────────────────────
+  build:
+    name: build
+    needs: version
+    uses: ./.github/workflows/wheels.yml
+
+  collect:
+    name: collect and check artifacts
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Download every wheel and the sdist
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: wheels-*
+          path: dist/
+          merge-multiple: true
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081
+        with:
+          enable-cache: false # release job: never restore a cache a PR could have poisoned
+          version: "latest"
+
+      - name: Validate package metadata
+        run: |
+          ls -l dist
+          uv run --no-project --with twine twine check dist/*
+
+      - name: Upload the release set
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pypi-dist-${{ github.ref_name }}
+          path: dist/
+          if-no-files-found: error
+
+  # ── 2. Capability acceptance on the exact wheel ────────────────────────────
+  acceptance:
+    name: acceptance gate (built wheel)
+    runs-on: ubuntu-latest
+    needs: collect
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081
+        with:
+          version: "latest"
+          enable-cache: false # release job: never restore a cache that a PR could have poisoned
+
+      - name: Download exact dist artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: pypi-dist-${{ github.ref_name }}
+          path: dist/
+
+      - name: Capability scenarios, release gate, and wheel-only conformance
+        run: make acceptance-dist conformance-wheel
+
+      - name: Upload acceptance report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: acceptance-report-${{ github.ref_name }}
+          path: acceptance/report/
+          if-no-files-found: warn
+
+  # ── 3. Distribution scan ───────────────────────────────────────────────────
+  dist-scan:
+    name: distribution scan (what package firewalls check)
+    runs-on: ubuntu-latest
+    needs: collect
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081
+        with:
+          version: "latest"
+          enable-cache: false # release job: never restore a cache that a PR could have poisoned
+
+      - name: Install pinned scanners
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          GRYPE_VERSION: "0.121.0"
+          GRYPE_SHA256: "64e07133d3486115de647a66581461dccf5c732748a0a3119077395565f15519"
+          SYFT_VERSION: "1.55.0"
+          SYFT_SHA256: "bb65249542db5fedeeb4d3f9b018b75e7264dbfbbb10486f044581a92f90490d"
+          OSV_SCANNER_VERSION: "2.7.0"
+          OSV_SCANNER_SHA256: "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b"
+        run: |
+          curl -sSLo gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin" && tar -xzf gitleaks.tgz -C "$HOME/.local/bin" gitleaks && rm gitleaks.tgz
+          curl -sSLo grype.tgz "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
+          echo "${GRYPE_SHA256}  grype.tgz" | sha256sum -c -
+          tar -xzf grype.tgz -C "$HOME/.local/bin" grype && rm grype.tgz
+          curl -sSLo syft.tgz "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+          echo "${SYFT_SHA256}  syft.tgz" | sha256sum -c -
+          tar -xzf syft.tgz -C "$HOME/.local/bin" syft && rm syft.tgz
+          curl -sSLo "$HOME/.local/bin/osv-scanner" "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  $HOME/.local/bin/osv-scanner" | sha256sum -c -
+          chmod +x "$HOME/.local/bin/osv-scanner"
+          uv tool install --python 3.12 guarddog==3.2.0
+          uv tool install --python 3.12 pip-audit==2.10.1
+          uv tool install --python 3.12 bandit==1.9.4
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Download exact dist artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: pypi-dist-${{ github.ref_name }}
+          path: dist/
+
+      # scan_dist.py installs what it scans, so it gets the runner's wheel and the sdist (see CONTRIBUTING.md)
+      - name: Scan the Linux x86_64 wheel and the sdist (secrets and vulnerable dependencies block)
+        run: make scan-dist SCAN_ARGS=--require-all
+
+      - name: Upload scan report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dist-scan-${{ github.ref_name }}
+          path: scan-report/
+          if-no-files-found: warn
+
+  # ── 4. Trivy security gate ─────────────────────────────────────────────────
+  trivy:
+    name: trivy security gate
+    runs-on: ubuntu-latest
+    needs: collect
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Install Trivy
+        env:
+          TRIVY_VERSION: "0.74.0"
+          TRIVY_SHA256: 2ae6fe3ee734b7fdf11335663e18c75ea12dccc76062f09f164a3b0f8be4371a
+        run: |
+          curl --fail --silent --show-error --location --retry 6 --retry-all-errors --retry-delay 10 \
+            --output trivy.tar.gz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum --check
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf trivy.tar.gz -C "$HOME/.local/bin" trivy
+          rm trivy.tar.gz
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Trivy SARIF scan (all severities)
+        run: |
+          trivy fs \
+            --cache-dir .trivy-cache \
+            --ignorefile .trivyignore \
+            --ignore-unfixed \
+            --severity CRITICAL,HIGH,MEDIUM \
+            --format sarif \
+            --output trivy-results.sarif \
+            .
+
+      - name: Upload SARIF to GitHub Security
+        uses: github/codeql-action/upload-sarif@ed1a0fa18ac745d017ca370dd4ef08bba3b4f504
+        if: always()
+        with:
+          sarif_file: trivy-results.sarif
+
+      - name: Trivy blocking gate (CRITICAL + HIGH, unfixed)
+        run: |
+          trivy fs \
+            --cache-dir .trivy-cache \
+            --ignorefile .trivyignore \
+            --ignore-unfixed \
+            --severity CRITICAL,HIGH \
+            --exit-code 1 \
+            .
+
+  # ── 5. Build provenance attestation ────────────────────────────────────────
+  provenance:
+    name: attest provenance
+    runs-on: ubuntu-latest
+    needs: [collect, trivy]
+    permissions:
+      id-token: write
+      contents: read
+      attestations: write
+    steps:
+      - name: Download dist
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: pypi-dist-${{ github.ref_name }}
+          path: dist/
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: "dist/*"
+
+  # ── 6. Publish to PyPI ─────────────────────────────────────────────────────
+  publish:
+    name: publish to PyPI
+    runs-on: ubuntu-latest
+    needs: [collect, acceptance, dist-scan, trivy, provenance]
+    environment: pypi
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - name: Checkout (for the changelog)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Download exact dist artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: pypi-dist-${{ github.ref_name }}
+          path: dist/
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081
+        with:
+          enable-cache: false # release job: never restore a cache a PR could have poisoned
+          version: "latest"
+
+      - name: Publish to PyPI (OIDC Trusted Publishing)
+        id: publish_oidc
+        continue-on-error: true
+        run: uv publish --trusted-publishing always dist/*
+
+      - name: Publish to PyPI (token fallback)
+        if: ${{ steps.publish_oidc.outcome == 'failure' }}
+        env:
+          UV_PUBLISH_TOKEN: ${{ secrets.UV_PUBLISH_TOKEN }}
+          PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
+        run: |
+          TOKEN="${UV_PUBLISH_TOKEN:-$PYPI_API_TOKEN}"
+          if [ -z "$TOKEN" ]; then
+            echo "Trusted publishing failed and no token secret is configured."
+            echo "Set UV_PUBLISH_TOKEN or PYPI_API_TOKEN in the pypi environment secrets."
+            exit 1
+          fi
+          uv publish --token "$TOKEN" dist/*
+
+      - name: Release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > release-notes.md
+          {
+            echo ""
+            echo "Published to [PyPI](https://pypi.org/project/dhrithi/${VERSION}/)."
+          } >> release-notes.md
+          cat release-notes.md
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file release-notes.md

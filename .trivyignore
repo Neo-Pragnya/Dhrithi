@@ -1,0 +1,5 @@
+# .trivyignore: Trivy suppressions for dhrithi. One per line, each with a reason.
+#
+# The local .env holds PyPI upload tokens. It is git-ignored, never committed, and CI publishes through
+# OIDC Trusted Publishing without it. Suppressing the secret finding keeps local `make trivy-scan` usable.
+pypi-upload-token

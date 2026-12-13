@@ -67,6 +67,8 @@ exclude = [
   { path = "tests/**/*", format = "sdist" },
   { path = "benchmarks/**/*", format = "sdist" },
   { path = "acceptance/**/*", format = "sdist" },
+  { path = "crates/*/tests/**/*", format = "sdist" },
+  { path = "crates/*/examples/**/*", format = "sdist" },
 ]
 
 [tool.uv]
