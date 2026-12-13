@@ -87,7 +87,7 @@ traceability:
 py-compat:
 	$(UV) run -q --no-project --python $(PY_MIN) python -I -m compileall -q python
 py-compat-wheel:
-	$(UV) run -q --no-project --isolated --python $(PY_MIN) --no-index --find-links dist --with dhrithi==$(VERSION) \
+	$(UV) run -q --no-project --isolated --no-cache --python $(PY_MIN) --no-index --find-links dist --with dhrithi==$(VERSION) \
 	  python -I scripts/py_compat.py
 
 # Rust fmt/clippy/test/deny, ruff, mypy strict, pytest with the coverage floor, conformance, traceability,
@@ -137,12 +137,13 @@ ACCEPTANCE_ARGS ?=
 acceptance:
 	$(UV) run pytest acceptance -n auto -p no:cacheprovider $(ACCEPTANCE_ARGS)
 acceptance-wheel: wheel acceptance-dist conformance-wheel
-# The suite against the built wheel in a fresh venv; --no-index picks this machine's wheel from dist/
+# The suite against the built wheel in a fresh venv; --no-index picks this machine's wheel from dist/ and
+# --no-cache stops uv reusing an earlier build of the same version from its cache
 acceptance-dist:
 	rm -rf $(ACCEPTANCE_VENV)
 	$(UV) venv -q --python 3.12 $(ACCEPTANCE_VENV)
 	$(UV) pip install -q --python $(ACCEPTANCE_VENV)/bin/python pytest pytest-bdd pytest-xdist pyyaml
-	$(UV) pip install -q --python $(ACCEPTANCE_VENV)/bin/python --no-index --find-links dist dhrithi==$(VERSION)
+	$(UV) pip install -q --no-cache --python $(ACCEPTANCE_VENV)/bin/python --no-index --find-links dist dhrithi==$(VERSION)
 	ACCEPTANCE_BIN_DIR=$(CURDIR)/$(ACCEPTANCE_VENV)/bin $(ACCEPTANCE_VENV)/bin/python -m pytest acceptance \
 	  -n auto -p no:cacheprovider $(ACCEPTANCE_ARGS)
 # INT-RELEASE-AC02: a venv holding only the wheel (no numeric backend, no Ananke, no credentials) passes the
@@ -150,7 +151,7 @@ acceptance-dist:
 conformance-wheel:
 	rm -rf $(CONFORMANCE_VENV)
 	$(UV) venv -q --python 3.12 $(CONFORMANCE_VENV)
-	$(UV) pip install -q --python $(CONFORMANCE_VENV)/bin/python --no-index --find-links dist dhrithi==$(VERSION)
+	$(UV) pip install -q --no-cache --python $(CONFORMANCE_VENV)/bin/python --no-index --find-links dist dhrithi==$(VERSION)
 	$(UV) pip list --python $(CONFORMANCE_VENV)/bin/python
 	env -u UV_PUBLISH_TOKEN -u UV_PUBLISH_TOKEN_TESTPYPI $(CONFORMANCE_VENV)/bin/python -I conformance/run.py
 	$(MAKE) --no-print-directory conformance-spec PYTHON=$(CONFORMANCE_VENV)/bin/python
