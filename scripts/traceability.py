@@ -174,7 +174,9 @@ def find_tests() -> dict[str, list[str]]:
             if m:
                 for ac in found:
                     if ac in m.group(1):
-                        found[ac].append(f"`{path.relative_to(REPO).as_posix()}` — {m.group(1).strip()}")
+                        found[ac].append(
+                            f"`{path.relative_to(REPO).as_posix()}` — {m.group(1).strip()}"
+                        )
     return found
 
 
