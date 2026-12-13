@@ -46,17 +46,21 @@ def loads_strict(text: str | bytes) -> Any:
 
 
 def _canonical(obj: Any) -> dict[str, str]:
-    out: dict[str, str] = result(_native.canonical(to_text(obj)))
+    out: dict[str, str] = result(_native.canonical(to_text(obj, str_is_text=False)))
     return out
 
 
 def canonical_bytes(obj: Any) -> bytes:
-    """Canonical bytes: compact, sorted keys, ASCII, safe integers only. Text is parsed strictly first."""
+    """Canonical bytes of a JSON value: compact, sorted keys, ASCII, safe integers only.
+
+    ``obj`` is a Python value (a ``str`` is a JSON string). Pass JSON *text* as ``bytes``; it is
+    parsed strictly first, so duplicate keys and out-of-profile values are rejected.
+    """
     return _canonical(obj)["canonical"].encode("ascii")
 
 
 def content_digest(obj: Any) -> str:
-    """Lowercase hex SHA-256 of :func:`canonical_bytes`."""
+    """Lowercase hex SHA-256 of :func:`canonical_bytes` (same argument rules)."""
     return _canonical(obj)["sha256"]
 
 
@@ -72,7 +76,9 @@ def validate(record: Document, kind: str | None = None) -> ValidationReport:
     )
 
 
-def compile_contract(requirements: RequirementSet | Mapping[str, Any], release: ReleaseRef | str) -> ContractBundle:
+def compile_contract(
+    requirements: RequirementSet | Mapping[str, Any] | str | bytes, release: ReleaseRef | str
+) -> ContractBundle:
     """Compile a requirement set into a ``dhrithi.contract/1`` bundle for ``release``.
 
     Raises :class:`~dhrithi.CompileError` for an ambiguity that would change the decision
@@ -160,7 +166,9 @@ class EvidenceStore:
     uniqueness boundary is atomic across threads, processes and restarts.
     """
 
-    def __init__(self, native: _native.Store, path: str | None, tenant: str, deployment_id: str | None) -> None:
+    def __init__(
+        self, native: _native.Store, path: str | None, tenant: str, deployment_id: str | None
+    ) -> None:
         self._native: _native.Store | None = native
         self.path = path
         self.tenant = tenant
@@ -179,7 +187,9 @@ class EvidenceStore:
         return cls._open(None, tenant, deployment_id)
 
     @classmethod
-    def open(cls, path: str | os.PathLike[str], tenant: str, deployment_id: str | None = None) -> EvidenceStore:
+    def open(
+        cls, path: str | os.PathLike[str], tenant: str, deployment_id: str | None = None
+    ) -> EvidenceStore:
         """Open, creating and migrating if needed, the SQLite store at ``path``."""
         return cls._open(os.fspath(path), tenant, deployment_id)
 
@@ -214,7 +224,9 @@ class EvidenceStore:
 
     def events(self) -> tuple[StoredEvent, ...]:
         """Every logical event in this scope, by sequence."""
-        return tuple(StoredEvent(ImportReceipt.from_json(e), e["payload"]) for e in self._dump()["events"])
+        return tuple(
+            StoredEvent(ImportReceipt.from_json(e), e["payload"]) for e in self._dump()["events"]
+        )
 
     def conflicts(self) -> tuple[ConflictRecord, ...]:
         """Every conflict record in this scope (with the conflicting payload)."""

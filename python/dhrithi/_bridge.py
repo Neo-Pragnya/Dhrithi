@@ -31,15 +31,16 @@ def _check_keys(value: Any, path: str) -> None:
             _check_keys(item, f"{path}[{i}]")
 
 
-def to_text(value: Any) -> str:
+def to_text(value: Any, *, str_is_text: bool = True) -> str:
     """JSON text for a document argument.
 
-    ``str`` is passed through unchanged (it is parsed strictly by the native reader); ``bytes``
-    must be UTF-8. Anything with a ``to_json()`` method is converted first. Mappings and sequences
+    ``str`` is passed through unchanged as JSON text (parsed strictly by the native reader) unless
+    ``str_is_text`` is false, in which case it is a JSON string value; ``bytes`` is always JSON
+    text and must be UTF-8. Anything with a ``to_json()`` method is converted first. Mappings and sequences
     are serialized with ``json.dumps`` (ASCII escapes, NaN kept as a token) so the native reader
     sees, and rejects with its own reason code, any float, non-ASCII string or unsafe integer.
     """
-    if isinstance(value, str):
+    if isinstance(value, str) and str_is_text:
         return value
     if isinstance(value, bytes | bytearray):
         try:
@@ -56,7 +57,9 @@ def to_text(value: Any) -> str:
         return json.dumps(value, ensure_ascii=True, allow_nan=True)
     except (TypeError, ValueError) as exc:
         raise ValidationError(
-            "invalid_type", f"value is not JSON-serializable: {exc}", (Issue("invalid_type", "$", str(exc)),)
+            "invalid_type",
+            f"value is not JSON-serializable: {exc}",
+            (Issue("invalid_type", "$", str(exc)),),
         ) from None
 
 

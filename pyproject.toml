@@ -89,6 +89,9 @@ extend-exclude = ["acceptance/harness.py", "scripts/scan_dist.py", "scripts/prep
 select = ["E", "F", "I", "B", "S", "UP", "SIM", "RUF"]
 ignore = ["E501"]  # E501: ruff format owns line length
 
+[tool.ruff.lint.isort]
+known-first-party = ["dhrithi", "tests"]
+
 [tool.ruff.lint.per-file-ignores]
 # S101: asserts are the test idiom; S603/S607: tests start the installed CLI and Python with fixed arguments
 "tests/**/*.py" = ["S101", "S603", "S607"]
@@ -97,6 +100,8 @@ ignore = ["E501"]  # E501: ruff format owns line length
 "benchmarks/**/*.py" = ["S101", "S603"]
 # S603/S607: release scripts call cargo and git with fixed arguments
 "scripts/**/*.py" = ["S603", "S607"]
+# S603: the runner starts the trusted local adapter with this interpreter, as the specification runner does
+"conformance/**/*.py" = ["S603"]
 
 [tool.mypy]
 python_version = "3.11"

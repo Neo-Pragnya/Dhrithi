@@ -277,13 +277,17 @@ class CoverageReport:
             status=CoverageStatus(d["status"]),
             deployment_id=d["deployment_id"],
             bundle_sha256=d["bundle_sha256"],
-            reasons=tuple(Reason(r["code"], r["field"], r["expected"], r["found"]) for r in d["reasons"]),
+            reasons=tuple(
+                Reason(r["code"], r["field"], r["expected"], r["found"]) for r in d["reasons"]
+            ),
             rules=tuple(
                 RuleCoverage(
                     rule_id=r["rule_id"],
                     source_id=r["source_id"],
                     assessment=RuleAssessment(r["assessment"]),
-                    mismatches=tuple(Mismatch(m["field"], m["required"], m["claimed"]) for m in r["mismatches"]),
+                    mismatches=tuple(
+                        Mismatch(m["field"], m["required"], m["claimed"]) for m in r["mismatches"]
+                    ),
                     exercised=r["exercised"],
                 )
                 for r in d["rules"]
@@ -342,7 +346,8 @@ class CompatibilityReport:
                     source_id=r["source_id"],
                     outcome=TargetOutcome(r["outcome"]),
                     mismatches=tuple(
-                        TargetMismatch(m["field"], m["required"], offered(m["offered"])) for m in r["mismatches"]
+                        TargetMismatch(m["field"], m["required"], offered(m["offered"]))
+                        for m in r["mismatches"]
                     ),
                 )
                 for r in d["rules"]
