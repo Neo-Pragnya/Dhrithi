@@ -93,3 +93,21 @@ and is logged in `rejections()`.
 `DhrithiError(code, message, issues)`, with `issues: tuple[Issue(code, path, message)]`, and subclasses by family:
 `ValidationError`, `CompileError` (a `ValidationError`), `UnsupportedVersionError`, `StoreError`. See
 [reason codes](reason-codes.md).
+
+<!-- --- signals (Stage B) --- -->
+## Signals (Stage B)
+
+All are exported from `dhrithi`. Each function takes a mapping, JSON text or raw JSON bytes and returns a frozen
+dataclass with a `raw` mapping holding the full result document. Exact ratios are `ExactRatio(numerator,
+denominator, reduced, decimal)` with `.fraction()`.
+
+| Module | Functions and classes | Enums |
+| --- | --- | --- |
+| observation | `project_window`, `normalize_events`, `project_series` → `WindowProjection`, `EventNormalization` (`NormalizedEvent`), `SeriesProjection` | `WindowStatus` |
+| SLO | `evaluate_slo_window`, `evaluate_alert`, `evaluate_experiment`, `evaluate_fixture_quality`, `evaluate_slo_series` → `SloWindowResult`, `AlertDecision`, `ExperimentResult` (`CohortExposure`), `FixtureQuality`, `SloSeriesResult` | `SloWindowStatus`, `AlertCondition`, `ExperimentStatus` |
+| binding | `bind_capability` → `BindResult` (`Binding`, `BindReason`); `BindingRegistry().bind(run_id, request)` → `RunOutcome`, `.result(run_id)`, `.executions` | `BindStatus` |
+| regression | `sanitize_candidate` → `RegressionCase`; `evaluate_case(case, oracle, candidate=None)` → `CaseEvaluation`; `review_oracle(book, review)` → `OracleReview`; `evaluate_manifest` → `EvaluationResult`; `check_causal_recovery(spans, failure, recovery)` → `CausalCheck` | `OracleKind`, `OracleLayer` |
+
+Pages: [observation windows](observation-windows.md), [SLO evaluation](slo.md),
+[capability binding](capability-binding.md), [regression cases](regression-cases.md).
+<!-- --- end signals (Stage B) --- -->

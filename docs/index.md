@@ -28,3 +28,16 @@ receipt for a different bundle, release or deployment is an identity mismatch, n
 
 Dhrithi reports. Whether a release ships is the consumer's decision: `aggregate_verdict` gives the hard-gate
 semantics (`fail` > `unknown` > `pass`) for conformance, and the caller applies its own policy to the result.
+
+<!-- --- signals (Stage B) --- -->
+## Signals (Stage B)
+
+Four evidence families describe what was observed, as distinct from what was claimed:
+[Observation windows](reference/observation-windows.md) (counter deltas with denominators, freshness, resets,
+capture versus receive time), [SLO evaluation](reference/slo.md) (burn rates under a pinned definition,
+multi-window alerts, offline experiment stop conditions, fixture quality),
+[Capability binding](reference/capability-binding.md) (per-grant binding with every rejection reason, run-ID
+idempotence) and [Regression cases](reference/regression-cases.md) (incident to sanitized case, reviewed oracle
+revisions, causal recovery). [The guide-agent example](guides/guide-agent-example.md) puts forecast, claimed
+coverage and observed verdict side by side. Measured speeds: [signals benchmarks](../benchmarks/signals-RESULTS.md).
+<!-- --- end signals (Stage B) --- -->

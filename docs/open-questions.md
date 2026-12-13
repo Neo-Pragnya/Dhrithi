@@ -50,3 +50,22 @@ not an admission question. **Open**: whether zero should be allowed for observat
 
 **Now**: only `<=` and `<` are compiled; `< n` becomes inclusive `n - 1`, and `< 0` is `unsatisfiable_bound`.
 Upper bounds only. **Open**: lower bounds and equality, which the v1 contract profile cannot express.
+
+<!-- --- signals (Stage B) --- -->
+## Signals (Stage B)
+
+**S1. Freshness of a window.** **Now**: only the end reading is judged against the freshness profile, because a
+window's start reading is old by construction. **Open**: whether a profile should also bound the start reading.
+
+**S2. Alert threshold boundary.** **Now**: a window breaches when `threshold <= burn_rate` (the threshold itself
+fires). **Open**: whether policies need a strict form.
+
+**S3. Experiment misses.** **Now**: `stop.max_misses` counts misses across all cohorts in execution order.
+**Open**: whether the stop should be per cohort (for example treatment only).
+
+**S4. Binding registry persistence.** **Now**: run-ID results are kept in memory behind the `ResultLedger`
+trait. **Open**: whether they belong in the persistent evidence store.
+
+**S5. Reset that ends above the start.** **Now**: without reset details, a counter that restarted and climbed
+past its start value is indistinguishable from growth. **Open**: whether a process start time should be required.
+<!-- --- end signals (Stage B) --- -->
