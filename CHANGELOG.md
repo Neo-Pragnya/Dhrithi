@@ -30,7 +30,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
 ### Changed
 
 - Canonical digest, validation, coverage and import run faster with byte-identical results. See
-  `benchmarks/ledger-RESULTS.md`: the SQLite batch target of 20x was missed (10.9x measured).
+  `benchmarks/ledger-RESULTS.md`: the SQLite batch target of 20x was missed (12.2x in the committed run; 10.4x to 12.2x across four runs on the same machine).
 - On aarch64, SHA-256 uses the CPU's SHA instructions (`sha2` `asm` feature).
 
 ### Fixed

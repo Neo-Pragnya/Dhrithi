@@ -6,33 +6,33 @@
       "import": "f32ded6cb96654d2d7c0bae9e5d8c403bb0006f9a9d5a0410d9e5e46bb3dbedf",
       "validate": "9fcad04f5b7f1503d96c12316753d72421e0b3a3c8f67abd58be7146a7c8e448"
     },
-    "coverage_batch": 3.6988339998060837,
-    "coverage_single": 13.75566799833905,
-    "digest_batch": 0.37020850140834227,
-    "digest_single": 2.0237290009390563,
-    "import_memory_batch": 1.873774999694433,
-    "import_memory_single": 7.671433400537353,
-    "import_sqlite_batch": 8.077896000031615,
-    "import_sqlite_batch_normal": 8.033145499211969,
-    "import_sqlite_single": 67.74881250021281,
+    "coverage_batch": 4.042999993544072,
+    "coverage_single": 14.019417998497374,
+    "digest_batch": 0.6180415002745576,
+    "digest_single": 2.107625001372071,
+    "import_memory_batch": 2.016375001403503,
+    "import_memory_single": 7.922975000110455,
+    "import_sqlite_batch": 8.901271001377609,
+    "import_sqlite_batch_normal": 8.663166499900399,
+    "import_sqlite_single": 74.97441650048131,
     "python": "3.12.11",
     "reserve_memory_4threads": {
-      "per_second": 62964.97330709556,
+      "per_second": 43562.64379412196,
       "reservations": 20000,
-      "seconds": 0.31763691699597985
+      "seconds": 0.45910895799897844
     },
     "reserve_sqlite_1proc": {
-      "per_second": 6939.103623692345,
+      "per_second": 6512.797272387415,
       "reservations": 400,
-      "seconds": 0.05764433299918892
+      "seconds": 0.06141754199779825
     },
     "reserve_sqlite_4proc": {
-      "per_second": 5661.391294960558,
+      "per_second": 5867.299994769148,
       "reservations": 1600,
-      "seconds": 0.28261604200088186
+      "seconds": 0.2726978339997004
     },
-    "validate_batch": 1.0854584979824722,
-    "validate_single": 4.446250000910368,
+    "validate_batch": 1.0004789983213414,
+    "validate_single": 4.4933540011697914,
     "version": "0.1.0"
   },
   "before": {
@@ -42,19 +42,19 @@
       "import": "f32ded6cb96654d2d7c0bae9e5d8c403bb0006f9a9d5a0410d9e5e46bb3dbedf",
       "validate": "9fcad04f5b7f1503d96c12316753d72421e0b3a3c8f67abd58be7146a7c8e448"
     },
-    "coverage_single": 15.923415994620882,
-    "digest_single": 10.372520500823157,
-    "import_memory_single": 13.429708400508389,
-    "import_sqlite_single": 88.24604199980968,
+    "coverage_single": 16.879168004379608,
+    "digest_single": 11.204708498553373,
+    "import_memory_single": 14.508166600717232,
+    "import_sqlite_single": 108.53647899784846,
     "python": "3.12.11",
-    "validate_single": 6.82089600013569,
+    "validate_single": 7.599458502227208,
     "version": "0.1.0"
   },
   "core": {
-    "memory_batch_us": 1.777,
-    "raw_sql_floor_us": 3.035,
-    "sqlite_batch_us": 5.103,
-    "sqlite_open_us": 1439.9
+    "memory_batch_us": 1.783,
+    "raw_sql_floor_us": 2.961,
+    "sqlite_batch_us": 4.752,
+    "sqlite_open_us": 1318.9
   },
   "machine": {
     "cpu": "Apple M3 Ultra",
@@ -71,15 +71,15 @@
       "import": "f32ded6cb96654d2d7c0bae9e5d8c403bb0006f9a9d5a0410d9e5e46bb3dbedf",
       "validate": "9fcad04f5b7f1503d96c12316753d72421e0b3a3c8f67abd58be7146a7c8e448"
     },
-    "coverage": 11.384999990696087,
-    "digest": 9.650770502048545,
-    "import_memory": 9.684208199905697,
+    "coverage": 11.590583992074244,
+    "digest": 9.2785000015283,
+    "import_memory": 10.085591601091437,
     "jsonschema": "4.26.0",
-    "validate": 57.82629200257361
+    "validate": 59.58312499933527
   },
   "targets": [
-    "Bytes to validated digest, batch, at least 5x the Python reference per record: 26.1x \u2014 met.",
-    "SQLite batch import (FULL durability) at least 20x Stage A's per-event rate: 10.9x \u2014 MISSED.",
-    "In-memory import faster than the reference: batch 5.2x, one call per event 1.3x \u2014 met for batch, met per event."
+    "Bytes to validated digest, batch, at least 5x the Python reference per record: 15.0x \u2014 met.",
+    "SQLite batch import (FULL durability) at least 20x Stage A's per-event rate: 12.2x \u2014 MISSED.",
+    "In-memory import faster than the reference: batch 5.0x, one call per event 1.3x \u2014 met for batch, met per event."
   ]
 }
