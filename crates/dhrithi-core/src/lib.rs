@@ -27,6 +27,7 @@ pub mod wire;
 
 // --- ledger (Stage B) ---
 pub mod batch;
+pub mod budget;
 
 /// The crate version (also the Python package version).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

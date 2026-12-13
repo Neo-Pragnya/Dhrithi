@@ -6,6 +6,7 @@
 use crate::Store;
 use dhrithi_core::api;
 use dhrithi_core::batch;
+use dhrithi_core::budget;
 use dhrithi_core::error::Error;
 use dhrithi_core::import;
 use dhrithi_core::json::{self, Limits};
@@ -257,6 +258,43 @@ fn open_store(
     }
 }
 
+/// Reserve against the root-run budget ledger: the outcome envelope.
+#[pyfunction]
+fn budget_reserve(py: Python<'_>, store: &Bound<'_, Store>, request: &[u8]) -> String {
+    let inner: &dyn EvidenceStore = store.get().inner.as_ref();
+    py.detach(|| api::envelope(budget::reserve(inner, request).map(|o| o.to_value())))
+}
+
+/// Record a settlement observation: the outcome envelope.
+#[pyfunction]
+fn budget_observe(py: Python<'_>, store: &Bound<'_, Store>, command: &[u8]) -> String {
+    let inner: &dyn EvidenceStore = store.get().inner.as_ref();
+    py.detach(|| api::envelope(budget::observe(inner, command).map(|o| o.to_value())))
+}
+
+/// Grant the next fencing epoch of a lease: `{"epoch": n}` envelope.
+#[pyfunction]
+fn budget_grant_epoch(
+    py: Python<'_>,
+    store: &Bound<'_, Store>,
+    run_id: &str,
+    lease_id: &str,
+) -> String {
+    let inner: &dyn EvidenceStore = store.get().inner.as_ref();
+    py.detach(|| {
+        api::envelope(
+            budget::grant_epoch(inner, run_id, lease_id).map(|e| json::obj([("epoch", e.into())])),
+        )
+    })
+}
+
+/// The ledger rows, reservations and audit log of a run: envelope.
+#[pyfunction]
+fn budget_state(py: Python<'_>, store: &Bound<'_, Store>, run_id: &str) -> String {
+    let inner: &dyn EvidenceStore = store.get().inner.as_ref();
+    py.detach(|| api::envelope(budget::state(inner, run_id)))
+}
+
 /// Register the ledger functions and classes on the native module.
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(digest_bytes, m)?)?;
@@ -269,5 +307,9 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(record_many, m)?)?;
     m.add_function(wrap_pyfunction!(open_store, m)?)?;
     m.add_class::<ImportBatch>()?;
+    m.add_function(wrap_pyfunction!(budget_reserve, m)?)?;
+    m.add_function(wrap_pyfunction!(budget_observe, m)?)?;
+    m.add_function(wrap_pyfunction!(budget_grant_epoch, m)?)?;
+    m.add_function(wrap_pyfunction!(budget_state, m)?)?;
     Ok(())
 }

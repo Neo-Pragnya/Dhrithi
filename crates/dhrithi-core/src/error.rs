@@ -83,6 +83,15 @@ pub enum Code {
     // ── request envelope ─────────────────────────────────────────────────────────
     /// A request argument has the wrong shape.
     InvalidRequest,
+    // --- ledger (Stage B) ---
+    /// A budget unit that is typed but not supported in this release (only reserved attempts).
+    UnsupportedBudgetUnit,
+    /// A reservation's inclusive limit differs from the limit its run's ledger was opened with.
+    BudgetLimitMismatch,
+    /// A manifest names two artifacts with the same name.
+    DuplicateArtifact,
+    /// A manifest path is absolute or leaves the manifest's directory.
+    UnsafePath,
 }
 
 impl Code {
@@ -123,6 +132,11 @@ impl Code {
             Code::StoreFormatUnsupported => "store_format_unsupported",
             Code::StoreFailure => "store_failure",
             Code::InvalidRequest => "invalid_request",
+            // --- ledger (Stage B) ---
+            Code::UnsupportedBudgetUnit => "unsupported_budget_unit",
+            Code::BudgetLimitMismatch => "budget_limit_mismatch",
+            Code::DuplicateArtifact => "duplicate_artifact",
+            Code::UnsafePath => "unsafe_path",
         }
     }
 
@@ -181,6 +195,18 @@ impl Code {
             _ => "validation",
         }
     }
+}
+
+// --- ledger (Stage B) ---
+impl Code {
+    /// The codes added by the ledger work package (Stage B), in declaration order. `ALL` keeps the
+    /// Stage A codes; together the two lists name every code.
+    pub const LEDGER: [Code; 4] = [
+        Code::UnsupportedBudgetUnit,
+        Code::BudgetLimitMismatch,
+        Code::DuplicateArtifact,
+        Code::UnsafePath,
+    ];
 }
 
 impl fmt::Display for Code {
@@ -264,5 +290,19 @@ mod tests {
         for name in names {
             assert!(name.chars().all(|c| c.is_ascii_lowercase() || c == '_'));
         }
+    }
+
+    // --- ledger (Stage B) ---
+    #[test]
+    fn ledger_codes_are_unique_across_both_lists() {
+        let all: Vec<Code> = Code::ALL
+            .iter()
+            .chain(Code::LEDGER.iter())
+            .copied()
+            .collect();
+        let names: BTreeSet<&str> = all.iter().map(|c| c.as_str()).collect();
+        assert_eq!(names.len(), all.len());
+        assert_eq!(Code::UnsupportedBudgetUnit.family(), "validation");
+        assert_eq!(Code::UnsafePath.family(), "validation");
     }
 }

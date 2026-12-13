@@ -143,6 +143,47 @@ ROWS: list[tuple[str, str, bool, str, str]] = [
     ),
 ]
 
+# --- ledger (Stage B) ---
+# Rows owned by the ledger work package. A row here replaces the Stage A row with the same ID in
+# place; IDs new in Stage B are appended after the Stage A rows.
+_LEDGER_ROWS: list[tuple[str, str, bool, str, str]] = [
+    (
+        "DHR-BUDGET",
+        "DHR-BUDGET-AC01",
+        True,
+        "pass",
+        "That a runtime calls the ledger before every dispatch (the ledger proves atomicity inside the store only); "
+        "races on network file systems or across machines sharing one SQLite file; more than two contenders per round.",
+    ),
+    (
+        "DHR-BUDGET",
+        "DHR-BUDGET-AC02",
+        True,
+        "pass",
+        "That the runtime reuses the same action key on its retry; a retransmission with a new key is a new attempt.",
+    ),
+    (
+        "DHR-BUDGET",
+        "DHR-BUDGET-AC03",
+        True,
+        "pass",
+        "Which of the two requests the caller meant; only trace, time, lease, epoch and worker may differ on a replay.",
+    ),
+    (
+        "DHR-BUDGET",
+        "DHR-BUDGET-AC04",
+        True,
+        "pass",
+        "That the runtime reports dispatch and timeout truthfully; only the reserved-attempt unit is settled "
+        "(deadline, token and destination-slot units are refused as unsupported).",
+    ),
+]
+_LEDGER_BY_ID = {row[1]: row for row in _LEDGER_ROWS}
+_STAGE_A_IDS = {row[1] for row in ROWS}
+ROWS = [_LEDGER_BY_ID.get(row[1], row) for row in ROWS] + [
+    row for row in _LEDGER_ROWS if row[1] not in _STAGE_A_IDS
+]
+
 
 def _id_forms(ac: str) -> tuple[str, str]:
     return ac, ac.lower().replace("-", "_")
