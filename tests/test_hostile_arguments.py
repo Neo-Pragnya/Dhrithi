@@ -92,3 +92,27 @@ def test_schema_lookup_of_an_impossible_name_is_a_key_error(name: str) -> None:
         dhrithi.schema(name)
     with pytest.raises(KeyError):
         dhrithi.schema_text(name)
+
+
+def test_python_values_nested_beyond_the_interpreter_limit_are_nesting_too_deep() -> None:
+    """A value nested far past the profile's depth bound raises ``nesting_too_deep``, not the
+    interpreter's ``RecursionError``, on every path that serializes a Python value."""
+    deep: Any = []
+    for _ in range(100_000):
+        deep = [deep]
+    deep_map: Any = {}
+    cur = deep_map
+    for _ in range(100_000):
+        cur["a"] = {}
+        cur = cur["a"]
+    for value in (deep, deep_map):
+        for call in (
+            dhrithi.content_digest,
+            dhrithi.validate,
+            lambda v: dhrithi.digest_many([v]),
+            lambda v: dhrithi.record_event(EvidenceStore.memory("acme"), v),
+            dhrithi.project_window,
+        ):
+            with pytest.raises(dhrithi.ValidationError) as e:
+                call(value)
+            assert e.value.code == "nesting_too_deep"

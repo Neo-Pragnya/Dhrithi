@@ -112,9 +112,17 @@ def to_text(value: Any, *, str_is_text: bool = True) -> str:
     to_json = getattr(value, "to_json", None)
     if callable(to_json):
         value = to_json()
-    _check_keys(value, "$")
     try:
+        _check_keys(value, "$")
         return json.dumps(value, ensure_ascii=True, allow_nan=True)
+    except RecursionError:
+        # nesting far beyond the profile's bound (or a reference cycle): the native reader would
+        # refuse it as too deep, so report that instead of letting the interpreter's error escape
+        raise ValidationError(
+            "nesting_too_deep",
+            "the value nests deeper than the interpreter can serialize (or contains a cycle)",
+            (Issue("nesting_too_deep", "$", "nesting too deep"),),
+        ) from None
     except (TypeError, ValueError) as exc:
         raise ValidationError(
             "invalid_type",
