@@ -64,3 +64,18 @@ Python exception: `validation` → `ValidationError`, `compile` → `CompileErro
 Coverage reports are results, not errors. Their `reasons` use: `identity_mismatch` (with the `field`:
 `bundle_sha256`, `release_id`, `subject` or `deployment_id`) and `unknown_rule_claimed`. A receipt with an
 unsupported major gives the status `unsupported_major` and no ratios.
+
+<!-- --- ledger (Stage B) --- -->
+
+## Budget ledger and evidence manifest
+
+| Code | Family | Meaning |
+| --- | --- | --- |
+| `unsupported_budget_unit` | `validation` | A reservation names a budget unit that is typed but not supported in this release (only `reserved_attempts` is) |
+| `budget_limit_mismatch` | `validation` | A reservation's `limit_inclusive` differs from the limit this run's ledger was opened with |
+| `duplicate_artifact` | `validation` | An evidence manifest lists the same artifact name twice |
+| `unsafe_path` | `validation` | A manifest path is absolute, climbs out of the manifest directory or is otherwise not a plain relative path |
+
+Reservation and settlement outcomes (`admitted`, `rejected`, `replay`, `identity_conflict`, `fenced`; `recorded`,
+`duplicate`, `terminal_conflict`, `invalid_state`, `unknown_action`) and verifier findings are results, not errors:
+see [Budget ledger](budget-ledger.md) and [Evidence manifest and offline verifier](provenance.md).

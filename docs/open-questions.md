@@ -50,3 +50,36 @@ not an admission question. **Open**: whether zero should be allowed for observat
 
 **Now**: only `<=` and `<` are compiled; `< n` becomes inclusive `n - 1`, and `< 0` is `unsatisfiable_bound`.
 Upper bounds only. **Open**: lower bounds and equality, which the v1 contract profile cannot express.
+
+<!-- --- ledger (Stage B) --- -->
+
+## 9. When the SQLite store moves to format 2
+
+**Now**: migration 2 (the budget ledger tables) runs on the first ledger call, inside that call's `BEGIN IMMEDIATE`
+transaction, not when the store is opened. A store that never uses the ledger stays at format 1, which 0.1.0
+readers open. **Open**: whether opening should always migrate to the newest format, which is simpler but makes
+every store unreadable by 0.1.0 once a newer build has opened it.
+
+## 10. Non-UTF-8 deliveries in a batch import
+
+**Now**: `record_events` takes bytes, so a delivery that is not UTF-8 is logged as an `invalid_json` rejection and
+reported in its slot. `record_event` takes text, so such a delivery never reaches the store there. **Open**:
+whether the single-event path should also take bytes and log the same rejection.
+
+## 11. Replay before fencing
+
+**Now**: a retransmission whose action key was already decided gets its recorded decision back (`replay`) even when
+its epoch has since been fenced, because replay changes nothing. New reservations and settlements from a stale
+epoch are refused. **Open**: whether a fenced worker should be refused reads too.
+
+## 12. Budget units beyond reserved attempts
+
+**Now**: `deadline_seconds`, `billable_tokens` and `destination_slots` are typed and refused with
+`unsupported_budget_unit`. **Open**: their settlement rules (a token budget settles the measured amount, not the
+reservation; a deadline is not consumed by a count).
+
+## 13. Evidence manifest scope
+
+**Now**: the verifier joins a decision to a receipt by deployment and bundle digest, and does not check signatures,
+request time or redaction. **Open**: a `disposition` field for redacted artifacts, and time-windowed receipts for
+rolling deployments.

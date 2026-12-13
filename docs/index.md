@@ -28,3 +28,9 @@ receipt for a different bundle, release or deployment is an identity mismatch, n
 
 Dhrithi reports. Whether a release ships is the consumer's decision: `aggregate_verdict` gives the hard-gate
 semantics (`fail` > `unknown` > `pass`) for conformance, and the caller applies its own policy to the result.
+
+<!-- --- ledger (Stage B) --- -->
+
+Stage B adds the [bytes and batch API](reference/batch-api.md), the [budget ledger](reference/budget-ledger.md) and
+the [evidence manifest and offline verifier](reference/provenance.md). Their measured performance is in
+[ledger benchmarks](../benchmarks/ledger-RESULTS.md).

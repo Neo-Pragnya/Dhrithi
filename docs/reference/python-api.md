@@ -93,3 +93,16 @@ and is logged in `rejections()`.
 `DhrithiError(code, message, issues)`, with `issues: tuple[Issue(code, path, message)]`, and subclasses by family:
 `ValidationError`, `CompileError` (a `ValidationError`), `UnsupportedVersionError`, `StoreError`. See
 [reason codes](reason-codes.md).
+
+<!-- --- ledger (Stage B) --- -->
+
+## Stage B additions
+
+- Bytes and batch: `digest_bytes`, `canonicalize_bytes`, `digest_many`, `validate_bytes`, `validate_many`,
+  `record_events`, `assess_coverage_many`; `EvidenceStore.open(..., durability="full" | "normal")`. See
+  [Bytes and batch API](batch-api.md).
+- Budget ledger: `reserve`, `observe`, `settlement`, `grant_epoch`, `budget_state`, `ReservationRequest`,
+  `ReservationOutcome`, `ReservationStatus`, `ObservationOutcome`, `ObservationStatus`, `BudgetUnit`,
+  `BudgetState`. See [Budget ledger](budget-ledger.md).
+- Evidence: `verify`, `build_manifest`, `ArtifactSpec`, `artifact_digest`, `semantic_diff`, `VerificationReport`,
+  `VerificationStatus`, `SemanticDiff`, `DiffStatus`. See [Evidence manifest and offline verifier](provenance.md).

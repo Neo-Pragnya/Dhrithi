@@ -8,6 +8,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
 
 ## [Unreleased]
 
+<!-- --- ledger (Stage B) --- -->
+
+### Added
+
+- **Bytes and batch entry points.** `digest_bytes`, `canonicalize_bytes`, `digest_many`, `validate_bytes`,
+  `validate_many`, `assess_coverage_many` and `record_events` (many events in one store transaction, with the same
+  accepted / duplicate / conflict rules inside one batch). Results equal the single-record functions.
+- **Budget ledger (DHR-BUDGET AC01–AC04).** `reserve`, `observe`, `grant_epoch` and `budget_state` over both
+  stores. Reservation is atomic. Identical retries replay. A reused key with a different request is an identity
+  conflict. A timeout after dispatch is counted once. Stale epochs are fenced. Every admission and rejection is
+  stored as a `dhrithi.decision/1` event. New records `dhrithi.reservation/1` and `dhrithi.settlement/1`. CLI
+  `dhrithi budget reserve|observe|grant-epoch|state`.
+- **Evidence manifest and offline verifier (DHR-PROVENANCE AC01–AC04, INT-RELEASE AC03–AC04).**
+  `dhrithi.manifest/1`, `verify`, `build_manifest`, `semantic_diff` with `dhrithi.migration/1`. CLI
+  `dhrithi verify` and `dhrithi diff`.
+- **Durability option.** `EvidenceStore.open(..., durability="normal")`. The default stays `full`.
+- Reason codes `unsupported_budget_unit`, `budget_limit_mismatch`, `duplicate_artifact`, `unsafe_path`.
+- SQLite store format 2 (budget tables), applied on first ledger use.
+
+### Changed
+
+- Canonical digest, validation, coverage and import run faster with byte-identical results. See
+  `benchmarks/ledger-RESULTS.md`: the SQLite batch target of 20x was missed (10.9x measured).
+- On aarch64, SHA-256 uses the CPU's SHA instructions (`sha2` `asm` feature).
+
+### Fixed
+
+- Concurrent first open of a new SQLite file could fail with `database is locked`: the switch to WAL is now retried
+  while another connection holds the file.
+
 ---
 
 ## [0.1.0] — 2026-12-13

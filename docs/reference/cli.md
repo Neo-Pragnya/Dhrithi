@@ -38,3 +38,18 @@ $ dhrithi admission --current 2 --increment 1 --limit 2
 $ echo $?
 1
 ```
+
+<!-- --- ledger (Stage B) --- -->
+
+## Budget ledger and evidence commands
+
+| Command | Does | Exit |
+| --- | --- | --- |
+| `dhrithi budget reserve FILE --store PATH --tenant T [--deployment ID]` | Reserve one attempt from a `dhrithi.reservation/1` request | 0 admitted (or a replay of an admission), 1 otherwise |
+| `dhrithi budget observe FILE --store PATH --tenant T [--deployment ID]` | Record a `dhrithi.settlement/1` observation | 0 recorded or duplicate, 1 otherwise |
+| `dhrithi budget grant-epoch --run ID --lease ID --store PATH --tenant T` | Grant the next fencing epoch of a lease | 0 |
+| `dhrithi budget state --run ID --store PATH --tenant T` | Ledger rows, reservations and audit log of a run | 0 |
+| `dhrithi verify DIR_OR_MANIFEST` | Verify an evidence manifest offline | 0 verified, 1 conflict or invalid, 3 missing evidence, 2 bad manifest |
+| `dhrithi diff OLD NEW [--migration FILE]` | Semantic diff of two bundles | 0 unchanged, revised or migrated; 1 migration required |
+
+See [Budget ledger](budget-ledger.md) and [Evidence manifest and offline verifier](provenance.md).
