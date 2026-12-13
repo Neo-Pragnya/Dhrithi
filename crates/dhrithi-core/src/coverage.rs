@@ -12,6 +12,7 @@
 //! always `not_assessed`).
 
 use crate::error::{Code, Error, Issue, Result};
+use crate::import::JoinBundle;
 use crate::json::{content_digest, obj, Value};
 use crate::wire::{self, Claim, Contract, Decision, Receipt, Rule};
 use std::collections::BTreeMap;
@@ -294,6 +295,18 @@ pub fn assess(
     expected_deployment: &str,
     events: Option<&[Value]>,
 ) -> Result<Report> {
+    assess_prepared(bundle, None, receipt, expected_deployment, events)
+}
+
+/// [`assess`] with the bundle's validated contract and digest computed once by the caller
+/// (`prepared` must come from [`JoinBundle::new`] on the same `bundle`); used by batch assessment.
+pub fn assess_prepared(
+    bundle: &Value,
+    prepared: Option<&JoinBundle>,
+    receipt: &Value,
+    expected_deployment: &str,
+    events: Option<&[Value]>,
+) -> Result<Report> {
     if !wire::is_identifier(expected_deployment) {
         return Err(Error::at(
             Code::InvalidIdentifier,
@@ -330,7 +343,10 @@ pub fn assess(
         });
     }
     // 2. shape
-    let contract = wire::contract(bundle, "$.bundle");
+    let contract = match prepared {
+        Some(p) => Ok(p.contract.clone()),
+        None => wire::contract(bundle, "$.bundle"),
+    };
     let rec = wire::receipt(receipt, "$.receipt");
     let (contract, rec): (Contract, Receipt) = match (contract, rec) {
         (Ok(c), Ok(r)) => (c, r),
@@ -355,7 +371,10 @@ pub fn assess(
             Some(out)
         }
     };
-    let digest = content_digest(bundle)?;
+    let digest = match prepared {
+        Some(p) => p.digest.clone(),
+        None => content_digest(bundle)?,
+    };
     let total = u64::try_from(contract.rules.len()).unwrap_or(u64::MAX);
     let preventive_total = u64::try_from(
         contract

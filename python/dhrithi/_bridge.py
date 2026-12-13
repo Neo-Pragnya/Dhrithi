@@ -14,8 +14,35 @@ from typing import Any
 from dhrithi.errors import FAMILIES, DhrithiError, Issue, ValidationError
 
 
+def _keys_are_strings(value: Any) -> bool:
+    """True when every object key under ``value`` is a ``str`` (no path strings are built)."""
+    if type(value) is dict or isinstance(value, Mapping):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                return False
+            if (type(item) is dict or type(item) is list or isinstance(item, Mapping | tuple)) and (
+                not _keys_are_strings(item)
+            ):
+                return False
+        return True
+    if isinstance(value, list | tuple):
+        for item in value:
+            if (type(item) is dict or type(item) is list or isinstance(item, Mapping | tuple)) and (
+                not _keys_are_strings(item)
+            ):
+                return False
+    return True
+
+
 def _check_keys(value: Any, path: str) -> None:
     """Reject object keys that are not strings (``json.dumps`` would silently stringify them)."""
+    if _keys_are_strings(value):
+        return
+    _check_keys_located(value, path)
+
+
+def _check_keys_located(value: Any, path: str) -> None:
+    """The located check: raises for the first non-string key, with its path."""
     if isinstance(value, Mapping):
         for key, item in value.items():
             if not isinstance(key, str):
@@ -25,10 +52,10 @@ def _check_keys(value: Any, path: str) -> None:
                     f"object keys must be strings, found {type(key).__name__}",
                     (Issue("invalid_type", where, "object keys must be strings"),),
                 )
-            _check_keys(item, f"{path}.{key}")
+            _check_keys_located(item, f"{path}.{key}")
     elif isinstance(value, list | tuple):
         for i, item in enumerate(value):
-            _check_keys(item, f"{path}[{i}]")
+            _check_keys_located(item, f"{path}[{i}]")
 
 
 def to_text(value: Any, *, str_is_text: bool = True) -> str:

@@ -50,30 +50,68 @@ def _canonical(obj: Any) -> dict[str, str]:
     return out
 
 
+def _canonical_pair(obj: Any) -> tuple[bytes, str]:
+    """Canonical bytes and digest through the lean one-pass native path (ledger, Stage B).
+
+    ``bytes`` go to Rust unchanged; anything else is serialized as before. On any error the
+    Stage A path runs instead, so the exception raised is exactly the one it raises.
+    """
+    if isinstance(obj, bytes):
+        canonical, digest, err = _native.canonical_bytes(obj)
+    else:
+        canonical, digest, err = _native.canonical_text(to_text(obj, str_is_text=False))
+    if err is not None or canonical is None or digest is None:
+        d = _canonical(obj)
+        return d["canonical"].encode("ascii"), d["sha256"]
+    return canonical, digest
+
+
 def canonical_bytes(obj: Any) -> bytes:
     """Canonical bytes of a JSON value: compact, sorted keys, ASCII, safe integers only.
 
     ``obj`` is a Python value (a ``str`` is a JSON string). Pass JSON *text* as ``bytes``; it is
     parsed strictly first, so duplicate keys and out-of-profile values are rejected.
     """
-    return _canonical(obj)["canonical"].encode("ascii")
+    return _canonical_pair(obj)[0]
 
 
 def content_digest(obj: Any) -> str:
     """Lowercase hex SHA-256 of :func:`canonical_bytes` (same argument rules)."""
-    return _canonical(obj)["sha256"]
+    return _canonical_pair(obj)[1]
 
 
 def validate(record: Document, kind: str | None = None) -> ValidationReport:
     """Validate a v1 record (``contract``, ``receipt`` or ``decision``; inferred from ``schema``
     when ``kind`` is None). An invalid record is a report with ``valid=False``, not an exception."""
-    d = result(_native.validate(to_text(record), kind or ""))
+    if isinstance(record, bytes) and not record.isascii():
+        # Non-ASCII bytes: the Stage A path decides (and words) the UTF-8 and profile errors.
+        d = result(_native.validate(to_text(record), kind or ""))
+        return ValidationReport(
+            valid=d["valid"],
+            kind=d["kind"],
+            schema=d["schema"],
+            issues=tuple(Issue(i["code"], i["path"], i["message"]) for i in d["issues"]),
+        )
+    # Lean native result (ledger, Stage B): the issue list crosses as JSON only when invalid.
+    data = record if isinstance(record, bytes) else to_text(record).encode("utf-8")
+    checked, err = _native.check_bytes(data, kind or "", False)
+    if checked is None:
+        raise error_from(json.loads(err or "{}"))
+    valid, k, _digest, issues_json = checked
+    issues = () if issues_json is None else json.loads(issues_json)
     return ValidationReport(
-        valid=d["valid"],
-        kind=d["kind"],
-        schema=d["schema"],
-        issues=tuple(Issue(i["code"], i["path"], i["message"]) for i in d["issues"]),
+        valid=valid,
+        kind=k,
+        schema=_SCHEMAS.get(k) if k else None,
+        issues=tuple(Issue(i["code"], i["path"], i["message"]) for i in issues),
     )
+
+
+_SCHEMAS = {
+    "contract": "dhrithi.contract/1",
+    "receipt": "dhrithi.receipt/1",
+    "decision": "dhrithi.decision/1",
+}
 
 
 def compile_contract(
@@ -188,10 +226,25 @@ class EvidenceStore:
 
     @classmethod
     def open(
-        cls, path: str | os.PathLike[str], tenant: str, deployment_id: str | None = None
+        cls,
+        path: str | os.PathLike[str],
+        tenant: str,
+        deployment_id: str | None = None,
+        *,
+        durability: str = "full",
     ) -> EvidenceStore:
-        """Open, creating and migrating if needed, the SQLite store at ``path``."""
-        return cls._open(os.fspath(path), tenant, deployment_id)
+        """Open, creating and migrating if needed, the SQLite store at ``path``.
+
+        ``durability="full"`` (the default) syncs every commit: an ``accepted`` outcome survives
+        a process crash and a power loss. ``"normal"`` is an explicit opt-in that survives a
+        process crash but may lose the last commits on a power loss or operating-system crash.
+        """
+        if durability == "full":
+            return cls._open(os.fspath(path), tenant, deployment_id)
+        native, err = _native.open_store(os.fspath(path), tenant, deployment_id, durability)
+        if native is None:
+            raise error_from(json.loads(err or "{}"))
+        return cls(native, os.fspath(path), tenant, deployment_id)
 
     @property
     def native(self) -> _native.Store:

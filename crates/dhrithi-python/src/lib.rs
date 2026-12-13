@@ -123,5 +123,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(evaluate_admission, m)?)?;
     m.add_function(wrap_pyfunction!(aggregate_verdict, m)?)?;
     m.add_class::<Store>()?;
+    // --- ledger (Stage B) ---
+    ledger::register(m)?;
     Ok(())
 }
+
+// --- ledger (Stage B) ---
+mod ledger;

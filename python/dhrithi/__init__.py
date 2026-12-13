@@ -117,3 +117,30 @@ __all__ = [
     "record_event",
     "validate",
 ]
+
+# --- ledger (Stage B) ---
+from dhrithi.batch import (
+    CoverageSummary,
+    ImportBatch,
+    RecordCheck,
+    assess_coverage_many,
+    canonicalize_bytes,
+    digest_bytes,
+    digest_many,
+    record_events,
+    validate_bytes,
+    validate_many,
+)
+
+__all__ += [
+    "CoverageSummary",
+    "ImportBatch",
+    "RecordCheck",
+    "assess_coverage_many",
+    "canonicalize_bytes",
+    "digest_bytes",
+    "digest_many",
+    "record_events",
+    "validate_bytes",
+    "validate_many",
+]
