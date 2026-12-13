@@ -360,7 +360,7 @@ pub trait EvidenceStore: Send + Sync {
         Err(runs_unsupported())
     }
 
-    /// Return the stored run for `run_id`, or run `exec` (which returns the canonical result
+    /// Return the stored run for `run_id`, or run `compute` (which returns the canonical result
     /// text), store its result and return it, atomically: concurrent callers in any thread or
     /// process execute at most once per run ID. The flag is true when this call executed. In
     /// SQLite this write applies any pending migrations in the same immediate transaction.
@@ -368,9 +368,9 @@ pub trait EvidenceStore: Send + Sync {
         &self,
         run_id: &str,
         request_sha256: &str,
-        exec: &mut dyn FnMut() -> Result<String>,
+        compute: &mut dyn FnMut() -> Result<String>,
     ) -> Result<(RunRow, bool)> {
-        let _ = (run_id, request_sha256, exec);
+        let _ = (run_id, request_sha256, compute);
         Err(runs_unsupported())
     }
 }

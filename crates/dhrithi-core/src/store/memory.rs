@@ -280,7 +280,7 @@ impl EvidenceStore for MemoryStore {
         &self,
         run_id: &str,
         request_sha256: &str,
-        exec: &mut dyn FnMut() -> Result<String>,
+        compute: &mut dyn FnMut() -> Result<String>,
     ) -> Result<(RunRow, bool)> {
         let mut st = self.lock()?;
         st.check_mode(&self.scope)?;
@@ -290,7 +290,7 @@ impl EvidenceStore for MemoryStore {
         }
         let row = RunRow {
             request_sha256: request_sha256.to_owned(),
-            result: exec()?,
+            result: compute()?,
         };
         st.claim_mode(&self.scope)?;
         st.runs.insert(key, row.clone());

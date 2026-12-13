@@ -362,18 +362,18 @@ pub struct StoredRun {
     pub result: Arc<Value>,
 }
 
-/// Where run results live. `execute_once` must run `exec` at most once per run ID, even when
+/// Where run results live. `execute_once` must run `compute` at most once per run ID, even when
 /// callers race: [`MemoryLedger`] in process, [`StoreLedger`] in an evidence store.
 pub trait ResultLedger: Send + Sync {
     /// The stored result for `run_id`, without executing anything.
     fn get(&self, run_id: &str) -> Option<StoredRun>;
-    /// Return the stored run, or execute `exec`, store and return it. The flag is true when this
+    /// Return the stored run, or execute `compute`, store and return it. The flag is true when this
     /// call executed.
     fn execute_once(
         &self,
         run_id: &str,
         request_sha256: &str,
-        exec: &mut dyn FnMut() -> Result<Value>,
+        compute: &mut dyn FnMut() -> Result<Value>,
     ) -> Result<(StoredRun, bool)>;
     /// How many executions this ledger has performed.
     fn executions(&self) -> u64;
@@ -406,7 +406,7 @@ impl ResultLedger for MemoryLedger {
         &self,
         run_id: &str,
         request_sha256: &str,
-        exec: &mut dyn FnMut() -> Result<Value>,
+        compute: &mut dyn FnMut() -> Result<Value>,
     ) -> Result<(StoredRun, bool)> {
         let mut g = self
             .inner
@@ -415,7 +415,7 @@ impl ResultLedger for MemoryLedger {
         if let Some(s) = g.0.get(run_id) {
             return Ok((s.clone(), false));
         }
-        let result = exec()?;
+        let result = compute()?;
         let stored = StoredRun {
             request_sha256: request_sha256.to_owned(),
             result: Arc::new(result),
@@ -468,12 +468,12 @@ impl ResultLedger for StoreLedger<'_> {
         &self,
         run_id: &str,
         request_sha256: &str,
-        exec: &mut dyn FnMut() -> Result<Value>,
+        compute: &mut dyn FnMut() -> Result<Value>,
     ) -> Result<(StoredRun, bool)> {
         let (row, executed) = self
             .store
             .run_execute_once(run_id, request_sha256, &mut || {
-                exec().map(|v| json::to_string(&v))
+                compute().map(|v| json::to_string(&v))
             })?;
         if executed {
             self.executions.fetch_add(1, Ordering::Relaxed);
