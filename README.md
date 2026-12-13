@@ -2,7 +2,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/dhrithi)](https://pypi.org/project/dhrithi/)
 [![Python](https://img.shields.io/pypi/pyversions/dhrithi)](https://pypi.org/project/dhrithi/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/Neo-Pragnya/Dhrithi/blob/main/LICENSE)
 
 **Prove that the limit you wrote down is the limit that ran.**
 
@@ -89,22 +89,22 @@ measurement of a production system.
 
 The documentation site is at <https://neo-pragnya.github.io/Dhrithi/>; it renders the same files as `docs/`.
 
-- [Getting started](docs/guides/getting-started.md) · [Python API](docs/reference/python-api.md) ·
-  [CLI](docs/reference/cli.md) · [Reason codes](docs/reference/reason-codes.md) ·
-  [Wire profile](docs/reference/wire-profile.md) · [JSON Schemas](docs/reference/schemas.md)
-- [Batch API](docs/reference/batch-api.md) · [Budget ledger](docs/reference/budget-ledger.md) ·
-  [Evidence verifier](docs/reference/provenance.md) · [Observation windows](docs/reference/observation-windows.md) ·
-  [SLO evaluation](docs/reference/slo.md) · [Capability binding](docs/reference/capability-binding.md) ·
-  [Regression cases](docs/reference/regression-cases.md) · [Guide-agent example](docs/guides/guide-agent-example.md)
-- [Architecture](docs/concepts/architecture.md) · [Why a Rust core](docs/adr/0001-rust-core.md) ·
-  [Open questions](docs/open-questions.md) · [Traceability](docs/traceability.md) ·
-  [Benchmarks](benchmarks/README.md)
+- [Getting started](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/guides/getting-started.md) · [Python API](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/python-api.md) ·
+  [CLI](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/cli.md) · [Reason codes](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/reason-codes.md) ·
+  [Wire profile](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/wire-profile.md) · [JSON Schemas](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/schemas.md)
+- [Batch API](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/batch-api.md) · [Budget ledger](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/budget-ledger.md) ·
+  [Evidence verifier](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/provenance.md) · [Observation windows](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/observation-windows.md) ·
+  [SLO evaluation](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/slo.md) · [Capability binding](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/capability-binding.md) ·
+  [Regression cases](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/regression-cases.md) · [Guide-agent example](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/guides/guide-agent-example.md)
+- [Architecture](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/concepts/architecture.md) · [Why a Rust core](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/adr/0001-rust-core.md) ·
+  [Open questions](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/open-questions.md) · [Traceability](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/traceability.md) ·
+  [Benchmarks](https://github.com/Neo-Pragnya/Dhrithi/blob/main/benchmarks/README.md)
 
 ## Status
 
 0.1.0 is alpha. Every acceptance ID of the eight Dhrithi packets of the specification has a passing named test
-(see [Traceability](docs/traceability.md), which also says what each test does not prove). What remains is in
-[ROADMAP.md](ROADMAP.md): real runtime adapters, importers into other tools' trace models, more rule types
+(see [Traceability](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/traceability.md), which also says what each test does not prove). What remains is in
+[ROADMAP.md](https://github.com/Neo-Pragnya/Dhrithi/blob/main/ROADMAP.md): real runtime adapters, importers into other tools' trace models, more rule types
 under a new schema version, and manifest signatures.
 
-MIT licensed. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+MIT licensed. See [CONTRIBUTING.md](https://github.com/Neo-Pragnya/Dhrithi/blob/main/CONTRIBUTING.md) and [SECURITY.md](https://github.com/Neo-Pragnya/Dhrithi/blob/main/SECURITY.md).
