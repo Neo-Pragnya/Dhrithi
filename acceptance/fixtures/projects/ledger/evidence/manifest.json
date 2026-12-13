@@ -1,0 +1,54 @@
+{
+  "schema": "dhrithi.manifest/1",
+  "manifest_id": "evidence-r8",
+  "artifacts": [
+    {
+      "name": "bundle-a",
+      "kind": "contract_bundle",
+      "path": "bundles/a.json",
+      "sha256": "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7",
+      "required": true
+    },
+    {
+      "name": "bundle-b",
+      "kind": "contract_bundle",
+      "path": "bundles/b.json",
+      "sha256": "04e1a90c918c06b62fa6ee267b0c49b296f903cc409c3b37262d2fd11bc41edc",
+      "required": true
+    },
+    {
+      "name": "receipt-a",
+      "kind": "capability_receipt",
+      "path": "receipts/a.json",
+      "sha256": "059d9659d976d796d0ffa06cb75f69e18150f52f2bf5a2708131f46372e24a5b",
+      "required": true
+    },
+    {
+      "name": "receipt-b",
+      "kind": "capability_receipt",
+      "path": "receipts/b.json",
+      "sha256": "a324e68ab9541bd72ba10d7b25d66ab6bb7d2553741bff47b7e81622ad116ee0",
+      "required": true
+    },
+    {
+      "name": "trace-a3",
+      "kind": "decision_event",
+      "path": "events/a3.json",
+      "sha256": "57f00734ccbc99957108665145bcfb04c00125d4af2ed2e294e7233c884fbac0",
+      "required": true
+    },
+    {
+      "name": "gate-report",
+      "kind": "file",
+      "path": "reports/gate.txt",
+      "sha256": "3f40e9e545e1620cd99ceca46d8ca8222404c2baa38328c26012d79889d58021",
+      "required": true,
+      "depends_on": [
+        {
+          "name": "bundle-a",
+          "sha256": "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7"
+        }
+      ]
+    }
+  ]
+}

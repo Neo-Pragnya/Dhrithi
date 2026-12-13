@@ -1,0 +1,187 @@
+"""Release evidence: the ``dhrithi.manifest/1`` manifest, the offline verifier and semantic diffs.
+
+:func:`verify` reads one manifest and only the files it names, relative to the manifest's
+directory, and reports each artifact and each join as ``verified``, ``missing_evidence``,
+``invalid_evidence`` or ``integrity_conflict``. Missing evidence (repair the archive) and an
+integrity conflict (investigate contradictory evidence) are never merged into one failure.
+
+Joins checked:
+
+- each receipt's ``bundle_sha256`` resolves to a bundle in the manifest by the digest of its bytes;
+- each decision joins to the receipt of *its own deployment* naming the same bundle digest, then to
+  that bundle, and must replay under that bundle's rule (an old deployment's trace is judged by
+  the old rule, not the latest release);
+- each ``depends_on`` digest equals the digest of the artifact found.
+
+:func:`semantic_diff` compares two bundles rule by rule and requires an explicit
+``dhrithi.migration/1`` record when a rule's meaning changes (operation, scope, unit, enforcement
+point, mode) even though every JSON field name is unchanged.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+from dhrithi import _native
+from dhrithi._bridge import result
+from dhrithi.batch import as_bytes
+
+MANIFEST_SCHEMA = "dhrithi.manifest/1"
+MIGRATION_SCHEMA = "dhrithi.migration/1"
+ARTIFACT_KINDS = ("contract_bundle", "capability_receipt", "decision_event", "file")
+
+
+class VerificationStatus(StrEnum):
+    """Outcome of verification, from best to worst."""
+
+    VERIFIED = "verified"
+    MISSING_EVIDENCE = "missing_evidence"
+    INVALID_EVIDENCE = "invalid_evidence"
+    INTEGRITY_CONFLICT = "integrity_conflict"
+
+
+class DiffStatus(StrEnum):
+    """Outcome of :func:`semantic_diff`."""
+
+    UNCHANGED = "unchanged"
+    REVISED = "revised"
+    MIGRATION_REQUIRED = "migration_required"
+    MIGRATED = "migrated"
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One verifier finding. ``expected`` is the identity that was looked for; ``actual`` what was
+    found instead (None when nothing was found)."""
+
+    status: VerificationStatus
+    code: str
+    artifact: str
+    message: str
+    expected: Mapping[str, Any]
+    actual: Mapping[str, Any] | None
+
+
+@dataclass(frozen=True)
+class VerificationReport:
+    """Result of :func:`verify`."""
+
+    status: VerificationStatus
+    manifest_id: str
+    artifacts: tuple[Mapping[str, Any], ...]
+    joins: tuple[Mapping[str, Any], ...]
+    findings: tuple[Finding, ...]
+
+    @classmethod
+    def from_json(cls, d: Mapping[str, Any]) -> VerificationReport:
+        return cls(
+            status=VerificationStatus(d["status"]),
+            manifest_id=d["manifest_id"],
+            artifacts=tuple(d["artifacts"]),
+            joins=tuple(d["joins"]),
+            findings=tuple(
+                Finding(**dict(f, status=VerificationStatus(f["status"]))) for f in d["findings"]
+            ),
+        )
+
+    def codes(self) -> list[str]:
+        """Finding codes in discovery order."""
+        return [f.code for f in self.findings]
+
+
+@dataclass(frozen=True)
+class SemanticDiff:
+    """Result of :func:`semantic_diff`. ``uncovered`` lists the semantic changes no migration
+    covers; ``new_v1_issues`` lists what v1 cannot express in the new bundle."""
+
+    status: DiffStatus
+    old_sha256: str
+    new_sha256: str
+    changes: tuple[Mapping[str, Any], ...]
+    uncovered: tuple[Mapping[str, Any], ...]
+    migration_issues: tuple[Mapping[str, Any], ...]
+    old_v1_issues: tuple[Mapping[str, Any], ...]
+    new_v1_issues: tuple[Mapping[str, Any], ...]
+
+    @classmethod
+    def from_json(cls, d: Mapping[str, Any]) -> SemanticDiff:
+        return cls(
+            status=DiffStatus(d["status"]),
+            old_sha256=d["old_sha256"],
+            new_sha256=d["new_sha256"],
+            **{
+                k: tuple(d[k])
+                for k in (
+                    "changes",
+                    "uncovered",
+                    "migration_issues",
+                    "old_v1_issues",
+                    "new_v1_issues",
+                )
+            },
+        )
+
+
+def verify(path: str | os.PathLike[str]) -> VerificationReport:
+    """Verify a manifest file, or the ``manifest.json`` of a directory, offline. An unreadable or
+    invalid manifest raises; every artifact or join problem is a finding in the report."""
+    return VerificationReport.from_json(result(_native.provenance_verify(os.fspath(path))))
+
+
+def artifact_digest(kind: str, data: bytes | str | Mapping[str, Any]) -> str:
+    """The identity digest an artifact of ``kind`` is listed under: the canonical SHA-256 for a JSON
+    kind (duplicate keys are rejected first), the raw-byte SHA-256 for ``file``."""
+    digest: str = result(_native.artifact_digest(kind, as_bytes(data)))["sha256"]
+    return digest
+
+
+@dataclass(frozen=True)
+class ArtifactSpec:
+    """An entry for :func:`build_manifest`. ``depends_on`` names other entries; their digests are
+    filled in from the files."""
+
+    name: str
+    kind: str
+    path: str
+    required: bool = True
+    depends_on: Sequence[str] = ()
+
+
+def build_manifest(
+    root: str | os.PathLike[str], manifest_id: str, artifacts: Iterable[ArtifactSpec]
+) -> dict[str, Any]:
+    """A ``dhrithi.manifest/1`` for files under ``root``, digesting each file as it is now."""
+    base = Path(root)
+    specs = list(artifacts)
+    digests = {s.name: artifact_digest(s.kind, (base / s.path).read_bytes()) for s in specs}
+    entries: list[dict[str, Any]] = []
+    for s in specs:
+        e: dict[str, Any] = {
+            "name": s.name,
+            "kind": s.kind,
+            "path": s.path,
+            "sha256": digests[s.name],
+            "required": s.required,
+        }
+        if s.depends_on:
+            e["depends_on"] = [{"name": d, "sha256": digests[d]} for d in s.depends_on]
+        entries.append(e)
+    manifest = {"schema": MANIFEST_SCHEMA, "manifest_id": manifest_id, "artifacts": entries}
+    result(_native.provenance_manifest(json.dumps(manifest).encode("ascii")))  # validate
+    return manifest
+
+
+def semantic_diff(
+    old: bytes | str | Mapping[str, Any],
+    new: bytes | str | Mapping[str, Any],
+    migration: bytes | str | Mapping[str, Any] | None = None,
+) -> SemanticDiff:
+    """Compare two bundles rule by rule (see the module documentation)."""
+    mig = None if migration is None else as_bytes(migration)
+    return SemanticDiff.from_json(result(_native.semantic_diff(as_bytes(old), as_bytes(new), mig)))

@@ -48,10 +48,11 @@ pub fn loads_strict(text: &str) -> String {
 
 /// Canonical text and digest of a JSON document: `{"canonical", "sha256"}`.
 pub fn canonical(text: &str) -> String {
-    envelope(json::parse_with(text, Limits::BATCH).and_then(|v| {
-        let c = json::canonical_string(&v)?;
-        let d = json::sha256_hex(c.as_bytes());
-        Ok(obj([("canonical", c.into()), ("sha256", d.into())]))
+    // One pass from the text (same bytes and errors as parse + serialize; see json::canonicalize).
+    envelope(json::canonicalize(text.as_bytes(), Limits::BATCH).map(|c| {
+        let d = json::sha256_hex(&c);
+        let c = String::from_utf8(c).unwrap_or_default();
+        obj([("canonical", c.into()), ("sha256", d.into())])
     }))
 }
 

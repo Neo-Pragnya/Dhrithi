@@ -178,6 +178,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("conformance-adapter", help="answer one runner request on stdin")
     s.set_defaults(func=_cmd_adapter)
+
+    # --- ledger (Stage B) ---
+    from dhrithi import cli_ledger
+
+    cli_ledger.register(sub, _emit, _read)
     return p
 
 

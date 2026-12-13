@@ -11,9 +11,11 @@ capabilities:
   - { id: wire-profile, title: "Strict v1 wire profile: canonical digest, closed validators, stable reason codes", dimension: core, blocker: true }
   - { id: DHR-COMPILE, title: "Requirement set compiles to a contract bundle; target capability matrix names mismatches", dimension: core, blocker: true }
   - { id: DHR-WIRE, title: "Coverage binds identity before semantics; import is accepted / duplicate / conflict and persists", dimension: core, blocker: true }
-  - { id: DHR-BUDGET, title: "Inclusive admission boundary (admission part only in this release)", dimension: core, blocker: true }
+  - { id: DHR-BUDGET, title: "Inclusive admission boundary and the atomic root-run budget ledger (reserve, replay, identity conflict, settlement, fencing)", dimension: core, blocker: true }
   - { id: INT-QUALITY, title: "Hard-gate verdict: fail outranks unknown outranks pass; missing checks are named", dimension: governance, blocker: true }
   - { id: INT-RELEASE, title: "Offline validation of the v1 fixture with only the wheel installed (INT-RELEASE-AC02)", dimension: release, blocker: true }
+  # --- ledger (Stage B) ---
+  - { id: DHR-PROVENANCE, title: "Offline evidence verifier: missing, invalid and contradictory evidence kept apart; receipt and rule joins", dimension: governance, blocker: true }
 
 surface:
   - dhrithi                 # --version and --help (options are not part of a surface entry)
@@ -26,3 +28,10 @@ surface:
   - dhrithi admission
   - dhrithi verdict
   - dhrithi conformance-adapter
+  # --- ledger (Stage B) ---
+  - dhrithi budget reserve
+  - dhrithi budget observe
+  - dhrithi budget grant-epoch
+  - dhrithi budget state
+  - dhrithi verify
+  - dhrithi diff

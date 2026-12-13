@@ -255,6 +255,31 @@ pub trait EvidenceStore: Send + Sync {
     fn conflicts(&self) -> Result<Vec<ConflictRecord>>;
     /// Every rejection in this scope, by number.
     fn rejections(&self) -> Result<Vec<Rejection>>;
+
+    /// Apply batch steps in order. The default runs them one by one; the memory and SQLite stores
+    /// override it to run the whole batch under one lock / one transaction, so a later step sees
+    /// an earlier one (a duplicate inside the batch is classified as a duplicate).
+    fn apply_batch(&self, ops: Vec<BatchOp>) -> Result<Vec<BatchDone>> {
+        ops.into_iter()
+            .map(|op| match op {
+                BatchOp::Import {
+                    key,
+                    payload_sha256,
+                    payload,
+                } => self
+                    .import(&key, &payload_sha256, &payload)
+                    .map(BatchDone::Imported),
+                BatchOp::Reject(r) => self.reject(r).map(BatchDone::Rejected),
+            })
+            .collect()
+    }
+
+    /// Run `f` inside one atomic ledger transaction: every read and write `f` makes through the
+    /// [`LedgerTx`] commits together when `f` returns `Ok`, and none does when it returns `Err`.
+    fn with_ledger(&self, f: &mut dyn FnMut(&mut dyn LedgerTx) -> Result<()>) -> Result<()> {
+        let _ = f;
+        Err(ledger_unsupported())
+    }
 }
 
 /// Classify a delivery against the existing logical event, if any.
@@ -264,4 +289,79 @@ pub(crate) fn classify(existing: Option<&StoredEvent>, digest: &str) -> ImportSt
         Some(e) if e.payload_sha256 == digest => ImportStatus::Duplicate,
         Some(_) => ImportStatus::Conflict,
     }
+}
+
+// --- ledger (Stage B) ---
+
+pub mod ledger;
+
+pub use ledger::{LeaseRow, LedgerEvent, LedgerRow, LedgerTx, ReservationRow};
+
+/// How hard a SQLite store pushes each commit to disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Durability {
+    /// `synchronous = FULL` (the default): an `accepted` outcome survives a process crash and a
+    /// power loss once the call returns.
+    #[default]
+    Full,
+    /// `synchronous = NORMAL` in WAL mode: an `accepted` outcome survives a process crash, but the
+    /// last commits before a power loss or operating-system crash may be lost. Explicit opt-in.
+    Normal,
+}
+
+impl Durability {
+    /// Parse `full` or `normal`.
+    pub fn from_name(name: &str) -> Result<Self> {
+        match name {
+            "full" => Ok(Durability::Full),
+            "normal" => Ok(Durability::Normal),
+            other => Err(Error::at(
+                Code::InvalidRequest,
+                "$.durability",
+                format!("durability {other:?} is not full or normal"),
+            )),
+        }
+    }
+    /// The SQLite `synchronous` setting.
+    pub fn synchronous(self) -> &'static str {
+        match self {
+            Durability::Full => "FULL",
+            Durability::Normal => "NORMAL",
+        }
+    }
+}
+
+/// One step of a batch import: import a prepared event, or log a rejected delivery.
+#[derive(Debug, Clone)]
+pub enum BatchOp {
+    /// Import the canonical payload under `key`.
+    Import {
+        /// Redelivery key.
+        key: EventKey,
+        /// Canonical digest.
+        payload_sha256: String,
+        /// Canonical payload.
+        payload: String,
+    },
+    /// Log a rejection (the delivery was invalid, out of scope or did not join).
+    Reject(Rejection),
+}
+
+/// What one batch step did.
+#[derive(Debug, Clone)]
+#[allow(clippy::large_enum_variant)] // short-lived, one per batch step; boxing adds an allocation each
+pub enum BatchDone {
+    /// The import outcome.
+    Imported(Imported),
+    /// The stored rejection.
+    Rejected(Rejection),
+}
+
+/// The error a store without a budget ledger returns.
+pub fn ledger_unsupported() -> Error {
+    Error::at(
+        Code::StoreFailure,
+        "$",
+        "this store does not implement the budget ledger",
+    )
 }

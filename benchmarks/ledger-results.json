@@ -1,0 +1,85 @@
+{
+  "after": {
+    "check": {
+      "coverage": "73f09f11e9fc84795f32a99b2ef8ba4842e9df529d2b0ec3f79e475e0e1f3db9",
+      "digest": "db4212c1f6ed36036d528c819dd9962b1ccde3dc4459a7de2af158f04c311042",
+      "import": "f32ded6cb96654d2d7c0bae9e5d8c403bb0006f9a9d5a0410d9e5e46bb3dbedf",
+      "validate": "9fcad04f5b7f1503d96c12316753d72421e0b3a3c8f67abd58be7146a7c8e448"
+    },
+    "coverage_batch": 4.042999993544072,
+    "coverage_single": 14.019417998497374,
+    "digest_batch": 0.6180415002745576,
+    "digest_single": 2.107625001372071,
+    "import_memory_batch": 2.016375001403503,
+    "import_memory_single": 7.922975000110455,
+    "import_sqlite_batch": 8.901271001377609,
+    "import_sqlite_batch_normal": 8.663166499900399,
+    "import_sqlite_single": 74.97441650048131,
+    "python": "3.12.11",
+    "reserve_memory_4threads": {
+      "per_second": 43562.64379412196,
+      "reservations": 20000,
+      "seconds": 0.45910895799897844
+    },
+    "reserve_sqlite_1proc": {
+      "per_second": 6512.797272387415,
+      "reservations": 400,
+      "seconds": 0.06141754199779825
+    },
+    "reserve_sqlite_4proc": {
+      "per_second": 5867.299994769148,
+      "reservations": 1600,
+      "seconds": 0.2726978339997004
+    },
+    "validate_batch": 1.0004789983213414,
+    "validate_single": 4.4933540011697914,
+    "version": "0.1.0"
+  },
+  "before": {
+    "check": {
+      "coverage": "73f09f11e9fc84795f32a99b2ef8ba4842e9df529d2b0ec3f79e475e0e1f3db9",
+      "digest": "db4212c1f6ed36036d528c819dd9962b1ccde3dc4459a7de2af158f04c311042",
+      "import": "f32ded6cb96654d2d7c0bae9e5d8c403bb0006f9a9d5a0410d9e5e46bb3dbedf",
+      "validate": "9fcad04f5b7f1503d96c12316753d72421e0b3a3c8f67abd58be7146a7c8e448"
+    },
+    "coverage_single": 16.879168004379608,
+    "digest_single": 11.204708498553373,
+    "import_memory_single": 14.508166600717232,
+    "import_sqlite_single": 108.53647899784846,
+    "python": "3.12.11",
+    "validate_single": 7.599458502227208,
+    "version": "0.1.0"
+  },
+  "core": {
+    "memory_batch_us": 1.783,
+    "raw_sql_floor_us": 2.961,
+    "sqlite_batch_us": 4.752,
+    "sqlite_open_us": 1318.9
+  },
+  "machine": {
+    "cpu": "Apple M3 Ultra",
+    "cpus": "32",
+    "machine": "arm64",
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "python_after": "3.12.11",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)"
+  },
+  "reference": {
+    "check": {
+      "coverage": "73f09f11e9fc84795f32a99b2ef8ba4842e9df529d2b0ec3f79e475e0e1f3db9",
+      "digest": "db4212c1f6ed36036d528c819dd9962b1ccde3dc4459a7de2af158f04c311042",
+      "import": "f32ded6cb96654d2d7c0bae9e5d8c403bb0006f9a9d5a0410d9e5e46bb3dbedf",
+      "validate": "9fcad04f5b7f1503d96c12316753d72421e0b3a3c8f67abd58be7146a7c8e448"
+    },
+    "coverage": 11.590583992074244,
+    "digest": 9.2785000015283,
+    "import_memory": 10.085591601091437,
+    "jsonschema": "4.26.0",
+    "validate": 59.58312499933527
+  },
+  "targets": [
+    "Bytes to validated digest, batch, at least 5x the Python reference per record: 15.0x \u2014 met.",
+    "SQLite batch import (FULL durability) at least 20x Stage A's per-event rate: 12.2x \u2014 MISSED.",
+    "In-memory import faster than the reference: batch 5.0x, one call per event 1.3x \u2014 met for batch, met per event."
+  ]
+}

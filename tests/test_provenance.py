@@ -1,0 +1,221 @@
+"""DHR-PROVENANCE and INT-RELEASE-AC03/AC04 through the Python package and the CLI.
+
+Evidence is written to a fresh directory; verification runs from a different working directory and
+is given only the manifest path, so a dependence on the developer's paths or the network shows up.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+import dhrithi
+from dhrithi import (
+    ArtifactSpec,
+    DiffStatus,
+    VerificationStatus,
+    build_manifest,
+    cli,
+    semantic_diff,
+    verify,
+)
+from tests.fixtures import FIXTURE_DIGEST, wire, wire_text
+
+
+def write(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(value if isinstance(value, str) else json.dumps(value, indent=2), "utf-8")
+
+
+def evidence(root: Path) -> dict[str, Any]:
+    """Release A (limit 3) and B (limit 2), one receipt per instance, an old trace from A and a gate
+    report built against bundle A."""
+    a = wire("contract")
+    b = wire("contract")
+    b["release_id"] = "guide-r8"
+    b["rules"][0]["limit_inclusive"] = 2
+    write(root / "bundles/a.json", a)
+    write(root / "bundles/b.json", b)
+    ra = wire("receipt")
+    rb = dict(ra, deployment_id="guide-canary-02", release_id="guide-r8")
+    rb["bundle_sha256"] = dhrithi.content_digest(b)
+    write(root / "receipts/a.json", ra)
+    write(root / "receipts/b.json", rb)
+    d = dict(wire("decision"), current=2, action="admit_before_dispatch", event_id="evt-003")
+    write(root / "events/a3.json", d)
+    write(root / "reports/gate.txt", "8/8 pass\n")
+    m = build_manifest(
+        root,
+        "evidence-r8",
+        [
+            ArtifactSpec("bundle-a", "contract_bundle", "bundles/a.json"),
+            ArtifactSpec("bundle-b", "contract_bundle", "bundles/b.json"),
+            ArtifactSpec("receipt-a", "capability_receipt", "receipts/a.json"),
+            ArtifactSpec("receipt-b", "capability_receipt", "receipts/b.json"),
+            ArtifactSpec("trace-a3", "decision_event", "events/a3.json"),
+            ArtifactSpec("gate-report", "file", "reports/gate.txt", depends_on=("bundle-a",)),
+        ],
+    )
+    write(root / "manifest.json", m)
+    return m
+
+
+@pytest.fixture
+def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    r = tmp_path / "evidence"
+    evidence(r)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    return r
+
+
+def test_dhr_provenance_ac01_old_trace_is_judged_by_its_own_deployment(root: Path) -> None:
+    """DHR-PROVENANCE-AC01: a trace of the old deployment uploaded after release B went live
+    resolves the old bundle digest and the instance-specific receipt, and replays under limit 3."""
+    r = verify(root / "manifest.json")
+    assert r.status is VerificationStatus.VERIFIED, r.findings
+    (j,) = r.joins
+    assert j["receipt"] == "receipt-a"
+    assert j["bundle"] == FIXTURE_DIGEST
+    assert j["limit_inclusive"] == 3
+    assert j["replayed_action"] == j["recorded_action"] == "admit_before_dispatch"
+    assert cli.main(["verify", str(root)]) == 0
+
+
+def test_dhr_provenance_ac02_changed_rule_with_retained_digest(root: Path) -> None:
+    """DHR-PROVENANCE-AC02: the bundle's limit changes 3 -> 2 while manifest and receipt keep the
+    old SHA-256; both files still satisfy their schemas, and verification reports a conflict."""
+    a = wire("contract")
+    a["rules"][0]["limit_inclusive"] = 2
+    assert dhrithi.validate(a).valid
+    write(root / "bundles/a.json", a)
+    r = verify(root)
+    assert r.status is VerificationStatus.INTEGRITY_CONFLICT
+    assert "digest_mismatch" in r.codes()
+    assert "receipt_bundle_mismatch" in r.codes()
+    assert cli.main(["verify", str(root / "manifest.json")]) == 1
+
+
+def test_dhr_provenance_ac03_missing_bundle_names_its_expected_identity(root: Path) -> None:
+    """DHR-PROVENANCE-AC03: an absent required bundle is missing evidence carrying its expected
+    name, kind, path and digest, distinct from an integrity failure."""
+    (root / "bundles/a.json").unlink()
+    r = verify(root)
+    assert r.status is VerificationStatus.MISSING_EVIDENCE
+    f = next(f for f in r.findings if f.code == "artifact_missing")
+    assert f.expected == {
+        "name": "bundle-a",
+        "kind": "contract_bundle",
+        "path": "bundles/a.json",
+        "sha256": FIXTURE_DIGEST,
+    }
+    assert f.actual is None
+    assert cli.main(["verify", str(root)]) == 3
+
+
+def test_dhr_provenance_ac04_duplicate_key_rejected_before_digest(root: Path) -> None:
+    """DHR-PROVENANCE-AC04: a duplicate key in an artifact's original bytes is rejected by the
+    strict reader; no digest is computed or reported for it."""
+    text = wire_text("receipt").replace(
+        '"producer": "fixture-runtime",',
+        '"producer": "fixture-runtime", "producer": "other-runtime",',
+        1,
+    )
+    write(root / "receipts/a.json", text)
+    r = verify(root)
+    assert r.status is VerificationStatus.INVALID_EVIDENCE
+    f = r.findings[0]
+    assert f.code == "artifact_unreadable"
+    assert f.actual == {"code": "duplicate_key", "sha256": None}
+    entry = next(a for a in r.artifacts if a["name"] == "receipt-a")
+    assert entry["actual_sha256"] is None
+    with pytest.raises(dhrithi.ValidationError) as e:
+        dhrithi.artifact_digest("capability_receipt", text)
+    assert e.value.code == "duplicate_key"
+
+
+def test_missing_and_altered_files_are_separate_findings(root: Path) -> None:
+    (root / "bundles/b.json").unlink()
+    write(root / "reports/gate.txt", "7/8 pass\n")
+    r = verify(root)
+    assert r.status is VerificationStatus.INTEGRITY_CONFLICT
+    assert {"artifact_missing", "digest_mismatch"} <= set(r.codes())
+
+
+def test_int_release_ac04_incompatible_artifacts_name_dependency_and_digest(root: Path) -> None:
+    """INT-RELEASE-AC04: a gate report built against an older bundle-a is reported with the
+    dependency name, the digest it expected and the digest found."""
+    m = json.loads((root / "manifest.json").read_text())
+    gate = next(a for a in m["artifacts"] if a["name"] == "gate-report")
+    gate["depends_on"][0]["sha256"] = "a" * 64
+    write(root / "manifest.json", m)
+    r = verify(root)
+    assert r.status is VerificationStatus.INTEGRITY_CONFLICT
+    (f,) = r.findings
+    assert (f.code, f.artifact) == ("dependency_mismatch", "gate-report")
+    assert f.expected == {"dependency": "bundle-a", "sha256": "a" * 64}
+    assert f.actual == {"dependency": "bundle-a", "sha256": FIXTURE_DIGEST}
+
+
+def test_int_release_ac03_scope_change_requires_explicit_migration(tmp_path: Path) -> None:
+    """INT-RELEASE-AC03: a release changes a rule's scope with every JSON field name unchanged;
+    the diff flags it and only an explicit migration for exactly these bundles clears it."""
+    old = wire("contract")
+    new = wire("contract")
+    new["rules"][0]["scope"] = "worker"
+    d = semantic_diff(old, new)
+    assert d.status is DiffStatus.MIGRATION_REQUIRED
+    assert [(c["field"], c["from"], c["to"]) for c in d.uncovered] == [
+        ("scope", "root_run", "worker")
+    ]
+    assert d.new_v1_issues and not d.old_v1_issues
+    mig = {
+        "schema": "dhrithi.migration/1",
+        "from_bundle_sha256": d.old_sha256,
+        "to_bundle_sha256": d.new_sha256,
+        "changes": [
+            {
+                "rule_id": "retrieval-attempt-ceiling",
+                "field": "scope",
+                "from": "root_run",
+                "to": "worker",
+            }
+        ],
+    }
+    assert semantic_diff(old, new, mig).status is DiffStatus.MIGRATED
+    write(tmp_path / "old.json", old)
+    write(tmp_path / "new.json", new)
+    write(tmp_path / "mig.json", mig)
+    assert cli.main(["diff", str(tmp_path / "old.json"), str(tmp_path / "new.json")]) == 1
+    args = ["diff", str(tmp_path / "old.json"), str(tmp_path / "new.json")]
+    assert cli.main([*args, "--migration", str(tmp_path / "mig.json")]) == 0
+
+
+def test_bad_manifest_is_an_input_error(tmp_path: Path) -> None:
+    write(
+        tmp_path / "manifest.json",
+        {
+            "schema": "dhrithi.manifest/1",
+            "manifest_id": "m",
+            "artifacts": [
+                {
+                    "name": "a",
+                    "kind": "file",
+                    "path": "../outside",
+                    "sha256": "0" * 64,
+                    "required": True,
+                }
+            ],
+        },
+    )
+    with pytest.raises(dhrithi.ValidationError) as e:
+        verify(tmp_path)
+    assert e.value.code == "unsafe_path"
+    assert cli.main(["verify", str(tmp_path)]) == 2
+    assert cli.main(["verify", str(tmp_path / "nowhere")]) == 2
+    assert os.path.isdir(tmp_path)

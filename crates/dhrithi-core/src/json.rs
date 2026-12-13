@@ -189,8 +189,11 @@ pub fn parse_with(text: &str, limits: Limits) -> Result<Value> {
     Ok(v)
 }
 
+/// One step of the path to the value being read. A key is kept as the byte offset of its opening
+/// quote in the input and decoded only when an error message needs it, so the success path never
+/// copies a key for the path.
 enum Seg {
-    Key(String),
+    Key(usize),
     Index(usize),
 }
 
@@ -201,14 +204,25 @@ struct Parser<'a> {
     path: Vec<Seg>,
 }
 
+/// Decode the (already validated) string token starting at `at` in `b`.
+fn decode_key_at(b: &[u8], at: usize) -> String {
+    let mut p = Parser {
+        b,
+        i: at,
+        limits: Limits::BATCH,
+        path: Vec::new(),
+    };
+    p.string().unwrap_or_default()
+}
+
 /// Render a path stack as `$.a[0].b`.
-fn render_path(path: &[Seg]) -> String {
+fn render_path(b: &[u8], path: &[Seg]) -> String {
     let mut s = String::from("$");
     for seg in path {
         match seg {
-            Seg::Key(k) => {
+            Seg::Key(at) => {
                 s.push('.');
-                s.push_str(k);
+                s.push_str(&decode_key_at(b, *at));
             }
             Seg::Index(i) => {
                 let _ = write!(s, "[{i}]");
@@ -218,11 +232,26 @@ fn render_path(path: &[Seg]) -> String {
     s
 }
 
+/// Length of the leading run of plain bytes (and DEL too when `del` is set).
+#[inline]
+fn run_len(b: &[u8], del: bool) -> usize {
+    b.iter()
+        .position(|&c| !(plain(c) || (del && c == 0x7f)))
+        .unwrap_or(b.len())
+}
+
+/// True for a byte that a string run copies unchanged in both the reader and the canonical
+/// writer: printable ASCII except `"` and `\`.
+#[inline]
+fn plain(c: u8) -> bool {
+    (0x20..0x7f).contains(&c) && c != b'"' && c != b'\\'
+}
+
 impl Parser<'_> {
     fn err(&self, code: Code, msg: &str) -> Error {
         Error::at(
             code,
-            render_path(&self.path),
+            render_path(self.b, &self.path),
             format!("{msg} (byte {})", self.i),
         )
     }
@@ -246,7 +275,7 @@ impl Parser<'_> {
             Some(b't') => self.literal(b"true", Value::Bool(true)),
             Some(b'f') => self.literal(b"false", Value::Bool(false)),
             Some(b'n') => self.literal(b"null", Value::Null),
-            Some(b'-' | b'0'..=b'9') => self.number(),
+            Some(b'-' | b'0'..=b'9') => self.number().map(Value::Int),
             Some(c) if c >= 0x80 => {
                 Err(self.err(Code::InvalidJson, "non-ASCII byte outside a string"))
             }
@@ -288,6 +317,7 @@ impl Parser<'_> {
             if self.peek() != Some(b'"') {
                 return Err(self.err(Code::InvalidJson, "expected a string key"));
             }
+            let key_at = self.i;
             let key = self.string()?;
             self.ws();
             if self.peek() != Some(b':') {
@@ -295,7 +325,7 @@ impl Parser<'_> {
             }
             self.i += 1;
             self.ws();
-            self.path.push(Seg::Key(key.clone()));
+            self.path.push(Seg::Key(key_at));
             if map.contains_key(&key) {
                 let e = self.err(Code::DuplicateKey, &format!("duplicate key {key:?}"));
                 return Err(e);
@@ -359,43 +389,23 @@ impl Parser<'_> {
 
     fn string(&mut self) -> Result<String> {
         self.i += 1; // opening quote
-        let mut s = String::new();
+        let mut s: Vec<u8> = Vec::new();
         loop {
+            // Copy a run of plain bytes at once (DEL is plain for the reader too).
+            let start = self.i;
+            self.i += run_len(&self.b[start..], true);
+            s.extend_from_slice(&self.b[start..self.i]);
             let c = self
                 .peek()
                 .ok_or_else(|| self.err(Code::InvalidJson, "unterminated string"))?;
             match c {
                 b'"' => {
                     self.i += 1;
-                    return Ok(s);
+                    // Every byte pushed is ASCII, so this never fails.
+                    return String::from_utf8(s)
+                        .map_err(|_| self.err(Code::NonAsciiString, "character outside ASCII"));
                 }
-                b'\\' => {
-                    self.i += 1;
-                    let e = self
-                        .peek()
-                        .ok_or_else(|| self.err(Code::InvalidJson, "truncated escape"))?;
-                    self.i += 1;
-                    match e {
-                        b'"' => s.push('"'),
-                        b'\\' => s.push('\\'),
-                        b'/' => s.push('/'),
-                        b'b' => s.push('\u{8}'),
-                        b'f' => s.push('\u{c}'),
-                        b'n' => s.push('\n'),
-                        b'r' => s.push('\r'),
-                        b't' => s.push('\t'),
-                        b'u' => {
-                            let n = self.hex4()?;
-                            if n > 0x7f {
-                                return Err(self
-                                    .err(Code::NonAsciiString, "escaped character outside ASCII"));
-                            }
-                            // n <= 0x7f is always a valid char
-                            s.push(char::from(u8::try_from(n).unwrap_or(0)));
-                        }
-                        _ => return Err(self.err(Code::InvalidJson, "invalid escape")),
-                    }
-                }
+                b'\\' => s.push(self.escape()?),
                 0x00..=0x1f => {
                     return Err(self.err(Code::InvalidJson, "control character in a string"))
                 }
@@ -403,14 +413,42 @@ impl Parser<'_> {
                     return Err(self.err(Code::NonAsciiString, "character outside ASCII"))
                 }
                 _ => {
-                    s.push(c as char);
+                    s.push(c);
                     self.i += 1;
                 }
             }
         }
     }
 
-    fn number(&mut self) -> Result<Value> {
+    /// Read one escape sequence (the cursor is on the backslash); returns the ASCII byte it means.
+    fn escape(&mut self) -> Result<u8> {
+        self.i += 1;
+        let e = self
+            .peek()
+            .ok_or_else(|| self.err(Code::InvalidJson, "truncated escape"))?;
+        self.i += 1;
+        Ok(match e {
+            b'"' => b'"',
+            b'\\' => b'\\',
+            b'/' => b'/',
+            b'b' => 0x08,
+            b'f' => 0x0c,
+            b'n' => b'\n',
+            b'r' => b'\r',
+            b't' => b'\t',
+            b'u' => {
+                let n = self.hex4()?;
+                if n > 0x7f {
+                    return Err(self.err(Code::NonAsciiString, "escaped character outside ASCII"));
+                }
+                // n <= 0x7f always fits
+                u8::try_from(n).unwrap_or(0)
+            }
+            _ => return Err(self.err(Code::InvalidJson, "invalid escape")),
+        })
+    }
+
+    fn number(&mut self) -> Result<i64> {
         let start = self.i;
         let neg = self.peek() == Some(b'-');
         if neg {
@@ -478,8 +516,373 @@ impl Parser<'_> {
                 }
             };
         }
-        Ok(Value::Int(if neg { -n } else { n }))
+        Ok(if neg { -n } else { n })
     }
+}
+
+// ── one-pass canonical form from raw bytes ───────────────────────────────────────────────────────
+
+/// One member of an object being canonicalized: its decoded key (a range of the key arena) and
+/// its canonical `"key":value` bytes (a range of the output).
+struct Member {
+    key: (usize, usize),
+    seg: (usize, usize),
+}
+
+/// The strict reader and the canonical writer in one pass: no value tree is built. Each object's
+/// members are written in input order and reordered in place by key when they arrive unsorted.
+/// The checks, their order, the error codes, paths and messages are those of the tree reader
+/// (the two are compared by a differential property test).
+struct Canon<'a> {
+    p: Parser<'a>,
+    out: Vec<u8>,
+    keys: Vec<u8>,
+    members: Vec<Member>,
+    scratch: Vec<u8>,
+}
+
+/// Above this many keys an object's duplicate check switches from a scan to a set.
+const KEY_SCAN_MAX: usize = 64;
+
+fn write_canon_byte(out: &mut Vec<u8>, c: u8) {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    match c {
+        b'"' => out.extend_from_slice(b"\\\""),
+        b'\\' => out.extend_from_slice(b"\\\\"),
+        b'\n' => out.extend_from_slice(b"\\n"),
+        b'\r' => out.extend_from_slice(b"\\r"),
+        b'\t' => out.extend_from_slice(b"\\t"),
+        0x08 => out.extend_from_slice(b"\\b"),
+        0x0c => out.extend_from_slice(b"\\f"),
+        c if plain(c) => out.push(c),
+        c => out.extend_from_slice(&[
+            b'\\',
+            b'u',
+            b'0',
+            b'0',
+            HEX[usize::from(c >> 4)],
+            HEX[usize::from(c & 0x0f)],
+        ]),
+    }
+}
+
+impl Canon<'_> {
+    fn value(&mut self, depth: usize) -> Result<()> {
+        match self.p.peek() {
+            None => Err(self.p.err(Code::InvalidJson, "unexpected end of input")),
+            Some(b'{') => self.object(depth + 1),
+            Some(b'[') => self.array(depth + 1),
+            Some(b'"') => self.string(),
+            Some(b't') => self.literal(b"true"),
+            Some(b'f') => self.literal(b"false"),
+            Some(b'n') => self.literal(b"null"),
+            Some(b'-' | b'0'..=b'9') => {
+                let n = self.p.number()?;
+                let mut buf = [0u8; 20];
+                let mut k = buf.len();
+                let mut m = n.unsigned_abs();
+                loop {
+                    k -= 1;
+                    buf[k] = b'0' + u8::try_from(m % 10).unwrap_or(0);
+                    m /= 10;
+                    if m == 0 {
+                        break;
+                    }
+                }
+                if n < 0 {
+                    self.out.push(b'-');
+                }
+                self.out.extend_from_slice(&buf[k..]);
+                Ok(())
+            }
+            Some(c) if c >= 0x80 => Err(self
+                .p
+                .err(Code::InvalidJson, "non-ASCII byte outside a string")),
+            Some(_) => Err(self.p.err(Code::InvalidJson, "unexpected character")),
+        }
+    }
+
+    fn literal(&mut self, word: &[u8]) -> Result<()> {
+        if self.p.b[self.p.i..].starts_with(word) {
+            self.p.i += word.len();
+            self.out.extend_from_slice(word);
+            Ok(())
+        } else {
+            Err(self.p.err(Code::InvalidJson, "invalid literal"))
+        }
+    }
+
+    /// A string value, written in canonical form as it is read.
+    fn string(&mut self) -> Result<()> {
+        let p = &mut self.p;
+        p.i += 1;
+        self.out.push(b'"');
+        loop {
+            let start = p.i;
+            p.i += run_len(&p.b[start..], false);
+            self.out.extend_from_slice(&p.b[start..p.i]);
+            let c = p
+                .peek()
+                .ok_or_else(|| p.err(Code::InvalidJson, "unterminated string"))?;
+            match c {
+                b'"' => {
+                    p.i += 1;
+                    self.out.push(b'"');
+                    return Ok(());
+                }
+                b'\\' => {
+                    let e = p.escape()?;
+                    write_canon_byte(&mut self.out, e);
+                }
+                0x00..=0x1f => {
+                    return Err(p.err(Code::InvalidJson, "control character in a string"))
+                }
+                0x80..=0xff => return Err(p.err(Code::NonAsciiString, "character outside ASCII")),
+                c => {
+                    // DEL: accepted, written as an escape
+                    write_canon_byte(&mut self.out, c);
+                    p.i += 1;
+                }
+            }
+        }
+    }
+
+    /// A key: decoded into the key arena (the caller writes its canonical form).
+    fn key(&mut self) -> Result<()> {
+        let p = &mut self.p;
+        p.i += 1;
+        loop {
+            let start = p.i;
+            p.i += run_len(&p.b[start..], true);
+            self.keys.extend_from_slice(&p.b[start..p.i]);
+            let c = p
+                .peek()
+                .ok_or_else(|| p.err(Code::InvalidJson, "unterminated string"))?;
+            match c {
+                b'"' => {
+                    p.i += 1;
+                    return Ok(());
+                }
+                b'\\' => {
+                    let e = p.escape()?;
+                    self.keys.push(e);
+                }
+                0x00..=0x1f => {
+                    return Err(p.err(Code::InvalidJson, "control character in a string"))
+                }
+                _ => return Err(p.err(Code::NonAsciiString, "character outside ASCII")),
+            }
+        }
+    }
+
+    fn object(&mut self, depth: usize) -> Result<()> {
+        self.p.enter(depth)?;
+        self.p.i += 1; // '{'
+        self.out.push(b'{');
+        self.p.ws();
+        if self.p.peek() == Some(b'}') {
+            self.p.i += 1;
+            self.out.push(b'}');
+            return Ok(());
+        }
+        let base = self.members.len();
+        let key_base = self.keys.len();
+        let mut sorted = true;
+        let mut set: Option<std::collections::BTreeSet<Vec<u8>>> = None;
+        loop {
+            self.p.ws();
+            if self.p.peek() != Some(b'"') {
+                return Err(self.p.err(Code::InvalidJson, "expected a string key"));
+            }
+            let key_at = self.p.i;
+            let ks = self.keys.len();
+            self.key()?;
+            let ke = self.keys.len();
+            self.p.ws();
+            if self.p.peek() != Some(b':') {
+                return Err(self.p.err(Code::InvalidJson, "expected ':'"));
+            }
+            self.p.i += 1;
+            self.p.ws();
+            self.p.path.push(Seg::Key(key_at));
+            let count = self.members.len() - base;
+            let key = &self.keys[ks..ke];
+            let duplicate = if let Some(set) = set.as_mut() {
+                !set.insert(key.to_vec())
+            } else if count >= KEY_SCAN_MAX {
+                let mut all: std::collections::BTreeSet<Vec<u8>> = self.members[base..]
+                    .iter()
+                    .map(|m| self.keys[m.key.0..m.key.1].to_vec())
+                    .collect();
+                let dup = !all.insert(key.to_vec());
+                set = Some(all);
+                dup
+            } else {
+                self.members[base..]
+                    .iter()
+                    .any(|m| &self.keys[m.key.0..m.key.1] == key)
+            };
+            if duplicate {
+                let name = String::from_utf8_lossy(key).into_owned();
+                return Err(self
+                    .p
+                    .err(Code::DuplicateKey, &format!("duplicate key {name:?}")));
+            }
+            if let Some(last) = self.members.last().filter(|_| count > 0) {
+                if self.keys[last.key.0..last.key.1] > *key {
+                    sorted = false;
+                }
+                self.out.push(b',');
+            }
+            let ms = self.out.len();
+            self.out.push(b'"');
+            let key = &self.keys[ks..ke];
+            if key.iter().all(|&c| plain(c)) {
+                self.out.extend_from_slice(key);
+            } else {
+                for &c in key {
+                    write_canon_byte(&mut self.out, c);
+                }
+            }
+            self.out.extend_from_slice(b"\":");
+            self.value(depth)?;
+            self.p.path.pop();
+            self.members.push(Member {
+                key: (ks, ke),
+                seg: (ms, self.out.len()),
+            });
+            self.p.ws();
+            match self.p.peek() {
+                Some(b',') => self.p.i += 1,
+                Some(b'}') => {
+                    self.p.i += 1;
+                    if !sorted {
+                        self.reorder(base);
+                    }
+                    self.out.push(b'}');
+                    self.members.truncate(base);
+                    self.keys.truncate(key_base);
+                    return Ok(());
+                }
+                _ => return Err(self.p.err(Code::InvalidJson, "expected ',' or '}'")),
+            }
+        }
+    }
+
+    /// Rewrite the members of the open object starting at `base` in key order.
+    fn reorder(&mut self, base: usize) {
+        let region = self.members[base].seg.0;
+        self.scratch.clear();
+        self.scratch.extend_from_slice(&self.out[region..]);
+        let keys = &self.keys;
+        let mut order: Vec<&Member> = self.members[base..].iter().collect();
+        order.sort_by(|a, b| keys[a.key.0..a.key.1].cmp(&keys[b.key.0..b.key.1]));
+        self.out.truncate(region);
+        for (j, m) in order.iter().enumerate() {
+            if j > 0 {
+                self.out.push(b',');
+            }
+            self.out
+                .extend_from_slice(&self.scratch[m.seg.0 - region..m.seg.1 - region]);
+        }
+    }
+
+    fn array(&mut self, depth: usize) -> Result<()> {
+        self.p.enter(depth)?;
+        self.p.i += 1; // '['
+        self.out.push(b'[');
+        self.p.ws();
+        if self.p.peek() == Some(b']') {
+            self.p.i += 1;
+            self.out.push(b']');
+            return Ok(());
+        }
+        let mut n = 0usize;
+        loop {
+            self.p.ws();
+            if n > 0 {
+                self.out.push(b',');
+            }
+            self.p.path.push(Seg::Index(n));
+            self.value(depth)?;
+            self.p.path.pop();
+            n += 1;
+            self.p.ws();
+            match self.p.peek() {
+                Some(b',') => self.p.i += 1,
+                Some(b']') => {
+                    self.p.i += 1;
+                    self.out.push(b']');
+                    return Ok(());
+                }
+                _ => return Err(self.p.err(Code::InvalidJson, "expected ',' or ']'")),
+            }
+        }
+    }
+}
+
+/// Read `text` strictly under `limits` and append its canonical bytes to `out`, in one pass
+/// without building a value tree. Accepts and rejects exactly what [`parse_with`] does, with the
+/// same codes, paths and messages, and writes what [`to_string`] writes for the parsed value.
+/// `out` is cleared first.
+pub fn canonicalize_into(text: &[u8], limits: Limits, out: &mut Vec<u8>) -> Result<()> {
+    if text.len() > limits.max_bytes {
+        return Err(Error::at(
+            Code::InputTooLarge,
+            "$",
+            format!(
+                "document is {} bytes; the bound is {}",
+                text.len(),
+                limits.max_bytes
+            ),
+        ));
+    }
+    if let Err(e) = std::str::from_utf8(text) {
+        return Err(Error::at(
+            Code::InvalidJson,
+            "$",
+            format!("document is not UTF-8 (byte {})", e.valid_up_to()),
+        ));
+    }
+    out.clear();
+    let mut c = Canon {
+        p: Parser {
+            b: text,
+            i: 0,
+            limits,
+            path: Vec::with_capacity(8),
+        },
+        out: std::mem::take(out),
+        keys: Vec::with_capacity(256),
+        members: Vec::with_capacity(32),
+        scratch: Vec::new(),
+    };
+    c.out.reserve(text.len());
+    c.p.ws();
+    let r = c.value(0).and_then(|()| {
+        c.p.ws();
+        if c.p.i == c.p.b.len() {
+            Ok(())
+        } else {
+            Err(c
+                .p
+                .err(Code::InvalidJson, "unexpected data after the document"))
+        }
+    });
+    *out = c.out;
+    r
+}
+
+/// Canonical bytes of JSON text, read strictly in one pass (see [`canonicalize_into`]).
+pub fn canonicalize(text: &[u8], limits: Limits) -> Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len());
+    canonicalize_into(text, limits, &mut out)?;
+    Ok(out)
+}
+
+/// SHA-256 of the canonical bytes of JSON text, read strictly in one pass.
+pub fn digest_text(text: &[u8], limits: Limits) -> Result<String> {
+    canonicalize(text, limits).map(|c| sha256_hex(&c))
 }
 
 /// Check that a programmatically built value stays inside the profile.
@@ -542,7 +945,19 @@ pub fn check_profile(v: &Value) -> Result<()> {
 
 fn write_str(out: &mut String, s: &str) {
     out.push('"');
-    for ch in s.chars() {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        // Copy a run of bytes the canonical form keeps unchanged.
+        let start = i;
+        while i < b.len() && plain(b[i]) {
+            i += 1;
+        }
+        out.push_str(&s[start..i]);
+        let Some(ch) = s[i..].chars().next() else {
+            break;
+        };
+        i += ch.len_utf8();
         match ch {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
@@ -551,7 +966,6 @@ fn write_str(out: &mut String, s: &str) {
             '\t' => out.push_str("\\t"),
             '\u{8}' => out.push_str("\\b"),
             '\u{c}' => out.push_str("\\f"),
-            ' '..='~' => out.push(ch),
             _ => {
                 // Control characters, DEL and (outside canonical use) non-ASCII as \u escapes,
                 // UTF-16 surrogate pairs above the BMP.
@@ -619,10 +1033,12 @@ pub fn canonical_bytes(v: &Value) -> Result<Vec<u8>> {
 
 /// Lowercase hex SHA-256 of `bytes`.
 pub fn sha256_hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
     let digest = Sha256::digest(bytes);
     let mut s = String::with_capacity(64);
     for b in digest {
-        let _ = write!(s, "{b:02x}");
+        s.push(char::from(HEX[usize::from(b >> 4)]));
+        s.push(char::from(HEX[usize::from(b & 0x0f)]));
     }
     s
 }

@@ -20,6 +20,9 @@ thiserror = "2"
 # SQLite compiled from source into the crate: no system library, so the wheel cross-builds with zig
 rusqlite = { version = "0.42", features = ["bundled"] }
 proptest = "1"
+# --- ledger (Stage B) ---
+# data parallelism for batch entry points (independent records)
+rayon = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
