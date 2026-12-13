@@ -31,6 +31,7 @@ from typing import Any
 from dhrithi import _native
 from dhrithi._bridge import result
 from dhrithi.batch import as_bytes
+from dhrithi.errors import Issue, ValidationError
 
 MANIFEST_SCHEMA = "dhrithi.manifest/1"
 MIGRATION_SCHEMA = "dhrithi.migration/1"
@@ -156,25 +157,51 @@ class ArtifactSpec:
 def build_manifest(
     root: str | os.PathLike[str], manifest_id: str, artifacts: Iterable[ArtifactSpec]
 ) -> dict[str, Any]:
-    """A ``dhrithi.manifest/1`` for files under ``root``, digesting each file as it is now."""
+    """A ``dhrithi.manifest/1`` for files under ``root``, digesting each file as it is now.
+
+    The entries (names, kinds, paths, dependencies) are validated before any file is read, so an
+    unsafe path raises ``unsafe_path`` and nothing outside ``root`` is opened. A file that cannot
+    be read raises :class:`~dhrithi.ValidationError` with code ``invalid_request``.
+    """
     base = Path(root)
     specs = list(artifacts)
-    digests = {s.name: artifact_digest(s.kind, (base / s.path).read_bytes()) for s in specs}
-    entries: list[dict[str, Any]] = []
-    for s in specs:
-        e: dict[str, Any] = {
-            "name": s.name,
-            "kind": s.kind,
-            "path": s.path,
-            "sha256": digests[s.name],
-            "required": s.required,
-        }
-        if s.depends_on:
-            e["depends_on"] = [{"name": d, "sha256": digests[d]} for d in s.depends_on]
-        entries.append(e)
-    manifest = {"schema": MANIFEST_SCHEMA, "manifest_id": manifest_id, "artifacts": entries}
-    result(_native.provenance_manifest(json.dumps(manifest).encode("ascii")))  # validate
-    return manifest
+
+    def build(digests: Mapping[str, str]) -> dict[str, Any]:
+        entries: list[dict[str, Any]] = []
+        for s in specs:
+            e: dict[str, Any] = {
+                "name": s.name,
+                "kind": s.kind,
+                "path": s.path,
+                "sha256": digests.get(s.name, _PLACEHOLDER),
+                "required": s.required,
+            }
+            if s.depends_on:
+                e["depends_on"] = [
+                    {"name": d, "sha256": digests.get(d, _PLACEHOLDER)} for d in s.depends_on
+                ]
+            entries.append(e)
+        manifest = {"schema": MANIFEST_SCHEMA, "manifest_id": manifest_id, "artifacts": entries}
+        result(_native.provenance_manifest(json.dumps(manifest).encode("ascii")))  # validate
+        return manifest
+
+    build({})  # the paths are checked here, before anything is read
+    digests = {s.name: artifact_digest(s.kind, _read(base, s.path)) for s in specs}
+    return build(digests)
+
+
+_PLACEHOLDER = "0" * 64
+
+
+def _read(base: Path, path: str) -> bytes:
+    try:
+        return (base / path).read_bytes()
+    except OSError as exc:
+        raise ValidationError(
+            "invalid_request",
+            f"cannot read {path!r}: {exc.strerror or exc}",
+            (Issue("invalid_request", "$", f"cannot read {path!r}"),),
+        ) from None
 
 
 def semantic_diff(

@@ -406,12 +406,42 @@ pub fn verify_path(path: &Path) -> Result<Report> {
         )
     })?;
     let m = manifest(&raw)?;
-    let root = file.parent().unwrap_or_else(|| Path::new("."));
-    Ok(verify(&m, &mut |rel| match std::fs::read(root.join(rel)) {
-        Ok(b) => Ok(Some(b)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e.to_string()),
-    }))
+    let parent = match file.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    let root = parent.canonicalize().map_err(|e| {
+        Error::at(
+            Code::InvalidRequest,
+            "$",
+            format!(
+                "cannot resolve the evidence directory {}: {e}",
+                parent.display()
+            ),
+        )
+    })?;
+    Ok(verify(&m, &mut |rel| read_inside(&root, rel)))
+}
+
+/// Read the artifact at `rel` under the canonical directory `root`, refusing anything that is not
+/// a regular file inside `root` once every symbolic link is resolved. A link that leads outside
+/// the directory is never followed to its target's bytes, and a FIFO or device is never opened.
+fn read_inside(root: &Path, rel: &str) -> std::result::Result<Option<Vec<u8>>, String> {
+    let real = match root.join(rel).canonicalize() {
+        Ok(p) => p,
+        // an absent file or a dangling link: the artifact is missing
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+    };
+    if !real.starts_with(root) {
+        return Err("the path resolves outside the evidence directory".to_owned());
+    }
+    match std::fs::metadata(&real) {
+        Ok(md) if md.is_file() => {}
+        Ok(_) => return Err("not a regular file".to_owned()),
+        Err(e) => return Err(e.to_string()),
+    }
+    std::fs::read(&real).map(Some).map_err(|e| e.to_string())
 }
 
 /// A reader of artifact bytes by relative path: `Ok(None)` when absent, `Err` when unreadable.

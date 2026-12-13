@@ -219,3 +219,68 @@ def test_bad_manifest_is_an_input_error(tmp_path: Path) -> None:
     assert cli.main(["verify", str(tmp_path)]) == 2
     assert cli.main(["verify", str(tmp_path / "nowhere")]) == 2
     assert os.path.isdir(tmp_path)
+
+
+def _file_manifest(root: Path, path: str, digest: str) -> None:
+    write(
+        root / "manifest.json",
+        {
+            "schema": "dhrithi.manifest/1",
+            "manifest_id": "m",
+            "artifacts": [
+                {"name": "a", "kind": "file", "path": path, "sha256": digest, "required": True}
+            ],
+        },
+    )
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symbolic links need privileges on Windows")
+def test_verify_never_reads_through_a_symlink_that_leaves_the_directory(tmp_path: Path) -> None:
+    """A link inside the evidence directory that points outside it is not followed: the file it
+    names is never read, so its digest cannot verify."""
+    secret = tmp_path / "outside.txt"
+    secret.write_bytes(b"outside the evidence directory\n")
+    root = tmp_path / "evidence"
+    root.mkdir()
+    (root / "link.txt").symlink_to(secret)
+    (root / "dir").symlink_to(tmp_path, target_is_directory=True)
+    for path in ("link.txt", "dir/outside.txt"):
+        _file_manifest(root, path, dhrithi.artifact_digest("file", secret.read_bytes()))
+        r = verify(root)
+        assert r.status is not VerificationStatus.VERIFIED, path
+        assert r.codes() == ["artifact_unreadable"], path
+        assert "outside" in r.findings[0].message
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symbolic links need privileges on Windows")
+def test_verify_follows_a_symlink_that_stays_inside_the_directory(tmp_path: Path) -> None:
+    root = tmp_path / "evidence"
+    (root / "real").mkdir(parents=True)
+    (root / "real/gate.txt").write_bytes(b"8/8 pass\n")
+    (root / "link.txt").symlink_to(root / "real/gate.txt")
+    _file_manifest(root, "link.txt", dhrithi.artifact_digest("file", b"8/8 pass\n"))
+    assert verify(root).status is VerificationStatus.VERIFIED
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+def test_verify_does_not_open_a_named_pipe(tmp_path: Path) -> None:
+    """A FIFO named by the manifest would block a plain read forever; it is reported unreadable."""
+    root = tmp_path / "evidence"
+    root.mkdir()
+    os.mkfifo(root / "pipe")
+    _file_manifest(root, "pipe", "0" * 64)
+    r = verify(root)
+    assert r.codes() == ["artifact_unreadable"]
+
+
+def test_build_manifest_checks_paths_before_reading_any_file(tmp_path: Path) -> None:
+    """An unsafe or missing path is a typed error, and nothing outside the root is read."""
+    root = tmp_path / "evidence"
+    root.mkdir()
+    (tmp_path / "outside.txt").write_text("x")
+    with pytest.raises(dhrithi.ValidationError) as e:
+        build_manifest(root, "m", [ArtifactSpec("a", "file", "../outside.txt")])
+    assert e.value.code == "unsafe_path"
+    with pytest.raises(dhrithi.ValidationError) as e:
+        build_manifest(root, "m", [ArtifactSpec("a", "file", "absent.txt")])
+    assert e.value.code == "invalid_request"
