@@ -1,0 +1,76 @@
+"""Conversion between Python values and the JSON text the native module reads and writes.
+
+No domain rule lives here: the profile checks (floats, non-ASCII, unsafe integers, duplicate keys)
+all happen in the Rust reader. This module only turns Python objects into JSON text and envelopes
+back into results or typed exceptions.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from typing import Any
+
+from dhrithi.errors import FAMILIES, DhrithiError, Issue, ValidationError
+
+
+def _check_keys(value: Any, path: str) -> None:
+    """Reject object keys that are not strings (``json.dumps`` would silently stringify them)."""
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                where = f"{path}.{key!r}"
+                raise ValidationError(
+                    "invalid_type",
+                    f"object keys must be strings, found {type(key).__name__}",
+                    (Issue("invalid_type", where, "object keys must be strings"),),
+                )
+            _check_keys(item, f"{path}.{key}")
+    elif isinstance(value, list | tuple):
+        for i, item in enumerate(value):
+            _check_keys(item, f"{path}[{i}]")
+
+
+def to_text(value: Any) -> str:
+    """JSON text for a document argument.
+
+    ``str`` is passed through unchanged (it is parsed strictly by the native reader); ``bytes``
+    must be UTF-8. Anything with a ``to_json()`` method is converted first. Mappings and sequences
+    are serialized with ``json.dumps`` (ASCII escapes, NaN kept as a token) so the native reader
+    sees, and rejects with its own reason code, any float, non-ASCII string or unsafe integer.
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bytes | bytearray):
+        try:
+            return bytes(value).decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValidationError(
+                "invalid_json", "document is not UTF-8", (Issue("invalid_json", "$", str(exc)),)
+            ) from None
+    to_json = getattr(value, "to_json", None)
+    if callable(to_json):
+        value = to_json()
+    _check_keys(value, "$")
+    try:
+        return json.dumps(value, ensure_ascii=True, allow_nan=True)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError(
+            "invalid_type", f"value is not JSON-serializable: {exc}", (Issue("invalid_type", "$", str(exc)),)
+        ) from None
+
+
+def error_from(envelope: Mapping[str, Any]) -> DhrithiError:
+    """The typed exception for an error envelope."""
+    err = envelope["error"]
+    issues = tuple(Issue(i["code"], i["path"], i["message"]) for i in err.get("issues", ()))
+    cls = FAMILIES.get(err.get("family", "validation"), DhrithiError)
+    return cls(err["code"], err["message"], issues)
+
+
+def result(envelope_text: str) -> Any:
+    """Unwrap a native envelope, raising the typed exception on error."""
+    envelope = json.loads(envelope_text)
+    if envelope["ok"]:
+        return envelope["result"]
+    raise error_from(envelope)

@@ -1,0 +1,238 @@
+"""The public functions. Each one converts its arguments to JSON text, calls the Rust core and
+converts the result back; no rule is evaluated in Python."""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from dhrithi import _native
+from dhrithi._bridge import error_from, result, to_text
+from dhrithi.errors import Issue
+from dhrithi.types import (
+    AdmissionAction,
+    AdmissionDecision,
+    Advisory,
+    CheckResult,
+    CompatibilityReport,
+    ConflictRecord,
+    ContractBundle,
+    CoverageReport,
+    DeploymentRef,
+    ImportOutcome,
+    ImportReceipt,
+    Rejection,
+    ReleaseRef,
+    RequirementSet,
+    StoredEvent,
+    ValidationReport,
+    Verdict,
+    VerdictStatus,
+)
+
+Document = Mapping[str, Any] | ContractBundle | str | bytes
+
+
+def loads_strict(text: str | bytes) -> Any:
+    """Parse JSON text under the v1 wire profile.
+
+    Raises :class:`~dhrithi.ValidationError` with code ``duplicate_key``, ``float_not_allowed``,
+    ``non_ascii_string``, ``unsafe_integer``, ``input_too_large``, ``nesting_too_deep`` or
+    ``invalid_json``. Object keys come back sorted.
+    """
+    return result(_native.loads_strict(to_text(text)))
+
+
+def _canonical(obj: Any) -> dict[str, str]:
+    out: dict[str, str] = result(_native.canonical(to_text(obj)))
+    return out
+
+
+def canonical_bytes(obj: Any) -> bytes:
+    """Canonical bytes: compact, sorted keys, ASCII, safe integers only. Text is parsed strictly first."""
+    return _canonical(obj)["canonical"].encode("ascii")
+
+
+def content_digest(obj: Any) -> str:
+    """Lowercase hex SHA-256 of :func:`canonical_bytes`."""
+    return _canonical(obj)["sha256"]
+
+
+def validate(record: Document, kind: str | None = None) -> ValidationReport:
+    """Validate a v1 record (``contract``, ``receipt`` or ``decision``; inferred from ``schema``
+    when ``kind`` is None). An invalid record is a report with ``valid=False``, not an exception."""
+    d = result(_native.validate(to_text(record), kind or ""))
+    return ValidationReport(
+        valid=d["valid"],
+        kind=d["kind"],
+        schema=d["schema"],
+        issues=tuple(Issue(i["code"], i["path"], i["message"]) for i in d["issues"]),
+    )
+
+
+def compile_contract(requirements: RequirementSet | Mapping[str, Any], release: ReleaseRef | str) -> ContractBundle:
+    """Compile a requirement set into a ``dhrithi.contract/1`` bundle for ``release``.
+
+    Raises :class:`~dhrithi.CompileError` for an ambiguity that would change the decision
+    (``ambiguous_boundary``, ``unresolved_source``, ``ambiguous_source``) or a rule the v1 profile
+    cannot express (``unsupported_unit``, ``unsupported_scope``, ...), and
+    :class:`~dhrithi.ValidationError` with ``duplicate_rule_id`` before anything is canonicalized.
+    """
+    rel = ReleaseRef(release) if isinstance(release, str) else release
+    d = result(_native.compile_contract(to_text(requirements), to_text(rel)))
+    return ContractBundle(bundle=d["bundle"], bundle_sha256=d["bundle_sha256"])
+
+
+def check_target(bundle: Document, target: Mapping[str, Any]) -> CompatibilityReport:
+    """Compare a bundle with a target's declared capabilities (the compile-to-target matrix)."""
+    d = result(_native.compatibility(to_text(bundle), to_text(target)))
+    return CompatibilityReport.from_json(d)
+
+
+def assess_coverage(
+    bundle: Document,
+    receipt: Document,
+    deployment: DeploymentRef | str,
+    events: Sequence[Mapping[str, Any]] | None = None,
+) -> CoverageReport:
+    """Assess a capability receipt against a bundle at the expected deployment.
+
+    Order: schema major, shape, identity (subject, release, bundle digest, deployment), then
+    per-rule semantics. A shape-invalid bundle or receipt raises; an unsupported major, an identity
+    mismatch or insufficient coverage is a status. ``events`` (decision events), when given, are
+    counted per rule as *exercised* cases.
+    """
+    dep = deployment.deployment_id if isinstance(deployment, DeploymentRef) else deployment
+    ev = "" if events is None else to_text(list(events))
+    d = result(_native.assess_coverage(to_text(bundle), to_text(receipt), dep, ev))
+    return CoverageReport.from_json(d)
+
+
+def evaluate_admission(current: int, increment: int, limit_inclusive: int) -> AdmissionDecision:
+    """Inclusive admission: ``current + increment <= limit_inclusive`` admits."""
+    req = to_text({"current": current, "increment": increment, "limit_inclusive": limit_inclusive})
+    d = result(_native.evaluate_admission(req))
+    return AdmissionDecision(
+        action=AdmissionAction(d["action"]),
+        admitted=d["admitted"],
+        current=d["current"],
+        increment=d["increment"],
+        limit_inclusive=d["limit_inclusive"],
+        used_after=d["used_after"],
+    )
+
+
+def aggregate_verdict(
+    mandatory: Sequence[CheckResult | Mapping[str, Any] | str],
+    advisory: Sequence[Advisory | Mapping[str, Any]] = (),
+) -> Verdict:
+    """Hard-gate aggregation: any ``fail`` → fail; else any ``unknown`` → inconclusive; else pass.
+
+    A bare status string gets the identifier ``mandatory[i]``. Advisory scores are carried through
+    unchanged and never affect the status. The release decision itself belongs to the consumer.
+    """
+    req: dict[str, Any] = {
+        "mandatory": [m.to_json() if isinstance(m, CheckResult) else m for m in mandatory],
+    }
+    if advisory:
+        req["advisory"] = [a.to_json() if isinstance(a, Advisory) else a for a in advisory]
+    d = result(_native.aggregate_verdict(to_text(req)))
+    return Verdict(
+        status=VerdictStatus(d["status"]),
+        failed=tuple(d["failed"]),
+        missing=tuple(d["missing"]),
+        passed=tuple(d["passed"]),
+        total=d["total"],
+        advisory=tuple(Advisory(a["name"], a["value"]) for a in d["advisory"]),
+    )
+
+
+class EvidenceStore:
+    """A scoped store for decision events.
+
+    The redelivery key is ``(producer, event_id)`` inside the namespace ``(tenant, deployment
+    scope, schema major)``. Pinning ``deployment_id`` rejects events from other deployments with
+    ``out_of_scope``; unpinned, every deployment of the tenant shares one namespace.
+
+    :meth:`memory` keeps state in this process; :meth:`open` persists it in a SQLite file whose
+    uniqueness boundary is atomic across threads, processes and restarts.
+    """
+
+    def __init__(self, native: _native.Store, path: str | None, tenant: str, deployment_id: str | None) -> None:
+        self._native: _native.Store | None = native
+        self.path = path
+        self.tenant = tenant
+        self.deployment_id = deployment_id
+
+    @classmethod
+    def _open(cls, path: str | None, tenant: str, deployment_id: str | None) -> EvidenceStore:
+        native, err = _native.Store.open(path, tenant, deployment_id)
+        if native is None:
+            raise error_from(json.loads(err or "{}"))
+        return cls(native, path, tenant, deployment_id)
+
+    @classmethod
+    def memory(cls, tenant: str, deployment_id: str | None = None) -> EvidenceStore:
+        """An in-memory store (nothing survives the process)."""
+        return cls._open(None, tenant, deployment_id)
+
+    @classmethod
+    def open(cls, path: str | os.PathLike[str], tenant: str, deployment_id: str | None = None) -> EvidenceStore:
+        """Open, creating and migrating if needed, the SQLite store at ``path``."""
+        return cls._open(os.fspath(path), tenant, deployment_id)
+
+    @property
+    def native(self) -> _native.Store:
+        if self._native is None:
+            from dhrithi.errors import StoreError
+
+            raise StoreError("store_failure", "the store is closed")
+        return self._native
+
+    def close(self) -> None:
+        """Release the handle (the connection closes when no reference remains)."""
+        self._native = None
+
+    def __enter__(self) -> EvidenceStore:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    def get(self, producer: str, event_id: str) -> StoredEvent | None:
+        """The logical event for a key, or None."""
+        d = result(self.native.get(producer, event_id))
+        if d is None:
+            return None
+        return StoredEvent(ImportReceipt.from_json(d), d["payload"])
+
+    def _dump(self) -> dict[str, Any]:
+        out: dict[str, Any] = result(self.native.dump())
+        return out
+
+    def events(self) -> tuple[StoredEvent, ...]:
+        """Every logical event in this scope, by sequence."""
+        return tuple(StoredEvent(ImportReceipt.from_json(e), e["payload"]) for e in self._dump()["events"])
+
+    def conflicts(self) -> tuple[ConflictRecord, ...]:
+        """Every conflict record in this scope (with the conflicting payload)."""
+        return tuple(ConflictRecord.from_json(c) for c in self._dump()["conflicts"])
+
+    def rejections(self) -> tuple[Rejection, ...]:
+        """Every rejected delivery in this scope (reason code and raw digest only)."""
+        return tuple(Rejection(**r) for r in self._dump()["rejections"])
+
+
+def record_event(
+    store: EvidenceStore, event: Mapping[str, Any] | str | bytes, *, bundle: Document | None = None
+) -> ImportOutcome:
+    """Validate and import one decision event: ``accepted``, ``duplicate`` or ``conflict``.
+
+    A duplicate (same key, same canonical digest) returns the original receipt. A conflict keeps
+    the first payload and writes an attributable conflict record. An invalid event raises (and the
+    store keeps its reason code and raw digest). With ``bundle``, the event must also join to it.
+    """
+    b = "" if bundle is None else to_text(bundle)
+    return ImportOutcome.from_json(result(store.native.record(to_text(event), b)))

@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dhrithi receipt v1 pilot",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "dhrithi.receipt/1"
+    },
+    "producer": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "deployment_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "release_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+    },
+    "bundle_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "coverage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "operation": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "root_run",
+              "worker"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "reserved_attempts",
+              "completed_calls"
+            ]
+          },
+          "enforcement_point": {
+            "type": "string",
+            "enum": [
+              "before_dispatch",
+              "after_dispatch",
+              "after_export"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "enforce",
+              "observe",
+              "unsupported"
+            ]
+          }
+        },
+        "required": [
+          "rule_id",
+          "operation",
+          "scope",
+          "unit",
+          "enforcement_point",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "schema",
+    "producer",
+    "deployment_id",
+    "subject",
+    "release_id",
+    "bundle_sha256",
+    "coverage"
+  ],
+  "additionalProperties": false
+}

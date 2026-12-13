@@ -1,0 +1,22 @@
+[package]
+name = "dhrithi-core"
+description = "Dhrithi core: strict wire profile, contract compiler, coverage, decision import and conformance semantics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+sha2.workspace = true
+thiserror.workspace = true
+rusqlite.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
