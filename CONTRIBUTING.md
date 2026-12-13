@@ -12,6 +12,8 @@
 5. A new or changed acceptance criterion needs a named test and a row in `scripts/traceability.py`; run
    `.venv/bin/python scripts/traceability.py` to regenerate `docs/traceability.md`.
 6. Update `CHANGELOG.md` under *Unreleased*. Use Conventional Commits (`feat:`, `fix:`, `docs:`, `build:`).
+7. Releases are published from CI-built wheels and the CI-built sdist only, never from local builds: a local
+   build embeds this machine's paths in the wheel's SBOM. `make publish-pypi` refuses such a wheel.
 
 ## How this repo differs from the pure-Python house layout
 

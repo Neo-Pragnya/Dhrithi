@@ -1,7 +1,7 @@
 .PHONY: help check-uv install develop fmt fmt-check rust-lint rust-test deny audit lint format format-check typecheck \
         test coverage conformance conformance-spec traceability py-compat py-compat-wheel verify wheel build \
         build-check dist dist-linux sbom trivy-scan security scan scan-dist acceptance acceptance-wheel \
-        acceptance-dist conformance-wheel bench publish-testpypi publish-pypi clean
+        acceptance-dist conformance-wheel bench release-paths-check publish-testpypi publish-pypi clean
 
 UV := uv
 # cargo lives in ~/.cargo/bin; zig (for dist-linux) is installed into the project venv
@@ -52,11 +52,11 @@ audit:
 
 # ── Python quality ───────────────────────────────────────────────────────────────────────────────────────────
 lint:
-	$(UV) run ruff check python tests conformance scripts/traceability.py benchmarks acceptance
+	$(UV) run ruff check python tests conformance scripts/traceability.py scripts/check_release_paths.py benchmarks acceptance
 format:
-	$(UV) run ruff format python tests conformance scripts/traceability.py benchmarks acceptance
+	$(UV) run ruff format python tests conformance scripts/traceability.py scripts/check_release_paths.py benchmarks acceptance
 format-check:
-	$(UV) run ruff format --check python tests conformance scripts/traceability.py benchmarks acceptance
+	$(UV) run ruff format --check python tests conformance scripts/traceability.py scripts/check_release_paths.py benchmarks acceptance
 typecheck:
 	$(UV) run mypy
 test:
@@ -173,11 +173,15 @@ bench-signals:
 	$(PYTHON) benchmarks/signals_bench.py
 
 # ── Publish (run by hand after review; only the token line of .env is read, never printed) ──
-publish-testpypi: py-compat-wheel
+# Only CI-built artifacts are published: a locally built wheel embeds this machine's paths in its SBOM,
+# so the upload is refused when any wheel in dist/ contains the home directory
+release-paths-check:
+	$(PYTHON) scripts/check_release_paths.py dist/dhrithi-$(VERSION)*
+publish-testpypi: release-paths-check py-compat-wheel
 	@set -a; eval "$$(grep -E '^UV_PUBLISH_TOKEN_TESTPYPI=' .env)"; set +a; \
 	  UV_PUBLISH_TOKEN="$$UV_PUBLISH_TOKEN_TESTPYPI" $(UV) publish --publish-url https://test.pypi.org/legacy/ \
 	  dist/dhrithi-$(VERSION)*
-publish-pypi: py-compat-wheel
+publish-pypi: release-paths-check py-compat-wheel
 	@set -a; eval "$$(grep -E '^UV_PUBLISH_TOKEN=' .env)"; set +a; $(UV) publish dist/dhrithi-$(VERSION)*
 
 clean:

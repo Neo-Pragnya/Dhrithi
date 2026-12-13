@@ -31,5 +31,11 @@ Pushing a tag `vX.Y.Z` runs `.github/workflows/release-pypi.yml`:
 
 ## Publishing by hand
 
+Releases are published from CI-built artifacts only (the wheels and sdist of the release workflow), never from
+local builds: a wheel built on a developer machine embeds that machine's paths (under the home directory) in its
+SBOM, `*.dist-info/sboms/*.json`. The SBOM stays on.
+
 `make publish-testpypi` and `make publish-pypi` read only the token line from the local, git-ignored `.env` and
-never print it. Use them only when the workflow cannot run.
+never print it. Use them only when the workflow cannot run, after downloading the workflow's artifacts into an
+emptied `dist/`. Both first run `scripts/check_release_paths.py`, which refuses the upload when any wheel in
+`dist/` contains the home directory path.
