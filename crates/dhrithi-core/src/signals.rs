@@ -13,14 +13,44 @@ use std::collections::BTreeMap;
 
 // ── exact arithmetic ─────────────────────────────────────────────────────────────────────────────
 
-/// Greatest common divisor.
+/// Greatest common divisor (binary algorithm: no 128-bit division).
 pub fn gcd(mut a: u128, mut b: u128) -> u128 {
-    while b != 0 {
-        let t = a % b;
-        a = b;
-        b = t;
+    if a == 0 {
+        return b;
     }
-    a
+    if b == 0 {
+        return a;
+    }
+    if (a | b) >> 64 == 0 {
+        return u128::from(gcd64(a as u64, b as u64));
+    }
+    let shift = (a | b).trailing_zeros();
+    a >>= a.trailing_zeros();
+    loop {
+        b >>= b.trailing_zeros();
+        if a > b {
+            std::mem::swap(&mut a, &mut b);
+        }
+        b -= a;
+        if b == 0 {
+            return a << shift;
+        }
+    }
+}
+
+fn gcd64(mut a: u64, mut b: u64) -> u64 {
+    let shift = (a | b).trailing_zeros();
+    a >>= a.trailing_zeros();
+    loop {
+        b >>= b.trailing_zeros();
+        if a > b {
+            std::mem::swap(&mut a, &mut b);
+        }
+        b -= a;
+        if b == 0 {
+            return a << shift;
+        }
+    }
 }
 
 /// A non-negative exact ratio. `numerator` and `denominator` are kept as computed (not reduced),
@@ -613,6 +643,35 @@ mod tests {
         assert_eq!(Ratio::new(6, 1).unwrap().decimal().as_deref(), Some("6"));
         assert_eq!(Ratio::new(0, 7).unwrap().decimal().as_deref(), Some("0"));
         assert!(Ratio::new(1, 0).is_none());
+    }
+
+    #[test]
+    fn binary_gcd_matches_euclid() {
+        fn euclid(mut a: u128, mut b: u128) -> u128 {
+            while b != 0 {
+                (a, b) = (b, a % b);
+            }
+            a
+        }
+        let samples = [
+            0u128,
+            1,
+            2,
+            3,
+            6,
+            12,
+            1000,
+            999,
+            1 << 70,
+            (1 << 70) * 3,
+            u128::from(u64::MAX),
+            u128::MAX,
+        ];
+        for &a in &samples {
+            for &b in &samples {
+                assert_eq!(gcd(a, b), euclid(a, b), "{a} {b}");
+            }
+        }
     }
 
     #[test]
