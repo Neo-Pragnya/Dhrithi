@@ -11,74 +11,74 @@
     {
       "case": "window projection, series of 1,000 samples",
       "bytes": 33001,
-      "reference_us": 3255.5,
-      "api_us": 338.41,
-      "native_us": 273.79,
-      "api_speedup": 9.62,
-      "native_speedup": 11.89
+      "reference_us": 3280.13,
+      "api_us": 289.59,
+      "native_us": 214.64,
+      "api_speedup": 11.33,
+      "native_speedup": 15.28
     },
     {
       "case": "SLO burn rate, 1,000 windows",
       "bytes": 9409,
-      "reference_us": 810.75,
-      "api_us": 219.6,
-      "native_us": 189.24,
-      "api_speedup": 3.69,
-      "native_speedup": 4.28
+      "reference_us": 786.96,
+      "api_us": 211.36,
+      "native_us": 177.34,
+      "api_speedup": 3.72,
+      "native_speedup": 4.44
     },
     {
       "case": "window projection, series of 10,000 samples",
       "bytes": 327907,
-      "reference_us": 32776.53,
-      "api_us": 3313.96,
-      "native_us": 2685.18,
-      "api_speedup": 9.89,
-      "native_speedup": 12.21
+      "reference_us": 33505.1,
+      "api_us": 2870.63,
+      "native_us": 2207.6,
+      "api_speedup": 11.67,
+      "native_speedup": 15.18
     },
     {
       "case": "SLO burn rate, 10,000 windows",
       "bytes": 91903,
-      "reference_us": 7945.13,
-      "api_us": 2135.92,
-      "native_us": 1856.63,
-      "api_speedup": 3.72,
-      "native_speedup": 4.28
+      "reference_us": 8002.17,
+      "api_us": 2143.15,
+      "native_us": 1797.35,
+      "api_speedup": 3.73,
+      "native_speedup": 4.45
     },
     {
       "case": "window projection, series of 100,000 samples",
       "bytes": 3276997,
-      "reference_us": 356375.0,
-      "api_us": 33531.88,
-      "native_us": 26644.38,
-      "api_speedup": 10.63,
-      "native_speedup": 13.38
+      "reference_us": 342244.83,
+      "api_us": 28874.63,
+      "native_us": 22211.88,
+      "api_speedup": 11.85,
+      "native_speedup": 15.41
     },
     {
       "case": "SLO burn rate, 100,000 windows",
       "bytes": 916858,
-      "reference_us": 96539.0,
-      "api_us": 21893.33,
-      "native_us": 18608.04,
-      "api_speedup": 4.41,
-      "native_speedup": 5.19
+      "reference_us": 79760.0,
+      "api_us": 20869.83,
+      "native_us": 18132.12,
+      "api_speedup": 3.82,
+      "native_speedup": 4.4
     },
     {
       "case": "one observation window",
       "bytes": 490,
-      "reference_us": 26.08,
-      "api_us": 18.4,
-      "native_us": 10.24,
-      "api_speedup": 1.42,
-      "native_speedup": 2.55
+      "reference_us": 26.81,
+      "api_us": 17.37,
+      "native_us": 9.39,
+      "api_speedup": 1.54,
+      "native_speedup": 2.85
     },
     {
       "case": "one SLO window",
       "bytes": 400,
-      "reference_us": 11.9,
-      "api_us": 14.96,
-      "native_us": 8.99,
-      "api_speedup": 0.8,
-      "native_speedup": 1.32
+      "reference_us": 12.01,
+      "api_us": 9.19,
+      "native_us": 7.56,
+      "api_speedup": 1.31,
+      "native_speedup": 1.59
     }
   ]
 }

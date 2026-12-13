@@ -10,18 +10,18 @@ microseconds per call. Speed-up = reference time / Dhrithi time (above 1 means D
 
 | Case | Input bytes | Reference (Python) µs | dhrithi API µs | native call µs | API speed-up | native speed-up |
 |---|---:|---:|---:|---:|---:|---:|
-| window projection, series of 1,000 samples | 33,001 | 3,255.5 | 338.41 | 273.79 | 9.62x | 11.89x |
-| SLO burn rate, 1,000 windows | 9,409 | 810.75 | 219.6 | 189.24 | 3.69x | 4.28x |
-| window projection, series of 10,000 samples | 327,907 | 32,776.53 | 3,313.96 | 2,685.18 | 9.89x | 12.21x |
-| SLO burn rate, 10,000 windows | 91,903 | 7,945.13 | 2,135.92 | 1,856.63 | 3.72x | 4.28x |
-| window projection, series of 100,000 samples | 3,276,997 | 356,375.0 | 33,531.88 | 26,644.38 | 10.63x | 13.38x |
-| SLO burn rate, 100,000 windows | 916,858 | 96,539.0 | 21,893.33 | 18,608.04 | 4.41x | 5.19x |
-| one observation window | 490 | 26.08 | 18.4 | 10.24 | 1.42x | 2.55x |
-| one SLO window | 400 | 11.9 | 14.96 | 8.99 | 0.8x | 1.32x |
+| window projection, series of 1,000 samples | 33,001 | 3,280.13 | 289.59 | 214.64 | 11.33x | 15.28x |
+| SLO burn rate, 1,000 windows | 9,409 | 786.96 | 211.36 | 177.34 | 3.72x | 4.44x |
+| window projection, series of 10,000 samples | 327,907 | 33,505.1 | 2,870.63 | 2,207.6 | 11.67x | 15.18x |
+| SLO burn rate, 10,000 windows | 91,903 | 8,002.17 | 2,143.15 | 1,797.35 | 3.73x | 4.45x |
+| window projection, series of 100,000 samples | 3,276,997 | 342,244.83 | 28,874.63 | 22,211.88 | 11.85x | 15.41x |
+| SLO burn rate, 100,000 windows | 916,858 | 79,760.0 | 20,869.83 | 18,132.12 | 3.82x | 4.4x |
+| one observation window | 490 | 26.81 | 17.37 | 9.39 | 1.54x | 2.85x |
+| one SLO window | 400 | 12.01 | 9.19 | 7.56 | 1.31x | 1.59x |
 
 ## Where Dhrithi is slower
 
-Through the public API, Dhrithi is slower than the reference on: one SLO window.
+Through the public API, Dhrithi is not slower than the reference on any case measured here.
 
 ## What the comparison does and does not show
 

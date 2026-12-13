@@ -25,19 +25,19 @@ per record.
 
 | Operation | Python reference | Before (Stage A) | After, one call per record | After, batch | Batch vs reference | Batch vs before |
 |---|---:|---:|---:|---:|---:|---:|
-| Bytes to validated digest | 9.28 | 11.20 | 2.11 | 0.62 | 15.0x | 18.1x |
-| Validation (decision/1) | 59.58 | 7.60 | 4.49 | 1.00 | 59.6x | 7.6x |
-| Coverage (bundle + receipt) | 11.59 | 16.88 | 14.02 | 4.04 | 2.9x | 4.2x |
-| In-memory import | 10.09 | 14.51 | 7.92 | 2.02 | 5.0x | 7.2x |
+| Bytes to validated digest | 9.84 | 10.83 | 2.10 | 1.41 | 7.0x | 7.7x |
+| Validation (decision/1) | 61.90 | 7.15 | 4.72 | 1.74 | 35.5x | 4.1x |
+| Coverage (bundle + receipt) | 10.76 | 16.64 | 11.74 | 4.28 | 2.5x | 3.9x |
+| In-memory import | 10.30 | 14.00 | 8.33 | 2.58 | 4.0x | 5.4x |
 
 ## SQLite import (µs per event, default durability FULL unless noted)
 
 | Mode | µs per event | events/s | vs Stage A per event |
 |---|---:|---:|---:|
-| Before: Stage A, one record_event per event | 108.54 | 9,213 | 1.0x |
-| After: one record_event per event | 74.97 | 13,338 | 1.4x |
-| After: record_events batch (one transaction) | 8.90 | 112,344 | 12.2x |
-| After: record_events batch, durability="normal" (explicit option) | 8.66 | 115,431 | 12.5x |
+| Before: Stage A, one record_event per event | 118.91 | 8,410 | 1.0x |
+| After: one record_event per event | 70.05 | 14,276 | 1.7x |
+| After: record_events batch (one transaction) | 7.86 | 127,233 | 15.1x |
+| After: record_events batch, durability="normal" (explicit option) | 7.58 | 131,962 | 15.7x |
 
 ## Reservation throughput under contention (after only; Stage A had no ledger)
 
@@ -47,9 +47,9 @@ is checked to equal the number admitted.
 
 | Setup | Reservations | Wall seconds | Reservations/s |
 |---|---:|---:|---:|
-| SQLite, 1 process | 400 | 0.061 | 6,513 |
-| SQLite, 4 processes on one file | 1600 | 0.273 | 5,867 |
-| In memory, 4 threads on one store | 20000 | 0.459 | 43,563 |
+| SQLite, 1 process | 400 | 0.054 | 7,473 |
+| SQLite, 4 processes on one file | 1600 | 0.237 | 6,762 |
+| In memory, 4 threads on one store | 20000 | 0.333 | 60,009 |
 
 ## Where the SQLite batch time goes
 
@@ -57,10 +57,10 @@ Rust-only numbers for the same kind of 2000-event batch (`cargo run --release -p
 --example ledger_profile`, best of 7):
 
 - SQL work alone on the v1 table layout (lookup by the unique key, insert with AUTOINCREMENT, one
-  transaction, WAL, synchronous=FULL), no parsing or validation: 2.96 µs per event;
-- the core's whole SQLite batch (strict read, validation, canonical digest, store): 4.75 µs per event;
-- the same batch into the in-memory store: 1.78 µs per event;
-- opening a new store file (WAL switch, format-1 tables): 1319 µs.
+  transaction, WAL, synchronous=FULL), no parsing or validation: 3.02 µs per event;
+- the core's whole SQLite batch (strict read, validation, canonical digest, store): 4.91 µs per event;
+- the same batch into the in-memory store: 1.90 µs per event;
+- opening a new store file (WAL switch, format-1 tables): 1518 µs.
 
 The SQL statements alone (the lookup by the five-column unique text key and the AUTOINCREMENT
 insert of the v1 table layout) take most of the per-event time; the batch speed is kept as measured
@@ -71,6 +71,6 @@ The batch already skips the lookup for a key repeated inside the batch.
 
 ## Summary
 
-- Bytes to validated digest, batch, at least 5x the Python reference per record: 15.0x — met.
-- SQLite import, FULL durability: 8.90 µs per event in a batch, 74.97 µs per single call, against 108.54 µs per call before (12.2x).
-- In-memory import faster than the reference: batch 5.0x, one call per event 1.3x — met for batch, met per event.
+- Bytes to validated digest, batch, at least 5x the Python reference per record: 7.0x — met.
+- SQLite import, FULL durability: 7.86 µs per event in a batch, 70.05 µs per single call, against 118.91 µs per call before (15.1x).
+- In-memory import faster than the reference: batch 4.0x, one call per event 1.2x — met for batch, met per event.

@@ -11,6 +11,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
+from dhrithi import _native
 from dhrithi.errors import FAMILIES, DhrithiError, Issue, ValidationError
 
 
@@ -76,6 +77,13 @@ def to_text(value: Any, *, str_is_text: bool = True) -> str:
             raise ValidationError(
                 "invalid_json", "document is not UTF-8", (Issue("invalid_json", "$", str(exc)),)
             ) from None
+    if type(value) is dict or type(value) is list:
+        # plain trees are written by the native module in one walk; None means "not plain"
+        # (a non-str key, a float, a non-ASCII string, another type) and the general path below
+        # reports it exactly as before
+        fast = _native.dumps_plain(value)
+        if fast is not None:
+            return fast
     to_json = getattr(value, "to_json", None)
     if callable(to_json):
         value = to_json()

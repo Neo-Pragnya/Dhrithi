@@ -62,6 +62,22 @@ def record_one(
 
 # --- signals (Stage B) ---
 def signal(operation: str, text: str) -> str: ...
+def slo_window_lean(
+    text: str,
+) -> tuple[
+    tuple[
+        str,
+        str,
+        int,
+        int,
+        tuple[int | None, int | None, str, str | None] | None,
+        str,
+        str,
+    ]
+    | None,
+    str | None,
+]: ...
+def dumps_plain(value: object) -> str | None: ...
 def signal_dispatch(text: str) -> str: ...
 def review_oracle(book: str, review: str) -> str: ...
 

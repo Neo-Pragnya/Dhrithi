@@ -124,7 +124,7 @@ pub fn compatibility(bundle: &str, target: &str) -> String {
 /// Assess coverage. `events` is a JSON array of decision events, or empty for none.
 pub fn assess_coverage(bundle: &str, receipt: &str, deployment_id: &str, events: &str) -> String {
     envelope((|| {
-        let b = json::parse_with(bundle, Limits::RECORD)?;
+        let cached = cached_bundle(bundle)?;
         let r = json::parse_with(receipt, Limits::RECORD)?;
         let ev = if events.is_empty() {
             None
@@ -141,8 +141,36 @@ pub fn assess_coverage(bundle: &str, receipt: &str, deployment_id: &str, events:
                 }
             }
         };
-        Ok(coverage::assess(&b, &r, deployment_id, ev.as_deref())?.to_value())
+        let (b, prepared) = (&cached.0, cached.1.as_ref());
+        Ok(coverage::assess_prepared(b, prepared, &r, deployment_id, ev.as_deref())?.to_value())
     })())
+}
+
+/// A parsed bundle and, when it is a shape-valid v1 contract, its validated form and digest.
+type CachedBundle = std::sync::Arc<(Value, Option<crate::import::JoinBundle>)>;
+
+/// The parsed form of `text`, reusing the previous call's when the bundle text is the same.
+///
+/// A caller assessing many receipts one call at a time against one bundle would otherwise read,
+/// validate and digest the same bundle on every call. One entry is kept per process; it is keyed by
+/// the exact bundle text, so a different text is always read afresh, and the report is identical
+/// either way (the prepared path is the one [`crate::batch::coverage_many`] uses).
+fn cached_bundle(text: &str) -> Result<CachedBundle> {
+    static LAST: std::sync::Mutex<Option<(String, CachedBundle)>> = std::sync::Mutex::new(None);
+    if let Ok(guard) = LAST.lock() {
+        if let Some((t, b)) = guard.as_ref() {
+            if t == text {
+                return Ok(std::sync::Arc::clone(b));
+            }
+        }
+    }
+    let v = json::parse_with(text, Limits::RECORD)?;
+    let prepared = crate::import::JoinBundle::new(&v).ok();
+    let b: CachedBundle = std::sync::Arc::new((v, prepared));
+    if let Ok(mut guard) = LAST.lock() {
+        *guard = Some((text.to_owned(), std::sync::Arc::clone(&b)));
+    }
+    Ok(b)
 }
 
 /// Evaluate admission from `{"current", "increment", "limit_inclusive"}`.

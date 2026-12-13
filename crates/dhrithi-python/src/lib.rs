@@ -198,7 +198,150 @@ impl BindingLedger {
     }
 }
 
+/// One SLO window, lean: `(window_id, status, eligible, bad, burn, definition_sha256, record)` where
+/// `burn` is `(numerator, denominator, reduced, decimal)` or None and `record` is the full result as
+/// JSON text (parsed by Python only when asked for), or `(None, error envelope)` as the last slot.
+#[allow(clippy::type_complexity)]
+#[pyfunction]
+fn slo_window_lean(
+    py: Python<'_>,
+    text: &str,
+) -> (
+    Option<(
+        String,
+        String,
+        i64,
+        i64,
+        Option<(Option<i64>, Option<i64>, String, Option<String>)>,
+        String,
+        String,
+    )>,
+    Option<String>,
+) {
+    use dhrithi_core::json::{self, Limits, Value};
+    let r = py.detach(|| {
+        json::parse_with(text, Limits::BATCH).and_then(|v| dhrithi_core::slo::evaluate_window(&v))
+    });
+    match r {
+        Err(e) => (None, Some(api::envelope(Err(e)))),
+        Ok(d) => {
+            let s = |v: Option<&Value>| v.and_then(Value::as_str).unwrap_or("").to_owned();
+            let w = d.get("window");
+            let at = |k: &str| w.and_then(|w| w.get(k));
+            let count = |k: &str| {
+                at("counts")
+                    .and_then(|c| c.get(k))
+                    .and_then(Value::as_int)
+                    .unwrap_or(0)
+            };
+            let burn = d
+                .get("burn_rate")
+                .filter(|b| !matches!(b, Value::Null))
+                .map(|b| {
+                    (
+                        b.get("numerator").and_then(Value::as_int),
+                        b.get("denominator").and_then(Value::as_int),
+                        s(b.get("reduced")),
+                        b.get("decimal").and_then(Value::as_str).map(str::to_owned),
+                    )
+                });
+            let sha = s(d.get("definition").and_then(|x| x.get("sha256")));
+            let lean = (
+                s(at("window_id")),
+                s(at("status")),
+                count("eligible"),
+                count("bad"),
+                burn,
+                sha,
+                json::to_string(&d),
+            );
+            (Some(lean), None)
+        }
+    }
+}
+
+/// JSON text of a plain Python value (dict with `str` keys, list, tuple, `str`, `int` within
+/// 64 bits, `bool`, None), or None for anything else, so the caller falls back to the general
+/// conversion and its exact error reporting. ASCII escapes only; a non-ASCII string or a float
+/// falls back too (the native reader rejects both, with its own codes, on the general path).
+#[pyfunction]
+fn dumps_plain(value: &Bound<'_, PyAny>) -> Option<String> {
+    fn walk(v: &Bound<'_, PyAny>, out: &mut String, depth: usize) -> Option<()> {
+        use pyo3::types::{PyBool, PyDict, PyInt, PyList, PyString, PyTuple};
+        if depth > 256 {
+            return None;
+        }
+        if v.is_none() {
+            out.push_str("null");
+        } else if let Ok(b) = v.cast::<PyBool>() {
+            out.push_str(if b.is_true() { "true" } else { "false" });
+        } else if let Ok(i) = v.cast::<PyInt>() {
+            let n: i64 = i.extract().ok()?;
+            out.push_str(&n.to_string());
+        } else if let Ok(s) = v.cast::<PyString>() {
+            string(s.to_str().ok()?, out)?;
+        } else if let Ok(d) = v.cast::<PyDict>() {
+            out.push('{');
+            for (k, (key, item)) in d.iter().enumerate() {
+                if k > 0 {
+                    out.push(',');
+                }
+                string(key.cast::<PyString>().ok()?.to_str().ok()?, out)?;
+                out.push(':');
+                walk(&item, out, depth + 1)?;
+            }
+            out.push('}');
+        } else if let Ok(l) = v.cast::<PyList>() {
+            out.push('[');
+            for (k, item) in l.iter().enumerate() {
+                if k > 0 {
+                    out.push(',');
+                }
+                walk(&item, out, depth + 1)?;
+            }
+            out.push(']');
+        } else if let Ok(l) = v.cast::<PyTuple>() {
+            out.push('[');
+            for (k, item) in l.iter().enumerate() {
+                if k > 0 {
+                    out.push(',');
+                }
+                walk(&item, out, depth + 1)?;
+            }
+            out.push(']');
+        } else {
+            return None;
+        }
+        Some(())
+    }
+    fn string(s: &str, out: &mut String) -> Option<()> {
+        if !s.is_ascii() {
+            return None;
+        }
+        out.push('"');
+        for c in s.chars() {
+            match c {
+                '"' => out.push_str("\\\""),
+                '\\' => out.push_str("\\\\"),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                c if (c as u32) < 0x20 || c as u32 == 0x7f => {
+                    out.push_str(&format!("\\u{:04x}", c as u32));
+                }
+                c => out.push(c),
+            }
+        }
+        out.push('"');
+        Some(())
+    }
+    let mut out = String::with_capacity(256);
+    walk(value, &mut out, 0).map(|()| out)
+}
+
 fn register_signals(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(slo_window_lean, m)?)?;
+    m.add_function(wrap_pyfunction!(dumps_plain, m)?)?;
     m.add_function(wrap_pyfunction!(signal, m)?)?;
     m.add_function(wrap_pyfunction!(signal_dispatch, m)?)?;
     m.add_function(wrap_pyfunction!(review_oracle, m)?)?;

@@ -6,33 +6,33 @@
       "import": "f32ded6cb96654d2d7c0bae9e5d8c403bb0006f9a9d5a0410d9e5e46bb3dbedf",
       "validate": "9fcad04f5b7f1503d96c12316753d72421e0b3a3c8f67abd58be7146a7c8e448"
     },
-    "coverage_batch": 4.042999993544072,
-    "coverage_single": 14.019417998497374,
-    "digest_batch": 0.6180415002745576,
-    "digest_single": 2.107625001372071,
-    "import_memory_batch": 2.016375001403503,
-    "import_memory_single": 7.922975000110455,
-    "import_sqlite_batch": 8.901271001377609,
-    "import_sqlite_batch_normal": 8.663166499900399,
-    "import_sqlite_single": 74.97441650048131,
+    "coverage_batch": 4.279082000721246,
+    "coverage_single": 11.737499997252598,
+    "digest_batch": 1.4057289990887512,
+    "digest_single": 2.099354001984466,
+    "import_memory_batch": 2.583933199639432,
+    "import_memory_single": 8.325091800361406,
+    "import_sqlite_batch": 7.859583001845749,
+    "import_sqlite_batch_normal": 7.577916501759319,
+    "import_sqlite_single": 70.04691649854067,
     "python": "3.12.11",
     "reserve_memory_4threads": {
-      "per_second": 43562.64379412196,
+      "per_second": 60009.046243546814,
       "reservations": 20000,
-      "seconds": 0.45910895799897844
+      "seconds": 0.33328308400086826
     },
     "reserve_sqlite_1proc": {
-      "per_second": 6512.797272387415,
+      "per_second": 7472.608267123978,
       "reservations": 400,
-      "seconds": 0.06141754199779825
+      "seconds": 0.0535288329992909
     },
     "reserve_sqlite_4proc": {
-      "per_second": 5867.299994769148,
+      "per_second": 6761.601409837591,
       "reservations": 1600,
-      "seconds": 0.2726978339997004
+      "seconds": 0.23663033400225686
     },
-    "validate_batch": 1.0004789983213414,
-    "validate_single": 4.4933540011697914,
+    "validate_batch": 1.7427290003979579,
+    "validate_single": 4.720125001767883,
     "version": "0.1.0"
   },
   "before": {
@@ -42,19 +42,19 @@
       "import": "f32ded6cb96654d2d7c0bae9e5d8c403bb0006f9a9d5a0410d9e5e46bb3dbedf",
       "validate": "9fcad04f5b7f1503d96c12316753d72421e0b3a3c8f67abd58be7146a7c8e448"
     },
-    "coverage_single": 16.879168004379608,
-    "digest_single": 11.204708498553373,
-    "import_memory_single": 14.508166600717232,
-    "import_sqlite_single": 108.53647899784846,
+    "coverage_single": 16.63774999906309,
+    "digest_single": 10.826978999830317,
+    "import_memory_single": 13.99866660067346,
+    "import_sqlite_single": 118.90918749850243,
     "python": "3.12.11",
-    "validate_single": 7.599458502227208,
+    "validate_single": 7.146479001676198,
     "version": "0.1.0"
   },
   "core": {
-    "memory_batch_us": 1.783,
-    "raw_sql_floor_us": 2.961,
-    "sqlite_batch_us": 4.752,
-    "sqlite_open_us": 1318.9
+    "memory_batch_us": 1.904,
+    "raw_sql_floor_us": 3.023,
+    "sqlite_batch_us": 4.909,
+    "sqlite_open_us": 1518.2
   },
   "machine": {
     "cpu": "Apple M3 Ultra",
@@ -71,15 +71,15 @@
       "import": "f32ded6cb96654d2d7c0bae9e5d8c403bb0006f9a9d5a0410d9e5e46bb3dbedf",
       "validate": "9fcad04f5b7f1503d96c12316753d72421e0b3a3c8f67abd58be7146a7c8e448"
     },
-    "coverage": 11.590583992074244,
-    "digest": 9.2785000015283,
-    "import_memory": 10.085591601091437,
+    "coverage": 10.756834002677351,
+    "digest": 9.840041500865482,
+    "import_memory": 10.301266799797304,
     "jsonschema": "4.26.0",
-    "validate": 59.58312499933527
+    "validate": 61.90102050095447
   },
   "targets": [
-    "Bytes to validated digest, batch, at least 5x the Python reference per record: 15.0x \u2014 met.",
-    "SQLite import, FULL durability: 8.90 \u00b5s per event in a batch, 74.97 \u00b5s per single call, against 108.54 \u00b5s per call before (12.2x).",
-    "In-memory import faster than the reference: batch 5.0x, one call per event 1.3x \u2014 met for batch, met per event."
+    "Bytes to validated digest, batch, at least 5x the Python reference per record: 7.0x \u2014 met.",
+    "SQLite import, FULL durability: 7.86 \u00b5s per event in a batch, 70.05 \u00b5s per single call, against 118.91 \u00b5s per call before (15.1x).",
+    "In-memory import faster than the reference: batch 4.0x, one call per event 1.2x \u2014 met for batch, met per event."
   ]
 }

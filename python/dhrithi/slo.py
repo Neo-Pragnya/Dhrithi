@@ -6,11 +6,14 @@ Every rule runs in the Rust core; this module converts arguments and results.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
+from dhrithi import _native
+from dhrithi._bridge import error_from, to_text
 from dhrithi._signals import ExactRatio, Request, call
 from dhrithi.types import VerdictStatus
 
@@ -53,7 +56,17 @@ class SloWindowResult:
     bad: int
     burn_rate: ExactRatio | None
     definition_sha256: str
-    raw: Mapping[str, Any] = field(repr=False, compare=False, hash=False)
+    _raw: Mapping[str, Any] | str = field(repr=False, compare=False, hash=False)
+
+    @property
+    def raw(self) -> Mapping[str, Any]:
+        """The window part of the result plus its ``burn_rate`` (parsed on first use)."""
+        r = self._raw
+        if isinstance(r, str):
+            d = json.loads(r)
+            r = d["window"] | {"burn_rate": d["burn_rate"]}
+            object.__setattr__(self, "_raw", r)
+        return r
 
     def to_json(self) -> Mapping[str, Any]:
         return self.raw
@@ -67,7 +80,7 @@ class SloWindowResult:
             bad=w["counts"]["bad"],
             burn_rate=ExactRatio.from_json(w["burn_rate"]),
             definition_sha256=definition_sha256,
-            raw=w,
+            _raw=w,
         )
 
 
@@ -154,9 +167,18 @@ class SloSeriesResult:
 
 def evaluate_slo_window(request: Request) -> SloWindowResult:
     """Evaluate one ``dhrithi.slo-window/1`` request."""
-    d = call("slo_window", request)
-    return SloWindowResult.from_window(
-        d["window"] | {"burn_rate": d["burn_rate"]}, d["definition"]["sha256"]
+    lean, err = _native.slo_window_lean(to_text(request))
+    if lean is None:
+        raise error_from(json.loads(err or "{}"))
+    window_id, status, eligible, bad, burn, sha, record = lean
+    return SloWindowResult(
+        window_id=window_id,
+        status=SloWindowStatus(status),
+        eligible=eligible,
+        bad=bad,
+        burn_rate=None if burn is None else ExactRatio(*burn),
+        definition_sha256=sha,
+        _raw=record,
     )
 
 
