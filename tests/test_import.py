@@ -269,3 +269,31 @@ def test_two_pinned_deployments_work_side_by_side(tmp_path: Path) -> None:
     assert record_event(b, event(deployment_id="dep-b")).status is ImportStatus.ACCEPTED
     assert [e.payload["deployment_id"] for e in a.events()] == ["dep-a"]
     assert [e.payload["deployment_id"] for e in b.events()] == ["dep-b"]
+
+
+def test_record_event_logs_what_the_reader_refuses_but_not_what_never_becomes_text(
+    store: EvidenceStore,
+) -> None:
+    """Pins the single-event path as its docstring states it (open question 9): a refusal by the
+    strict reader or validator is logged; an event that cannot be turned into JSON text raises
+    and leaves no rejection, while the batch path logs a non-UTF-8 delivery."""
+    logged = [("{", "invalid_json"), ('{"x":1.5}', "float_not_allowed")]
+    for text, code in logged:
+        with pytest.raises(dhrithi.ValidationError) as e:
+            record_event(store, text)
+        assert e.value.code == code
+    assert [r.code for r in store.rejections()] == [c for _, c in logged]
+    unlogged: list[tuple[Any, str]] = [
+        (b'{"x":"\xff"}', "invalid_json"),
+        ('{"x":"\ud800"}', "invalid_json"),
+        ({"x": {1, 2}}, "invalid_type"),
+    ]
+    for value, code in unlogged:
+        with pytest.raises(dhrithi.ValidationError) as e:
+            record_event(store, value)
+        assert e.value.code == code
+    assert [r.code for r in store.rejections()] == [c for _, c in logged]
+    out = dhrithi.record_events(store, [b'{"x":"\xff"}'])
+    assert tuple(out.statuses) == ("rejected",)
+    assert [r.code for r in store.rejections()][-1] == "invalid_json"
+    assert len(store.rejections()) == len(logged) + 1

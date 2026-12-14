@@ -123,27 +123,36 @@ pub fn compatibility(bundle: &str, target: &str) -> String {
 
 /// Assess coverage. `events` is a JSON array of decision events, or empty for none.
 pub fn assess_coverage(bundle: &str, receipt: &str, deployment_id: &str, events: &str) -> String {
-    envelope((|| {
-        let cached = cached_bundle(bundle)?;
-        let r = json::parse_with(receipt, Limits::RECORD)?;
-        let ev = if events.is_empty() {
-            None
-        } else {
-            let v = json::parse_with(events, Limits::BATCH)?;
-            match v {
-                Value::Array(items) => Some(items),
-                other => {
-                    return Err(Error::at(
-                        crate::error::Code::InvalidType,
-                        "$.events",
-                        format!("expected an array, found {}", other.type_name()),
-                    ))
-                }
+    envelope(assess_coverage_report(bundle, receipt, deployment_id, events).map(|r| r.to_value()))
+}
+
+/// [`assess_coverage`] returning the report itself (or the error the envelope would carry), for a
+/// binding that hands the report's fields over without writing and re-reading JSON text.
+pub fn assess_coverage_report(
+    bundle: &str,
+    receipt: &str,
+    deployment_id: &str,
+    events: &str,
+) -> Result<coverage::Report> {
+    let cached = cached_bundle(bundle)?;
+    let r = json::parse_with(receipt, Limits::RECORD)?;
+    let ev = if events.is_empty() {
+        None
+    } else {
+        let v = json::parse_with(events, Limits::BATCH)?;
+        match v {
+            Value::Array(items) => Some(items),
+            other => {
+                return Err(Error::at(
+                    crate::error::Code::InvalidType,
+                    "$.events",
+                    format!("expected an array, found {}", other.type_name()),
+                ))
             }
-        };
-        let (b, prepared) = (&cached.0, cached.1.as_ref());
-        Ok(coverage::assess_prepared(b, prepared, &r, deployment_id, ev.as_deref())?.to_value())
-    })())
+        }
+    };
+    let (b, prepared) = (&cached.0, cached.1.as_ref());
+    coverage::assess_prepared(b, prepared, &r, deployment_id, ev.as_deref())
 }
 
 /// A parsed bundle and, when it is a shape-valid v1 contract, its validated form and digest.

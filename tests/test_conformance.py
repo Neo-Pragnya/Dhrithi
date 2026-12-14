@@ -57,3 +57,50 @@ def test_in_repo_runner_passes_every_vendored_vector() -> None:
     assert proc.returncode == 0, proc.stdout + proc.stderr
     summary = json.loads(proc.stdout)
     assert summary["passing_vectors"] == 16
+
+
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        ("", "invalid_json"),
+        ("{", "invalid_json"),
+        ("not json", "invalid_json"),
+        ("[]", "invalid_request"),
+        ('"coverage"', "invalid_request"),
+        ('{"operation":"coverage"}', "invalid_request"),
+        ('{"operation":[1],"input":{}}', "unknown_operation"),
+        ('{"operation":{},"input":{}}', "unknown_operation"),
+        ('{"input":{}}', "unknown_operation"),
+    ],
+)
+def test_malformed_stdin_is_an_input_error_with_the_cli_error_shape(text: str, code: str) -> None:
+    status, body = _run(text)
+    assert status == 2
+    assert set(body) == {"error"}
+    assert set(body["error"]) == {"code", "message", "issues"}
+    assert body["error"]["code"] == code
+    assert isinstance(body["error"]["message"], str)
+    assert isinstance(body["error"]["issues"], list)
+
+
+@pytest.mark.parametrize("data", [b"\xff{", b'{"operation":"verdict","input":{"x":"\xe9"}}'])
+def test_stdin_that_is_not_utf8_exits_2_without_a_traceback(data: bytes) -> None:
+    for env in ({}, {"PYTHONIOENCODING": "utf-8"}):
+        proc = subprocess.run(
+            [sys.executable, str(ADAPTER)],
+            input=data,
+            capture_output=True,
+            check=False,
+            env={**__import__("os").environ, **env},
+        )
+        assert proc.returncode == 2, proc.stderr
+        assert proc.stderr == b""
+        body = json.loads(proc.stdout)
+        assert body["error"]["code"] == "invalid_json"
+        assert set(body["error"]) == {"code", "message", "issues"}
+
+
+def test_json_that_breaks_the_profile_stays_an_invalid_input() -> None:
+    status, body = _run('{"operation":"verdict","operation":"coverage","input":{}}')
+    assert (status, body["error"]["code"]) == (1, "duplicate_key")
+    assert set(body["error"]) == {"code", "message"}

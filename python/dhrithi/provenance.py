@@ -25,7 +25,6 @@ import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
 from typing import Any
 
 from dhrithi import _native
@@ -177,10 +176,14 @@ def build_manifest(
     """A ``dhrithi.manifest/1`` for files under ``root``, digesting each file as it is now.
 
     The entries (names, kinds, paths, dependencies) are validated before any file is read, so an
-    unsafe path raises ``unsafe_path`` and nothing outside ``root`` is opened. A file that cannot
-    be read raises :class:`~dhrithi.ValidationError` with code ``invalid_request``.
+    unsafe path raises ``unsafe_path``. Each file is then read exactly as :func:`verify` reads it:
+    symbolic links are resolved, and the result must be a regular file inside ``root``. A link that
+    leads outside ``root``, a named pipe, a device, a directory or an absent file raises
+    :class:`~dhrithi.ValidationError` with code ``invalid_request``, and nothing outside ``root``
+    is opened. A link that stays inside ``root`` is digested as the file it names. A ``file`` is
+    hashed in fixed-size chunks; a JSON kind is read by the strict reader, so a duplicate key or a
+    file over the record bound raises with that reader's code.
     """
-    base = Path(root)
     specs = list(artifacts)
 
     def build(digests: Mapping[str, str]) -> dict[str, Any]:
@@ -203,22 +206,14 @@ def build_manifest(
         return manifest
 
     build({})  # the paths are checked here, before anything is read
-    digests = {s.name: artifact_digest(s.kind, _read(base, s.path)) for s in specs}
-    return build(digests)
+    # the verifier's own reading rule, in the core, so the builder and the verifier cannot drift
+    sha: list[str] = result(
+        _native.provenance_digests(_fs_path(root), [(s.kind, s.path) for s in specs])
+    )["sha256"]
+    return build({s.name: d for s, d in zip(specs, sha, strict=True)})
 
 
 _PLACEHOLDER = "0" * 64
-
-
-def _read(base: Path, path: str) -> bytes:
-    try:
-        return (base / path).read_bytes()
-    except OSError as exc:
-        raise ValidationError(
-            "invalid_request",
-            f"cannot read {path!r}: {exc.strerror or exc}",
-            (Issue("invalid_request", "$", f"cannot read {path!r}"),),
-        ) from None
 
 
 def semantic_diff(

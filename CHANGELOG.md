@@ -8,9 +8,64 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
 
 ## [Unreleased]
 
+## [0.1.1] — 2026-12-14
+
+### Added
+
+- `provenance::file_digest` and `FILE_CHUNK_BYTES` (64 KiB) in the core: the SHA-256 of a reader, read one
+  chunk at a time.
+- The wheels workflow installs every wheel on its own platform before upload and runs the floor-version smoke
+  test and the vendored conformance vectors there. The macOS x86_64 wheel runs on x86_64 interpreters through
+  Rosetta 2, and the Linux aarch64 wheel runs on an arm64 runner. A wheel that does not import fails the
+  workflow, so nothing is published.
+- `provenance::digests_under` in the core: the identity digests of files under a directory, read by the same
+  routine `verify` uses. `build_manifest` digests through it.
+
+### Changed
+
+- One `assess_coverage` call hands its report from the core to Python as tuples instead of JSON text that
+  Python parsed again. The cached bundle's contract is no longer copied on each call. Reports and errors are
+  unchanged. `make bench` measures 12.58 → 7.24 µs on the 1-rule fixture (0.40x → 0.68x of the reference)
+  and 3,978.6 → 2,661.8 µs on the 1000-rule bundle (0.49x → 0.74x). A single call is still slower than the
+  reference.
+- `dhrithi conformance-adapter` treats a malformed request as an input error. The exit status is 2 and the body
+  is the CLI's error shape, `{"error": {"code", "message", "issues"}}`. Before, it exited 1 and wrote
+  `{"error": {"code", "message"}}`. This covers standard input that is not UTF-8 or not JSON at all
+  (`invalid_json`), a request that is not an object (`invalid_request`, formerly `unknown_operation`), and a
+  request with no `input` (`invalid_request`). An `operation` that is not a string is now `unknown_operation`
+  with exit 2; before, it was `invalid_request` with exit 1. An unknown operation still exits 2, and its body
+  now also carries `issues: []`. Invalid input inside a well-formed request still exits 1 with the old body,
+  and so does JSON whose values break the profile (a float, a duplicate key).
+- The wheels workflow passes the same `--remap-path-prefix` flags as the local `wheel` target, and it fails if
+  the native module names the runner's cargo home or checkout.
+- `build_manifest` reads files by the rule `verify` uses. Each path is resolved through symbolic links and must
+  name a regular file inside `root`. Before, a link inside `root` that led outside it was followed, and the
+  outside file's digest went into the manifest; now it raises `ValidationError` `invalid_request` ("the path
+  resolves outside the evidence directory") and the outside file is never opened. A named pipe, which made
+  `build_manifest` block forever, and a device now raise `invalid_request` ("not a regular file"); a directory
+  raised `invalid_request` before and still does. A link that stays inside `root` is digested as its target,
+  as before. A `file` is hashed 64 KiB at a time instead of read whole, and a JSON artifact over the 1 MiB
+  record bound is refused from its size; digests and error codes are unchanged. The message for an absent file
+  is now `cannot read "path": no such file`.
+
 ### Fixed
 
-- README links into the repository are absolute, so they resolve on the PyPI project page.
+- `verify` no longer reads a `file` artifact whole into memory: it hashes it 64 KiB at a time. A JSON artifact
+  larger than the 1 MiB record bound is refused from its size, with the same `input_too_large` finding, without
+  being read. Reports are byte-identical.
+- `conformance-adapter` no longer exits with a traceback (a bare `UnicodeDecodeError`) when standard input is
+  not UTF-8 and the interpreter decodes standard input strictly. It reads bytes and reports `invalid_json`.
+- README links into the repository are absolute, so they resolve on the PyPI project page (PR #9, merged after
+  the 0.1.0 tag).
+- `build_manifest` no longer digests a file outside `root` through a symbolic link, and no longer blocks on a
+  named pipe (see Changed). Its docstring said nothing outside `root` was opened; that is now true.
+- The `record_event` docstring said the store keeps the reason code and raw digest of every invalid event. An
+  event that never becomes JSON text (`bytes` that are not UTF-8, a `str` with a lone surrogate, a mapping that
+  cannot be serialized) raises without a log entry, and the docstring now says so. Behaviour is unchanged
+  (open question 9).
+- The evidence reference states that `verify` joins a receipt to a bundle by digest only and does not compare
+  its `release_id` or `subject` with that bundle's, as `assess_coverage` does. Behaviour is unchanged; a test
+  pins it, and open question 20 records it.
 
 ## [0.1.0] — 2026-12-13
 

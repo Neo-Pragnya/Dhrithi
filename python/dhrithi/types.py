@@ -305,6 +305,36 @@ class CoverageReport:
         )
 
 
+_STATUSES = {m.value: m for m in CoverageStatus}
+_ASSESSMENTS = {m.value: m for m in RuleAssessment}
+
+
+def coverage_from_lean(t: tuple[Any, ...]) -> CoverageReport:
+    """The report from ``_native.assess_coverage_lean``'s tuple; equal to
+    :meth:`CoverageReport.from_json` of the full envelope (``tests/test_coverage_lean.py``)."""
+    status, dep, digest, reasons, rules, preventive, observational, evidence, unmatched = t
+    return CoverageReport(
+        status=_STATUSES[status],
+        deployment_id=dep,
+        bundle_sha256=digest,
+        reasons=tuple(Reason(*r) for r in reasons),
+        rules=tuple(
+            RuleCoverage(
+                rule_id,
+                source_id,
+                _ASSESSMENTS[assessment],
+                tuple(Mismatch(*m) for m in mismatches) if mismatches else (),
+                exercised,
+            )
+            for rule_id, source_id, assessment, mismatches, exercised in rules
+        ),
+        preventive=None if preventive is None else Ratio(*preventive),
+        observational=None if observational is None else Ratio(*observational),
+        evidence=dict(evidence),
+        unmatched_events=unmatched,
+    )
+
+
 @dataclass(frozen=True)
 class TargetMismatch:
     """A rule field the closest target capability does not offer (``offered`` None: no capability)."""

@@ -443,3 +443,153 @@ fn verify_path_reads_only_the_manifest_directory() {
     let r = provenance::verify_path(&dir.join("manifest.json")).unwrap();
     assert_eq!(r.status, Status::MissingEvidence);
 }
+
+/// A reader that records how much each read asked for.
+struct Recording {
+    data: Vec<u8>,
+    at: usize,
+    largest: usize,
+    reads: usize,
+}
+
+impl std::io::Read for Recording {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.largest = self.largest.max(buf.len());
+        self.reads += 1;
+        let n = buf.len().min(self.data.len() - self.at);
+        buf[..n].copy_from_slice(&self.data[self.at..self.at + n]);
+        self.at += n;
+        Ok(n)
+    }
+}
+
+fn patterned(n: usize) -> Vec<u8> {
+    (0..n)
+        .map(|i| u8::try_from(i * 31 % 251).unwrap())
+        .collect()
+}
+
+#[test]
+fn file_artifacts_are_hashed_in_fixed_size_chunks() {
+    let data = patterned(3 * provenance::FILE_CHUNK_BYTES + 17);
+    let mut r = Recording {
+        data: data.clone(),
+        at: 0,
+        largest: 0,
+        reads: 0,
+    };
+    let d = provenance::file_digest(&mut r).unwrap();
+    assert_eq!(d, json::sha256_hex(&data));
+    assert_eq!(
+        d,
+        provenance::artifact_digest(ArtifactKind::File, &data).unwrap()
+    );
+    assert!(r.largest <= provenance::FILE_CHUNK_BYTES, "{}", r.largest);
+    assert!(r.reads >= 4, "{}", r.reads);
+}
+
+fn file_manifest(path: &str, kind: ArtifactKind, sha: &str) -> String {
+    json::to_string(&json::obj([
+        ("schema", "dhrithi.manifest/1".into()),
+        ("manifest_id", "m".into()),
+        (
+            "artifacts",
+            Value::Array(vec![json::obj([
+                ("name", "a".into()),
+                ("kind", kind.as_str().into()),
+                ("path", path.into()),
+                ("sha256", sha.into()),
+                ("required", Value::Bool(true)),
+            ])]),
+        ),
+    ]))
+}
+
+/// The report from the directory equals the report from the same bytes held in memory.
+fn same_on_disk_and_in_memory(name: &str, kind: ArtifactKind, data: &[u8], sha: &str) {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.bin"), data).unwrap();
+    let text = file_manifest("a.bin", kind, sha);
+    std::fs::write(dir.join("manifest.json"), &text).unwrap();
+    let on_disk = provenance::verify_path(&dir).unwrap();
+    let m = provenance::manifest(text.as_bytes()).unwrap();
+    let in_memory = provenance::verify(&m, &mut |_| Ok(Some(data.to_vec())));
+    assert_eq!(
+        json::to_string(&on_disk.to_value()),
+        json::to_string(&in_memory.to_value())
+    );
+}
+
+#[test]
+fn a_file_artifact_larger_than_a_chunk_verifies_with_identical_results() {
+    let data = patterned(5 * provenance::FILE_CHUNK_BYTES + 3);
+    let sha = json::sha256_hex(&data);
+    same_on_disk_and_in_memory("chunked-ok", ArtifactKind::File, &data, &sha);
+    same_on_disk_and_in_memory("chunked-bad", ArtifactKind::File, &data, &"0".repeat(64));
+}
+
+#[test]
+fn a_json_artifact_over_the_record_bound_is_refused_with_the_strict_reader_message() {
+    let pad = "x".repeat(json::Limits::RECORD.max_bytes);
+    let data = format!("{{\"a\":\"{pad}\"}}").into_bytes();
+    same_on_disk_and_in_memory(
+        "json-too-large",
+        ArtifactKind::ContractBundle,
+        &data,
+        &"0".repeat(64),
+    );
+}
+
+#[test]
+fn digests_under_names_the_bytes_verify_path_reads() {
+    // The builder's digests, written into a manifest, verify: one reading rule for both.
+    let (ev, _, _) = two_releases();
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("digests-under");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let big = patterned(2 * provenance::FILE_CHUNK_BYTES + 5);
+    std::fs::write(dir.join("big.bin"), &big).unwrap();
+    for (p, b) in &ev.files {
+        std::fs::write(dir.join(p), b).unwrap();
+    }
+    let m = provenance::manifest(ev.manifest_text().as_bytes()).unwrap();
+    let mut entries: Vec<(ArtifactKind, &str)> = m
+        .artifacts
+        .iter()
+        .map(|a| (a.kind, a.path.as_str()))
+        .collect();
+    entries.push((ArtifactKind::File, "big.bin"));
+    let d = provenance::digests_under(&dir, &entries).unwrap();
+    let declared: Vec<&str> = m.artifacts.iter().map(|a| a.sha256.as_str()).collect();
+    assert_eq!(&d[..declared.len()], &declared[..]);
+    assert_eq!(d[declared.len()], json::sha256_hex(&big));
+}
+
+#[cfg(unix)]
+#[test]
+fn digests_under_refuses_what_verify_path_refuses() {
+    let base = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("digests-under-refuse");
+    let _ = std::fs::remove_dir_all(&base);
+    let dir = base.join("root");
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    std::fs::write(base.join("outside.txt"), b"secret\n").unwrap();
+    std::os::unix::fs::symlink("../outside.txt", dir.join("link.txt")).unwrap();
+    std::fs::write(dir.join("dup.json"), br#"{"a":1,"a":2}"#).unwrap();
+    let refused = |kind, path: &str| provenance::digests_under(&dir, &[(kind, path)]).unwrap_err();
+    for (path, code, words) in [
+        ("link.txt", Code::InvalidRequest, "outside"),
+        ("sub", Code::InvalidRequest, "not a regular file"),
+        ("absent.txt", Code::InvalidRequest, "no such file"),
+        ("../outside.txt", Code::UnsafePath, "inside the root"),
+    ] {
+        let e = refused(ArtifactKind::File, path);
+        assert_eq!(e.code, code, "{path}");
+        assert!(e.message.contains(words), "{path}: {}", e.message);
+    }
+    let e = refused(ArtifactKind::ContractBundle, "dup.json");
+    assert_eq!(e.code, Code::DuplicateKey);
+    let e = provenance::digests_under(&base.join("nowhere"), &[]).unwrap_err();
+    assert_eq!(e.code, Code::InvalidRequest);
+}
