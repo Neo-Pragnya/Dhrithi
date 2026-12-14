@@ -37,6 +37,11 @@ Every command and output in it is checked against a real run on each docs build.
 | [12. Using it from a service](learn/12-using-it-from-a-service.md) | Batch calls, errors, limits and measured speed |
 | [13. Where to go next](learn/13-where-to-go-next.md) | The map of the package and of these docs |
 
+After the Learn track, the **Evidence** track goes deeper into the evidence side in nine lessons: the same
+message twice, an evidence store, two workers on one budget, capability binding, observation windows, SLOs,
+regression cases, a folder for an auditor, and batch calls. Start with
+[Evidence 1. The same message twice](evidence/01-the-same-message-twice.md).
+
 Stuck? [Troubleshooting](learn/troubleshooting.md) starts from the code or status you see; the
 [FAQ](learn/faq.md) and [glossary](learn/glossary.md) answer the rest.
 
@@ -45,10 +50,16 @@ Stuck? [Troubleshooting](learn/troubleshooting.md) starts from the code or statu
 - **Understand it**: [Wire and canonical bytes](concepts/wire-and-canonical-bytes.md),
   [Validation and reason codes](concepts/validation-and-reason-codes.md), [Coverage](concepts/coverage.md),
   [Decisions and verdicts](concepts/decisions-and-verdicts.md), [Architecture](concepts/architecture.md),
+  [Evidence store and redelivery](concepts/evidence-store-and-redelivery.md), [Budget ledger](concepts/budget-ledger.md),
+  [Capability binding](concepts/capability-binding.md),
+  [Observation windows and SLO](concepts/observation-windows-and-slo.md),
+  [Regression cases](concepts/regression-cases.md), [Provenance](concepts/provenance.md),
   [ADR 0001: a Rust core](adr/0001-rust-core.md), [Open questions](open-questions.md).
 - **See where it applies**: [an agent proves it did its task](applications/agent-proves-its-task.md),
   [an auditor recomputes decisions](applications/auditor-recomputes-decisions.md),
-  [a pipeline receives the same event twice](applications/pipeline-same-event-twice.md).
+  [a pipeline receives the same event twice](applications/pipeline-same-event-twice.md),
+  [a retrying agent within its attempts](applications/retrying-agent-attempts.md),
+  [an audit hand-over across releases](applications/audit-handover.md).
 - **Use it**: [Getting started](guides/getting-started.md), [Python API](reference/python-api.md),
   [CLI](reference/cli.md), [Reason codes](reference/reason-codes.md), [Wire profile](reference/wire-profile.md).
 - **Check it**: [Traceability](traceability.md) maps every acceptance criterion to its named tests and says what

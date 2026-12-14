@@ -21,9 +21,10 @@ const { Content, headings } = await render(entry);
 const base = import.meta.env.BASE_URL;
 const all = await getCollection("docs");
 const byId = new Map(all.map((d) => [d.id, d]));
+// Sidebar labels: a short title from DOC_TITLES when there is one (as on the landing page), else the page's own.
 const titleOf = (id: string) =>
-  byId.get(id)?.data.title ??
   DOC_TITLES[id] ??
+  byId.get(id)?.data.title ??
   (id.split("/").at(-1) ?? id).replace(/[-_]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 const h1 = headings.find((h) => h.depth === 1)?.text;
 const title = entry.data.title ?? DOC_TITLES[entry.id] ?? h1 ?? titleOf(entry.id);
