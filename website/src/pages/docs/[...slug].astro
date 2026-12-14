@@ -66,6 +66,12 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
           ))
         }
       </details>
+      {/* On a phone the menu starts closed, so the page begins with its own text. Without JavaScript it stays open. */}
+      <script is:inline>
+        if (window.matchMedia("(max-width: 899px)").matches) {
+          document.currentScript.previousElementSibling.open = false;
+        }
+      </script>
     </aside>
 
     <article class={`prose doc-article t-${section?.tint ?? "lapis"}`}>
