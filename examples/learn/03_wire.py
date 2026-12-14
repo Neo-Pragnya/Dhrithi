@@ -63,6 +63,7 @@ print("missing field:", report.codes, report.issues[0].path)
 newer = dict(contract, schema="dhrithi.contract/2")
 report = dhrithi.validate(newer)
 print("newer major:", report.codes, "|", report.issues[0].message)
+print("the report's schema is the record's own:", report.schema)
 
 # The shipped JSON Schema says the same: every field listed, nothing else allowed.
 shape = dhrithi.schema("contract")

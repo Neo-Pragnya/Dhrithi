@@ -26,8 +26,16 @@ Every Dhrithi record is JSON with these extra rules, enforced by the strict read
 
 The 1 MiB bound is the bound of a **record**: what `validate` checks, what an import accepts, and each input to
 coverage. The general-purpose functions `loads_strict`, `canonical_bytes`, `content_digest`, `canonicalize_bytes`
-and `digest_bytes` read a JSON document up to 16 MiB, the same bound as one batch
-([open question 21](../open-questions.md#21-the-size-bound-of-the-general-purpose-functions)).
+and `digest_bytes` read a JSON document up to 16 MiB, the same bound as one batch.
+
+The two bounds are the design ([open question 21](../open-questions.md#21-two-size-bounds-are-the-design),
+decided in 0.1.2). A record is one contract, receipt or decision, and none needs more than 1 MiB, so every
+function that accepts or judges a record refuses a larger one with `input_too_large` before reading further. The
+general-purpose functions read and digest any profile JSON document, not only records, and they must be able to
+read one whole batch (a JSON array of records, for example a file of decision events before it is split), so they
+accept up to 16 MiB. Reading a document with `loads_strict` therefore does not make it an acceptable record:
+`validate` still refuses it if it is over 1 MiB. For example `dhrithi.loads_strict(b" " * (2 * 1024 * 1024) +
+b"{}")` returns `{}`, while `validate` of the same bytes reports `input_too_large`.
 
 **Canonical bytes**: keys sorted, no whitespace, ASCII escapes (the same bytes as Python's
 `json.dumps(obj, ensure_ascii=True, sort_keys=True, separators=(",", ":"))`). The **content digest** is the

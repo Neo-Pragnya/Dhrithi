@@ -13,5 +13,8 @@ bundle edited after the hand-over: integrity_conflict ['digest_mismatch', 'recei
   bundle_missing on evt-003 (missing_evidence)
 bundle restored: verified
 
-guide-r8 receipt naming the guide-r7 digest, verify: verified
+guide-r8 receipt naming the guide-r7 digest, verify: integrity_conflict ['identity_mismatch']
+  identity_mismatch on receipt-canary-02: receipt for deployment "guide-canary-02" has release_id "guide-r8", but bundle 259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7 it names has release_id "guide-r7"
+    expected release_id 'guide-r7' (bundle bundle-r7)
+    actual   release_id 'guide-r8'
 the same receipt, coverage against guide-r8: identity_mismatch [('identity_mismatch', 'bundle_sha256')]

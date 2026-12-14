@@ -131,15 +131,23 @@ with tempfile.TemporaryDirectory() as tmp:
     print("bundle restored:", dhrithi.verify(root).status)
     print()
 
-    # What the verifier does not compare: a guide-r8 receipt that names the guide-r7 digest still joins,
-    # because that digest is in the folder. Coverage checks the receipt's identity against a bundle.
+    # A guide-r8 receipt that names the guide-r7 digest: the digest resolves to a bundle in the folder,
+    # but that bundle is release guide-r7, not the guide-r8 the receipt claims (checked from 0.1.2).
     stale = dict(receipt_r8, bundle_sha256=r7.bundle_sha256)
     write(root, {"receipts/guide-canary-02.json": stale})
     (root / "manifest.json").write_text(
         json.dumps(dhrithi.build_manifest(root, "handover-guide-r8", specs), indent=2) + "\n",
         encoding="utf-8",
     )
-    print("guide-r8 receipt naming the guide-r7 digest, verify:", dhrithi.verify(root).status)
+    report = dhrithi.verify(root)
+    print("guide-r8 receipt naming the guide-r7 digest, verify:", report.status, report.codes())
+    for f in report.findings:
+        print(f"  {f.code} on {f.artifact}: {f.message}")
+        print(
+            f"    expected {f.expected['field']} {f.expected['value']!r} (bundle {f.expected['name']})"
+        )
+        actual = f.actual or {}
+        print(f"    actual   {actual['field']} {actual['value']!r}")
     cov = dhrithi.assess_coverage(r8.bundle, stale, "guide-canary-02")
     print(
         "the same receipt, coverage against guide-r8:",
@@ -165,7 +173,10 @@ bundle edited after the hand-over: integrity_conflict ['digest_mismatch', 'recei
   bundle_missing on evt-003 (missing_evidence)
 bundle restored: verified
 
-guide-r8 receipt naming the guide-r7 digest, verify: verified
+guide-r8 receipt naming the guide-r7 digest, verify: integrity_conflict ['identity_mismatch']
+  identity_mismatch on receipt-canary-02: receipt for deployment "guide-canary-02" has release_id "guide-r8", but bundle 259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7 it names has release_id "guide-r7"
+    expected release_id 'guide-r7' (bundle bundle-r7)
+    actual   release_id 'guide-r8'
 the same receipt, coverage against guide-r8: identity_mismatch [('identity_mismatch', 'bundle_sha256')]
 ```
 
@@ -191,18 +202,24 @@ can show the change. The verifier gives `integrity_conflict` with three findings
 
 The overall status is the worst one: a conflict. Restoring the file makes it `verified` again.
 
-## A limit of the verifier, stated plainly
+## A receipt that names another release's bundle
 
-The last two lines show something the verifier does **not** catch. A guide-r8 receipt (deployment
-`guide-canary-02`) is changed to name guide-r7's digest, and the manifest is rebuilt. Because a bundle with that
-digest is in the folder, the receipt's join resolves and `verify` says `verified`. The verifier checks that a
-receipt's digest resolves to a bundle in the folder; it does not compare the receipt's `release_id` or `subject`
-with that bundle's. [`assess_coverage`](../reference/python-api.md) does compare them, and reports the same receipt
-against guide-r8 as `identity_mismatch` on `bundle_sha256`.
+The last lines change a guide-r8 receipt (deployment `guide-canary-02`) to name guide-r7's digest, and rebuild the
+manifest, so every file matches its manifest entry. A bundle with that digest is in the folder, so the receipt's
+digest resolves; but the bundle it resolves to is release `guide-r7`, and the receipt says `guide-r8`. `verify`
+reports `integrity_conflict` with one `identity_mismatch` finding on `receipt-canary-02`: `expected` is the bundle's
+value (`release_id` `'guide-r7'`, bundle `bundle-r7`) and `actual` is the receipt's (`'guide-r8'`). A changed
+`subject` is reported the same way, and so is a decision whose own `subject` or `release_id` differs from its
+bundle's.
 
-So for a hand-over: run `verify` on the folder, **and** run coverage for each receipt against the bundle of the
-release it claims. Joining by digest only is deliberate for now; whether `verify` should also compare release
-and subject is [open question 20](../open-questions.md#20-release-and-subject-in-the-verifiers-receipt-join).
+[`assess_coverage`](../reference/python-api.md) of the same receipt against the guide-r8 bundle also reports
+`identity_mismatch`, on `bundle_sha256`: from guide-r8's side, the receipt names the wrong digest. The two checks
+see the same contradiction from opposite ends.
+
+Before 0.1.2 the verifier joined a receipt to a bundle by digest only, and this folder verified
+([open question 20](../open-questions.md#20-verify-checks-release-and-subject), decided in 0.1.2). The verifier
+still does not judge coverage, so for a hand-over: run `verify` on the folder, **and** run coverage for each
+receipt against the bundle of the release it claims.
 
 ## Handing the folder over
 

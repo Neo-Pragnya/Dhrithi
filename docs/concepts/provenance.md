@@ -43,10 +43,12 @@ flowchart LR
 ```
 
 1. **Digests.** Each artifact's digest is recomputed and compared with the manifest.
-2. **Receipt to bundle.** A receipt's `bundle_sha256` must resolve to a bundle in the folder.
+2. **Receipt to bundle.** A receipt's `bundle_sha256` must resolve to a bundle in the folder, and the receipt's
+   `subject` and `release_id` must be that bundle's (`identity_mismatch` otherwise, from 0.1.2).
 3. **Decision to its own deployment.** A decision joins to the receipt with the same `deployment_id` and the same
-   bundle digest, then to that bundle and its rule, and must replay to the action recorded. Request time plays no
-   part, so an old deployment's decision uploaded after a new release is judged by the old rule.
+   bundle digest, then to that bundle and its rule, and must replay to the action recorded. Its `subject` and
+   `release_id` must be the bundle's too. Request time plays no part, so an old deployment's decision uploaded
+   after a new release is judged by the old rule.
 4. **Dependencies.** Each `depends_on` digest must equal the digest of the artifact found.
 
 ## Four outcomes, never merged
@@ -121,8 +123,9 @@ that it was right.
 
 - It does not **authenticate**. A receipt is the runtime's claim of what it loaded. The verifier checks that the
   claims fit together; sign the folder if you need to know who made it.
-- It does not compare a receipt's own `release_id` or `subject` with the bundle its digest resolves to. Coverage
-  does; the [audit hand-over](../applications/audit-handover.md) page shows the difference.
+- It does not judge coverage: it checks that each receipt and decision names a bundle of its own subject and
+  release (`identity_mismatch` otherwise, from 0.1.2), not whether the receipt covers the bundle's rules. Run
+  coverage for that; the [audit hand-over](../applications/audit-handover.md) page shows both.
 
 ## Read next
 

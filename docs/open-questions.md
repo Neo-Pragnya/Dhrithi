@@ -5,8 +5,9 @@ what would change it. Each item starts with one plain sentence on what it is abo
 
 Choices Dhrithi has made where the specification leaves room, and places where its behaviour may not be what
 was intended. Each open question states what Dhrithi does now
-and what would change it; the decided ones follow at the end. None of the open ones changes a reason code; a
-different answer would add codes or fields. Deciding §2 added `store_scope_mode_mismatch`.
+and what would change it; the decided ones follow at the end, newest first. None of the open ones changes a reason
+code; a different answer would add codes or fields. Deciding §2 added `store_scope_mode_mismatch`; deciding §20
+added the verifier finding `identity_mismatch`.
 
 ## 1. What counts as `observe_only`
 
@@ -117,54 +118,72 @@ window's start reading is old by construction. **Open**: whether a profile shoul
 **Now**: without reset details, a counter that restarted and climbed
 past its start value is indistinguishable from growth. **Open**: whether a process start time should be required.
 
-## 20. Release and subject in the verifier's receipt join
+## Decided in 0.1.2
 
-*In plain words:* The verifier links a receipt to a bundle by digest alone. It does not check that the receipt's
-release and subject are the bundle's, while coverage does. This item asks whether the verifier should check them too.
+Decided on 2026-12-14. §20, §22 and §23 change output; the [changelog](https://github.com/Neo-Pragnya/Dhrithi/blob/main/CHANGELOG.md)
+gives the before and after of each. §21 changes nothing.
 
-**Now**: `verify` joins a receipt to a bundle by the receipt's `bundle_sha256` alone, and a decision to a receipt
-by `deployment_id` and that digest. It does not compare a receipt's or a decision's `release_id` or `subject`
-with the bundle the digest resolves to. `assess_coverage` does compare them and reports `identity_mismatch`.
-Smallest diverging input: the wire bundle (release `guide-r7`) and the wire receipt with only `release_id`
-changed to `guide-r8`, in one manifest. `verify` reports `verified` with no findings; `assess_coverage` of the
-same pair reports `identity_mismatch`. The same holds for a changed `subject`. None of the DHR-PROVENANCE
-acceptance cases covers this input. The application page
-[An audit hand-over across a release change](applications/audit-handover.md) shows both results. **Open**:
-whether `verify` should also check identity, and with which code. `receipt_bundle_mismatch` today means "no bundle
-present has the named digest, and a bundle of the same subject and release has another digest", so a new code may
-fit better.
+## 20. `verify` checks release and subject
 
-## 21. The size bound of the general-purpose functions
+*In plain words:* The verifier used to link a receipt to a bundle by digest alone. It now also checks that the
+receipt's (and each decision's) release and subject are the bundle's, as coverage does.
 
-*In plain words:* One record may be at most 1 MiB, but the functions that only read or digest JSON accept up to
-16 MiB. This item asks whether that difference is intended.
+**Decided**: `verify` compares the `release_id` and `subject` of every receipt and every decision with the bundle
+its `bundle_sha256` resolves to. Each field that differs is a finding with the code `identity_mismatch`, the code
+`assess_coverage` uses for the same check, and the status `integrity_conflict`, the status the other join
+contradictions (`receipt_bundle_mismatch`, `decision_rule_mismatch`) give. The finding's `expected` is
+`{kind: "contract_bundle", name, sha256, field, value}` with the bundle's value; `actual` is `{field, value}` with
+the receipt's or decision's. A decision's join status is then `integrity_conflict`; its replay is still reported.
+`receipt_bundle_mismatch` keeps its meaning (no bundle present has the named digest, and a bundle of the same
+subject and release has another), so a new code was not needed beyond the one coverage already had.
 
-**Now**: `validate`, record imports and each coverage input refuse a document over 1 MiB (1,048,576 bytes) with
-`input_too_large`. `loads_strict`, `canonical_bytes`, `content_digest`, `canonicalize_bytes` and `digest_bytes`
-accept a document up to 16 MiB, the bound of one batch. Smallest input: `dhrithi.loads_strict(b" " * (2 * 1024 *
-1024) + b"{}")` returns `{}`. The [wire profile](reference/wire-profile.md) states both bounds. **Open**: whether
-the general-purpose functions should apply the record bound, or whether two bounds are the intended design.
+The smallest input: the wire bundle (release `guide-r7`) and the wire receipt with only `release_id` changed to
+`guide-r8`, in one manifest. Before 0.1.2, `verified` with no findings; from 0.1.2, `integrity_conflict` with one
+`identity_mismatch` on `release_id`. Every DHR-PROVENANCE acceptance case and every shipped example that verified
+before still verifies. The [audit hand-over](applications/audit-handover.md) page shows the new result from a real
+run. Tests: `tests/test_provenance.py::test_verify_reports_identity_mismatch_for_a_receipt_of_another_release_or_subject`,
+`…_for_a_decision_of_another_release_or_subject` and
+`crates/dhrithi-core/tests/provenance.rs::a_receipt_or_decision_of_another_release_or_subject_is_an_identity_mismatch`.
 
-## 22. The `schema` field of a report for a newer major
+## 21. Two size bounds are the design
+
+*In plain words:* One record may be at most 1 MiB, and the functions that only read or digest JSON accept up to
+16 MiB. This is intended.
+
+**Decided**: two bounds. `validate`, record imports and each coverage input refuse a document over 1 MiB
+(1,048,576 bytes) with `input_too_large`, because none of the three records needs more. `loads_strict`,
+`canonical_bytes`, `content_digest`, `canonicalize_bytes` and `digest_bytes` read and digest any profile JSON
+document up to 16 MiB, because they must be able to read one whole batch. Reading a document with them does not
+make it an acceptable record: `dhrithi.loads_strict(b" " * (2 * 1024 * 1024) + b"{}")` returns `{}`, and
+`validate` of the same bytes reports `input_too_large`. No code changed. The
+[wire profile](reference/wire-profile.md) and the [Python API](reference/python-api.md) say why.
+
+## 22. The `schema` field of a report echoes the record
 
 *In plain words:* When `validate` refuses a record because it names a newer major version, the report's `schema`
-field shows the version the reader supports, not the one in the record.
+field now shows the version in the record, not the one the reader supports.
 
-**Now**: `dhrithi.validate({"schema": "dhrithi.contract/2"})` returns `kind='contract'`,
-`schema='dhrithi.contract/1'` and one `unsupported_major` issue whose message names both versions. The same holds
-for receipts and decisions. The [Python API](reference/python-api.md) states it. **Open**: whether `schema` should
-echo the record's own value (`dhrithi.contract/2`) so a caller can see what arrived without parsing the message.
+**Decided**: when `validate` refuses a record with `unsupported_major` at `$.schema` and the record's `schema` is a
+string, the report's `schema` is that string. `dhrithi.validate({"schema": "dhrithi.contract/2", …})` returns
+`kind='contract'`, `schema='dhrithi.contract/2'` and one `unsupported_major` issue whose message still names both
+versions (`schema "dhrithi.contract/2"; this reader supports "dhrithi.contract/1" only`). Issues carry only `code`,
+`path` and `message`, so the supported version stays in the message; no field was added. The same holds for
+receipts and decisions, for `validate_bytes`, `validate_many` and `RecordCheck.report()`, and for a record that
+names another kind's schema under an explicit `kind`. A record with no `schema` field (or a non-string one) still
+reports the supported version, and an unknown kind still reports `schema: null`. Before 0.1.2, `schema` was the
+supported version. Tests: `tests/test_wire.py::test_validate_report_schema_echoes_the_record_for_a_newer_major`,
+`tests/test_wire.py::test_validate_report_schema_for_other_refusals_is_unchanged` and
+`crates/dhrithi-core/tests/wire_profile.rs::a_report_for_a_newer_major_echoes_the_record_schema`.
 
-## 23. The `io_error` body has no `issues`
+## 23. The `io_error` body carries `issues`
 
-*In plain words:* Every error the command line prints has an `issues` list, except the one for a file it cannot
-read.
+*In plain words:* Every error the command line prints has an `issues` list, now including the one for a file it
+cannot read.
 
-**Now**: `dhrithi validate no-such-file.json` exits 2 and prints `{"error": {"code": "io_error", "message": …}}`
-with no `issues` key. Every other error body, including `conformance-adapter`'s since 0.1.1, is
-`{"error": {"code", "message", "issues"}}`. The [CLI reference](reference/cli.md#errors) shows the real output.
-**Open**: whether `io_error` should carry `issues: []` like the rest. Adding the key would change the command's
-output, so it waits for a release that may do that.
+**Decided**: `dhrithi validate no-such-file.json` exits 2 and prints
+`{"error": {"code": "io_error", "message": …, "issues": []}}`, the shape of every other error body. Before 0.1.2
+the body had no `issues` key. The [CLI reference](reference/cli.md#errors) shows the real output. Test:
+`tests/test_cli.py::test_io_error_body_carries_an_empty_issues_list`.
 
 ## Decided in 0.1.0
 

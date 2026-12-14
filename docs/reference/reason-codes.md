@@ -18,7 +18,7 @@ How a code reaches you:
   …) raises a `DhrithiError` subclass. `err.code` is the leading code and `err.issues` lists every issue.
 - **On the command line.** An exception is exit status 2 and `{"error": {"code", "message", "issues"}}`. A
   `validate` refusal is a report and exit status 1. A file that cannot be read is the CLI's own code `io_error`
-  (not one of the 39), with no `issues` field.
+  (not one of the 39), with `issues: []` (from 0.1.2; before, the body had no `issues` key).
 
 ## Strict reader (family `validation`)
 
@@ -93,7 +93,11 @@ unsupported major gives the status `unsupported_major` and no ratios.
 
 Reservation and settlement outcomes (`admitted`, `rejected`, `replay`, `identity_conflict`, `fenced`; `recorded`,
 `duplicate`, `terminal_conflict`, `invalid_state`, `unknown_action`) and verifier findings are results, not errors:
-see [Budget ledger](budget-ledger.md) and [Evidence manifest and offline verifier](provenance.md).
+see [Budget ledger](budget-ledger.md) and [Evidence manifest and offline verifier](provenance.md). The verifier's
+finding codes are a closed set listed there: `artifact_missing`, `artifact_unreadable`, `artifact_invalid`,
+`digest_mismatch`, `bundle_missing`, `receipt_bundle_mismatch`, `identity_mismatch` (from 0.1.2: a receipt or
+decision names a bundle of another `subject` or `release_id`, the same code coverage uses), `receipt_missing`,
+`decision_rule_mismatch`, `decision_replay_mismatch`, `dependency_missing` and `dependency_mismatch`.
 
 ## Every code, with a real input
 

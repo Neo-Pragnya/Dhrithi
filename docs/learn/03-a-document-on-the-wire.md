@@ -133,6 +133,7 @@ print("missing field:", report.codes, report.issues[0].path)
 newer = dict(contract, schema="dhrithi.contract/2")
 report = dhrithi.validate(newer)
 print("newer major:", report.codes, "|", report.issues[0].message)
+print("the report's schema is the record's own:", report.schema)
 
 # The shipped JSON Schema says the same: every field listed, nothing else allowed.
 shape = dhrithi.schema("contract")
@@ -158,6 +159,7 @@ as written: valid
 extra field: ('unknown_field',) $.owner
 missing field: ('missing_field',) $.release_id
 newer major: ('unsupported_major',) | schema "dhrithi.contract/2"; this reader supports "dhrithi.contract/1" only
+the report's schema is the record's own: dhrithi.contract/2
 required: ['schema', 'subject', 'release_id', 'rules']
 additionalProperties: False
 ```
@@ -172,6 +174,9 @@ Reading the output:
 - `missing field:` removing `release_id` gives `missing_field` at `$.release_id`.
 - `newer major:` changing the schema to `dhrithi.contract/2` gives one `unsupported_major` issue. The message
   names both versions.
+- `the report's schema is the record's own:` the report's `schema` field shows what arrived, `dhrithi.contract/2`
+  (from 0.1.2; before, it showed the supported `dhrithi.contract/1`). The version this reader supports is in the
+  issue's message.
 - `required:` and `additionalProperties: False` come from the JSON Schema file that ships with the package. It
   says the same thing: these four fields are needed, and nothing else is allowed.
 

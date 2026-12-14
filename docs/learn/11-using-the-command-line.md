@@ -176,6 +176,7 @@ $ dhrithi validate no-such-file.json
 {
   "error": {
     "code": "io_error",
+    "issues": [],
     "message": "[Errno 2] No such file or directory: 'no-such-file.json'"
   }
 }
