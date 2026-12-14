@@ -1,0 +1,100 @@
+{
+  "id": "digest",
+  "title": "Same document, same digest",
+  "subtitle": "Spacing does not change the digest; one changed value does",
+  "rows": 20,
+  "files": {
+    "contract.json": "examples/data/contract.json"
+  },
+  "steps": [
+    {
+      "title": "Digest the file",
+      "text": "sha256 is computed over the canonical bytes, not the file as typed."
+    },
+    {
+      "title": "Remove spaces, newlines",
+      "text": "A different file, with fewer bytes (wc -c)."
+    },
+    {
+      "title": "Same digest",
+      "text": "The canonical bytes are the same, so the digest is the same."
+    },
+    {
+      "title": "Change one value",
+      "text": "guide-r7 becomes guide-r8."
+    },
+    {
+      "title": "A different digest",
+      "text": "One changed value: a different digest."
+    }
+  ],
+  "session": [
+    {
+      "cmd": "dhrithi digest contract.json",
+      "step": 0,
+      "output": [
+        "{",
+        "  \"canonical\": \"{\\\"release_id\\\":\\\"guide-r7\\\",\\\"rules\\\":[{\\\"enforcement_point\\\":\\\"before_dispatch\\\",\\\"limit_inclusive\\\":3,\\\"operation\\\":\\\"retrieve\\\",\\\"required_mode\\\":\\\"enforce\\\",\\\"rule_id\\\":\\\"retrieval-attempt-ceiling\\\",\\\"scope\\\":\\\"root_run\\\",\\\"source_id\\\":\\\"GUIDE-17@r7\\\",\\\"unit\\\":\\\"reserved_attempts\\\"}],\\\"schema\\\":\\\"dhrithi.contract/1\\\",\\\"subject\\\":\\\"guide-agent\\\"}\",",
+        "  \"sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\"",
+        "}"
+      ],
+      "exit": 0,
+      "keep": [
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "cmd": "tr -d ' \\n' < contract.json > squeezed.json; wc -c contract.json squeezed.json",
+      "step": 1,
+      "output": [
+        "     403 contract.json",
+        "     308 squeezed.json",
+        "     711 total"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi digest squeezed.json",
+      "step": 2,
+      "output": [
+        "{",
+        "  \"canonical\": \"{\\\"release_id\\\":\\\"guide-r7\\\",\\\"rules\\\":[{\\\"enforcement_point\\\":\\\"before_dispatch\\\",\\\"limit_inclusive\\\":3,\\\"operation\\\":\\\"retrieve\\\",\\\"required_mode\\\":\\\"enforce\\\",\\\"rule_id\\\":\\\"retrieval-attempt-ceiling\\\",\\\"scope\\\":\\\"root_run\\\",\\\"source_id\\\":\\\"GUIDE-17@r7\\\",\\\"unit\\\":\\\"reserved_attempts\\\"}],\\\"schema\\\":\\\"dhrithi.contract/1\\\",\\\"subject\\\":\\\"guide-agent\\\"}\",",
+        "  \"sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\"",
+        "}"
+      ],
+      "exit": 0,
+      "keep": [
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "cmd": "sed 's/guide-r7/guide-r8/' contract.json > r8.json",
+      "step": 3,
+      "output": [],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi digest r8.json",
+      "step": 4,
+      "output": [
+        "{",
+        "  \"canonical\": \"{\\\"release_id\\\":\\\"guide-r8\\\",\\\"rules\\\":[{\\\"enforcement_point\\\":\\\"before_dispatch\\\",\\\"limit_inclusive\\\":3,\\\"operation\\\":\\\"retrieve\\\",\\\"required_mode\\\":\\\"enforce\\\",\\\"rule_id\\\":\\\"retrieval-attempt-ceiling\\\",\\\"scope\\\":\\\"root_run\\\",\\\"source_id\\\":\\\"GUIDE-17@r7\\\",\\\"unit\\\":\\\"reserved_attempts\\\"}],\\\"schema\\\":\\\"dhrithi.contract/1\\\",\\\"subject\\\":\\\"guide-agent\\\"}\",",
+        "  \"sha256\": \"aa255b0f7b92d0416322f7519876e696b072d84e9b4d3eb49f6f4c647aea4357\"",
+        "}"
+      ],
+      "exit": 0,
+      "keep": [
+        [
+          2,
+          3
+        ]
+      ]
+    }
+  ]
+}

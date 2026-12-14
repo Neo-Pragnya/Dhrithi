@@ -1,0 +1,239 @@
+{
+  "id": "coverage",
+  "title": "dhrithi coverage: is every rule claimed?",
+  "subtitle": "A three-rule bundle and a receipt that falls short (synthetic fixture)",
+  "rows": 20,
+  "files": {
+    "requirements.json": "examples/data/requirements-three-rules.json",
+    "receipt.json": "examples/data/receipt-partial.json"
+  },
+  "steps": [
+    {
+      "title": "Compile three rules",
+      "text": "The bundle's digest is what the receipt must name."
+    },
+    {
+      "title": "Assess the receipt",
+      "text": "One rule supported, one only observed, one not claimed. Exit 1."
+    },
+    {
+      "title": "Expect another deployment",
+      "text": "Identity is checked first: identity_mismatch. Exit 1."
+    }
+  ],
+  "session": [
+    {
+      "cmd": "dhrithi compile requirements.json --release guide-r7 --out contract.json",
+      "step": 0,
+      "output": [
+        "{",
+        "  \"bundle\": {",
+        "    \"release_id\": \"guide-r7\",",
+        "    \"rules\": [",
+        "      {",
+        "        \"enforcement_point\": \"before_dispatch\",",
+        "        \"limit_inclusive\": 1,",
+        "        \"operation\": \"export\",",
+        "        \"required_mode\": \"enforce\",",
+        "        \"rule_id\": \"export-attempt-ceiling\",",
+        "        \"scope\": \"root_run\",",
+        "        \"source_id\": \"GUIDE-17@r7\",",
+        "        \"unit\": \"reserved_attempts\"",
+        "      },",
+        "      {",
+        "        \"enforcement_point\": \"before_dispatch\",",
+        "        \"limit_inclusive\": 3,",
+        "        \"operation\": \"retrieve\",",
+        "        \"required_mode\": \"enforce\",",
+        "        \"rule_id\": \"retrieval-attempt-ceiling\",",
+        "        \"scope\": \"root_run\",",
+        "        \"source_id\": \"GUIDE-17@r7\",",
+        "        \"unit\": \"reserved_attempts\"",
+        "      },",
+        "      {",
+        "        \"enforcement_point\": \"before_dispatch\",",
+        "        \"limit_inclusive\": 5,",
+        "        \"operation\": \"search\",",
+        "        \"required_mode\": \"enforce\",",
+        "        \"rule_id\": \"search-attempt-ceiling\",",
+        "        \"scope\": \"root_run\",",
+        "        \"source_id\": \"GUIDE-17@r7\",",
+        "        \"unit\": \"reserved_attempts\"",
+        "      }",
+        "    ],",
+        "    \"schema\": \"dhrithi.contract/1\",",
+        "    \"subject\": \"guide-agent\"",
+        "  },",
+        "  \"bundle_sha256\": \"0b11fb043c9c0a20d2539e37159f07c63ab334a30075f62f9d0c0be2295c332d\"",
+        "}"
+      ],
+      "exit": 0,
+      "keep": [
+        [
+          38,
+          39
+        ]
+      ]
+    },
+    {
+      "cmd": "dhrithi coverage --bundle contract.json --receipt receipt.json --deployment guide-canary-01",
+      "step": 1,
+      "show_exit": true,
+      "output": [
+        "{",
+        "  \"bundle_sha256\": \"0b11fb043c9c0a20d2539e37159f07c63ab334a30075f62f9d0c0be2295c332d\",",
+        "  \"deployment_id\": \"guide-canary-01\",",
+        "  \"evidence\": {",
+        "    \"complete\": \"not_assessed\",",
+        "    \"exercised\": \"not_assessed\",",
+        "    \"supported\": \"claimed_by_receipt\"",
+        "  },",
+        "  \"observational\": {",
+        "    \"covered\": 1,",
+        "    \"total\": 3",
+        "  },",
+        "  \"preventive\": {",
+        "    \"covered\": 1,",
+        "    \"total\": 3",
+        "  },",
+        "  \"reasons\": [],",
+        "  \"rules\": [",
+        "    {",
+        "      \"assessment\": \"observe_only\",",
+        "      \"exercised\": null,",
+        "      \"mismatches\": [",
+        "        {",
+        "          \"claimed\": \"after_dispatch\",",
+        "          \"field\": \"enforcement_point\",",
+        "          \"required\": \"before_dispatch\"",
+        "        },",
+        "        {",
+        "          \"claimed\": \"observe\",",
+        "          \"field\": \"mode\",",
+        "          \"required\": \"enforce\"",
+        "        }",
+        "      ],",
+        "      \"rule_id\": \"export-attempt-ceiling\",",
+        "      \"source_id\": \"GUIDE-17@r7\"",
+        "    },",
+        "    {",
+        "      \"assessment\": \"supported\",",
+        "      \"exercised\": null,",
+        "      \"mismatches\": [],",
+        "      \"rule_id\": \"retrieval-attempt-ceiling\",",
+        "      \"source_id\": \"GUIDE-17@r7\"",
+        "    },",
+        "    {",
+        "      \"assessment\": \"not_claimed\",",
+        "      \"exercised\": null,",
+        "      \"mismatches\": [],",
+        "      \"rule_id\": \"search-attempt-ceiling\",",
+        "      \"source_id\": \"GUIDE-17@r7\"",
+        "    }",
+        "  ],",
+        "  \"status\": \"insufficient_coverage\",",
+        "  \"unmatched_events\": null",
+        "}"
+      ],
+      "exit": 1,
+      "keep": [
+        [
+          8,
+          16
+        ],
+        [
+          19,
+          20
+        ],
+        [
+          33,
+          34
+        ],
+        [
+          37,
+          38
+        ],
+        [
+          44,
+          45
+        ],
+        [
+          51,
+          52
+        ]
+      ]
+    },
+    {
+      "cmd": "dhrithi coverage --bundle contract.json --receipt receipt.json --deployment guide-prod-01",
+      "step": 2,
+      "show_exit": true,
+      "output": [
+        "{",
+        "  \"bundle_sha256\": \"0b11fb043c9c0a20d2539e37159f07c63ab334a30075f62f9d0c0be2295c332d\",",
+        "  \"deployment_id\": \"guide-prod-01\",",
+        "  \"evidence\": {",
+        "    \"complete\": \"not_assessed\",",
+        "    \"exercised\": \"not_assessed\",",
+        "    \"supported\": \"claimed_by_receipt\"",
+        "  },",
+        "  \"observational\": {",
+        "    \"covered\": 0,",
+        "    \"total\": 3",
+        "  },",
+        "  \"preventive\": {",
+        "    \"covered\": 0,",
+        "    \"total\": 3",
+        "  },",
+        "  \"reasons\": [",
+        "    {",
+        "      \"code\": \"identity_mismatch\",",
+        "      \"expected\": \"guide-prod-01\",",
+        "      \"field\": \"deployment_id\",",
+        "      \"found\": \"guide-canary-01\"",
+        "    }",
+        "  ],",
+        "  \"rules\": [",
+        "    {",
+        "      \"assessment\": \"not_evaluated\",",
+        "      \"exercised\": null,",
+        "      \"mismatches\": [],",
+        "      \"rule_id\": \"export-attempt-ceiling\",",
+        "      \"source_id\": \"GUIDE-17@r7\"",
+        "    },",
+        "    {",
+        "      \"assessment\": \"not_evaluated\",",
+        "      \"exercised\": null,",
+        "      \"mismatches\": [],",
+        "      \"rule_id\": \"retrieval-attempt-ceiling\",",
+        "      \"source_id\": \"GUIDE-17@r7\"",
+        "    },",
+        "    {",
+        "      \"assessment\": \"not_evaluated\",",
+        "      \"exercised\": null,",
+        "      \"mismatches\": [],",
+        "      \"rule_id\": \"search-attempt-ceiling\",",
+        "      \"source_id\": \"GUIDE-17@r7\"",
+        "    }",
+        "  ],",
+        "  \"status\": \"identity_mismatch\",",
+        "  \"unmatched_events\": null",
+        "}"
+      ],
+      "exit": 1,
+      "keep": [
+        [
+          17,
+          22
+        ],
+        [
+          26,
+          27
+        ],
+        [
+          47,
+          48
+        ]
+      ]
+    }
+  ]
+}

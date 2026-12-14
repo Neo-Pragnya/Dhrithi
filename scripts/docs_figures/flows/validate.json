@@ -1,0 +1,125 @@
+{
+  "id": "validate",
+  "title": "dhrithi validate: a good file and two bad ones",
+  "subtitle": "The compiled contract, then the same file with one change each",
+  "rows": 20,
+  "files": {
+    "contract.json": "examples/data/contract.json"
+  },
+  "steps": [
+    {
+      "title": "A valid file",
+      "text": "Exit 0, no issues, kind contract."
+    },
+    {
+      "title": "Make a number with a fraction",
+      "text": "sed writes 3.0 where the file had 3."
+    },
+    {
+      "title": "Refused at the strict read",
+      "text": "float_not_allowed, with the path of the value: exit 1."
+    },
+    {
+      "title": "Add a field the schema lacks",
+      "text": "sed inserts \"owner\" before \"subject\"."
+    },
+    {
+      "title": "Refused by the closed schema",
+      "text": "unknown_field at $.owner: exit 1."
+    }
+  ],
+  "session": [
+    {
+      "cmd": "dhrithi validate contract.json",
+      "step": 0,
+      "show_exit": true,
+      "output": [
+        "{",
+        "  \"issues\": [],",
+        "  \"kind\": \"contract\",",
+        "  \"schema\": \"dhrithi.contract/1\",",
+        "  \"valid\": true",
+        "}"
+      ],
+      "exit": 0,
+      "keep": [
+        [
+          1,
+          5
+        ]
+      ]
+    },
+    {
+      "cmd": "sed 's/\"limit_inclusive\": 3,/\"limit_inclusive\": 3.0,/' contract.json > float.json",
+      "step": 1,
+      "output": [],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi validate float.json",
+      "step": 2,
+      "show_exit": true,
+      "output": [
+        "{",
+        "  \"issues\": [",
+        "    {",
+        "      \"code\": \"float_not_allowed\",",
+        "      \"message\": \"numbers with a fraction or exponent are outside the wire profile (byte 120)\",",
+        "      \"path\": \"$.rules[0].limit_inclusive\"",
+        "    }",
+        "  ],",
+        "  \"kind\": null,",
+        "  \"schema\": null,",
+        "  \"valid\": false",
+        "}"
+      ],
+      "exit": 1,
+      "keep": [
+        [
+          3,
+          6
+        ],
+        [
+          10,
+          11
+        ]
+      ]
+    },
+    {
+      "cmd": "sed 's/\"subject\":/\"owner\": \"team-a\", \"subject\":/' contract.json > extra.json",
+      "step": 3,
+      "output": [],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi validate extra.json",
+      "step": 4,
+      "show_exit": true,
+      "output": [
+        "{",
+        "  \"issues\": [",
+        "    {",
+        "      \"code\": \"unknown_field\",",
+        "      \"message\": \"field \\\"owner\\\" is not part of the closed schema\",",
+        "      \"path\": \"$.owner\"",
+        "    }",
+        "  ],",
+        "  \"kind\": \"contract\",",
+        "  \"schema\": \"dhrithi.contract/1\",",
+        "  \"valid\": false",
+        "}"
+      ],
+      "exit": 1,
+      "keep": [
+        [
+          3,
+          6
+        ],
+        [
+          8,
+          11
+        ]
+      ]
+    }
+  ]
+}
