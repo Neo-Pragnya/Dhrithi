@@ -6,6 +6,8 @@ import { remarkDocLinks } from "./src/lib/remark-doc-links";
 import { remarkCallouts } from "./src/lib/remark-callouts";
 import { remarkMermaid } from "./src/lib/remark-mermaid";
 import { rehypeClassNames } from "./src/lib/rehype-class-names";
+import { remarkExplainers } from "./src/lib/remark-explainers";
+import { rehypeExplainers } from "./src/lib/rehype-explainers";
 
 const site = "https://neo-pragnya.github.io";
 const base = process.env.SITE_BASE ?? "/";
@@ -18,7 +20,8 @@ const SHIKI_STYLE = /^(?:\s*(?:--shiki-[a-z-]+|color|background-color|overflow-x
 // - heading ids keep their slugs (no "user-content-" prefix), so tables of contents work;
 // - callouts keep their `callout callout-<type>` class;
 // - Shiki syntax highlighting (class, data-language and the restricted inline style above);
-// - Mermaid sources marked at build time by remark-mermaid (`pre.mermaid-src`).
+// - Mermaid sources marked at build time by remark-mermaid (`pre.mermaid-src`);
+// - explainer slots (`<div id="explainer-NAME">`, from `<!-- explainer: NAME -->`), filled afterwards.
 const sanitizeSchema = {
   ...defaultSchema,
   clobberPrefix: "",
@@ -45,8 +48,9 @@ export default defineConfig({
     // Light and dark code themes; global.css switches between them with the site theme.
     shikiConfig: { themes: { light: "github-light", dark: "github-dark" }, defaultColor: false },
     processor: unified({
-      remarkPlugins: [remarkDocLinks, remarkCallouts, remarkMermaid],
-      rehypePlugins: [rehypeClassNames, [rehypeSanitize, sanitizeSchema]],
+      remarkPlugins: [remarkDocLinks, remarkCallouts, remarkMermaid, remarkExplainers],
+      // rehypeExplainers runs after the sanitizer: it builds markup from src/data/*.json, never from page text.
+      rehypePlugins: [rehypeClassNames, [rehypeSanitize, sanitizeSchema], rehypeExplainers],
     }),
   },
 });

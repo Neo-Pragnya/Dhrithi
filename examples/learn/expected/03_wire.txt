@@ -1,0 +1,16 @@
+read: {'a': [True, None, 'text'], 'b': 1}
+a key written twice          -> duplicate_key
+a fraction                   -> float_not_allowed
+an exponent                  -> float_not_allowed
+an integer beyond 2^53 - 1   -> unsafe_integer
+a raw non-ASCII character    -> non_ascii_string
+an escaped non-ASCII char    -> non_ascii_string
+nesting deeper than 32       -> nesting_too_deep
+two values                   -> invalid_json
+escaped ASCII: {'name': 'guide'}
+as written: valid
+extra field: ('unknown_field',) $.owner
+missing field: ('missing_field',) $.release_id
+newer major: ('unsupported_major',) | schema "dhrithi.contract/2"; this reader supports "dhrithi.contract/1" only
+required: ['schema', 'subject', 'release_id', 'rules']
+additionalProperties: False

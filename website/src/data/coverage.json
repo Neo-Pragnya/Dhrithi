@@ -1,0 +1,636 @@
+{
+  "kind": "stepper",
+  "title": "A receipt against a bundle",
+  "intro": "Pick a receipt and step through the checks in the order Dhrithi makes them. The rows show what the package reported at each step; the last step shows the whole report.",
+  "source": "Recorded with dhrithi 0.1.1 (dhrithi.assess_coverage) by scripts/docs_figures/explain_coverage.py. Synthetic fixture: examples/data/requirements.json, requirements-three-rules.json, receipt.json, receipt-partial.json and decision.json.",
+  "rowsLabel": [
+    "Check",
+    "Result"
+  ],
+  "scenarios": [
+    {
+      "id": "full",
+      "label": "Every rule claimed",
+      "summary": "The one-rule bundle and the receipt that claims its rule as required.",
+      "input": "{\n  \"schema\": \"dhrithi.receipt/1\",\n  \"producer\": \"fixture-runtime\",\n  \"deployment_id\": \"guide-canary-01\",\n  \"subject\": \"guide-agent\",\n  \"release_id\": \"guide-r7\",\n  \"bundle_sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\",\n  \"coverage\": [\n    {\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"operation\": \"retrieve\",\n      \"scope\": \"root_run\",\n      \"unit\": \"reserved_attempts\",\n      \"enforcement_point\": \"before_dispatch\",\n      \"mode\": \"enforce\"\n    }\n  ]\n}",
+      "inputLabel": "receipt (full), expected deployment guide-canary-01",
+      "steps": [
+        {
+          "title": "Schema major",
+          "text": "Both records must be major version 1 of their kind. A newer major is a status, not a crash.",
+          "rows": [
+            {
+              "label": "bundle",
+              "value": "dhrithi.contract/1",
+              "tone": "ok"
+            },
+            {
+              "label": "receipt",
+              "value": "dhrithi.receipt/1",
+              "tone": "ok"
+            }
+          ]
+        },
+        {
+          "title": "Identity",
+          "text": "The receipt must name this subject, this release, this exact bundle digest and the deployment you expected. The expected deployment is your input, not something the receipt can choose.",
+          "rows": [
+            {
+              "label": "subject",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-agent"
+            },
+            {
+              "label": "release_id",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-r7"
+            },
+            {
+              "label": "bundle_sha256",
+              "value": "matches",
+              "tone": "ok",
+              "note": "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7"
+            },
+            {
+              "label": "deployment_id",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-canary-01"
+            }
+          ]
+        },
+        {
+          "title": "Rules",
+          "text": "Each rule of the bundle is looked up in the receipt by rule_id, and the claim is compared with what the rule requires: operation, scope, unit, enforcement point and mode.",
+          "rows": [
+            {
+              "label": "retrieval-attempt-ceiling",
+              "value": "supported",
+              "tone": "ok",
+              "note": "required: enforce before_dispatch"
+            }
+          ]
+        },
+        {
+          "title": "Ratios and status",
+          "text": "preventive counts rules claimed exactly as required, out of the rules that must be enforced; observational counts the rules only observed. The status is supported only when every rule is supported and the receipt claims no rule the bundle does not have.",
+          "rows": [
+            {
+              "label": "preventive",
+              "value": "1 of 1",
+              "tone": "focus"
+            },
+            {
+              "label": "observational",
+              "value": "0 of 1",
+              "tone": "focus"
+            },
+            {
+              "label": "status",
+              "value": "supported",
+              "tone": "ok"
+            }
+          ]
+        },
+        {
+          "title": "Exercised",
+          "text": "A receipt is a claim. Decision events show the rule actually being applied: when you pass them, each rule gets an exercised count. No events were given here, so exercised is null and evidence.exercised is not_assessed.",
+          "rows": [
+            {
+              "label": "evidence.complete",
+              "value": "not_assessed",
+              "tone": "focus"
+            },
+            {
+              "label": "evidence.exercised",
+              "value": "not_assessed",
+              "tone": "focus"
+            },
+            {
+              "label": "evidence.supported",
+              "value": "claimed_by_receipt",
+              "tone": "focus"
+            },
+            {
+              "label": "exercised retrieval-attempt-ceiling",
+              "value": "null",
+              "tone": "focus"
+            }
+          ],
+          "output": "{\n  \"bundle_sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\",\n  \"deployment_id\": \"guide-canary-01\",\n  \"evidence\": {\n    \"complete\": \"not_assessed\",\n    \"exercised\": \"not_assessed\",\n    \"supported\": \"claimed_by_receipt\"\n  },\n  \"observational\": {\n    \"covered\": 0,\n    \"total\": 1\n  },\n  \"preventive\": {\n    \"covered\": 1,\n    \"total\": 1\n  },\n  \"reasons\": [],\n  \"rules\": [\n    {\n      \"assessment\": \"supported\",\n      \"exercised\": null,\n      \"mismatches\": [],\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"source_id\": \"GUIDE-17@r7\"\n    }\n  ],\n  \"status\": \"supported\",\n  \"unmatched_events\": null\n}",
+          "outputLabel": "dhrithi.assess_coverage(...) report, as dhrithi coverage prints it"
+        }
+      ]
+    },
+    {
+      "id": "partial",
+      "label": "Some rules short",
+      "summary": "The three-rule bundle. The receipt observes one rule after dispatch and does not claim another.",
+      "input": "{\n  \"schema\": \"dhrithi.receipt/1\",\n  \"producer\": \"fixture-runtime\",\n  \"deployment_id\": \"guide-canary-01\",\n  \"subject\": \"guide-agent\",\n  \"release_id\": \"guide-r7\",\n  \"bundle_sha256\": \"0b11fb043c9c0a20d2539e37159f07c63ab334a30075f62f9d0c0be2295c332d\",\n  \"coverage\": [\n    {\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"operation\": \"retrieve\",\n      \"scope\": \"root_run\",\n      \"unit\": \"reserved_attempts\",\n      \"enforcement_point\": \"before_dispatch\",\n      \"mode\": \"enforce\"\n    },\n    {\n      \"rule_id\": \"export-attempt-ceiling\",\n      \"operation\": \"export\",\n      \"scope\": \"root_run\",\n      \"unit\": \"reserved_attempts\",\n      \"enforcement_point\": \"after_dispatch\",\n      \"mode\": \"observe\"\n    }\n  ]\n}",
+      "inputLabel": "receipt (partial), expected deployment guide-canary-01",
+      "steps": [
+        {
+          "title": "Schema major",
+          "text": "Both records must be major version 1 of their kind. A newer major is a status, not a crash.",
+          "rows": [
+            {
+              "label": "bundle",
+              "value": "dhrithi.contract/1",
+              "tone": "ok"
+            },
+            {
+              "label": "receipt",
+              "value": "dhrithi.receipt/1",
+              "tone": "ok"
+            }
+          ]
+        },
+        {
+          "title": "Identity",
+          "text": "The receipt must name this subject, this release, this exact bundle digest and the deployment you expected. The expected deployment is your input, not something the receipt can choose.",
+          "rows": [
+            {
+              "label": "subject",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-agent"
+            },
+            {
+              "label": "release_id",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-r7"
+            },
+            {
+              "label": "bundle_sha256",
+              "value": "matches",
+              "tone": "ok",
+              "note": "0b11fb043c9c0a20d2539e37159f07c63ab334a30075f62f9d0c0be2295c332d"
+            },
+            {
+              "label": "deployment_id",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-canary-01"
+            }
+          ]
+        },
+        {
+          "title": "Rules",
+          "text": "Each rule of the bundle is looked up in the receipt by rule_id, and the claim is compared with what the rule requires: operation, scope, unit, enforcement point and mode.",
+          "rows": [
+            {
+              "label": "export-attempt-ceiling",
+              "value": "observe_only",
+              "tone": "fail",
+              "note": "required: enforce before_dispatch; claimed: enforcement_point after_dispatch, mode observe"
+            },
+            {
+              "label": "retrieval-attempt-ceiling",
+              "value": "supported",
+              "tone": "ok",
+              "note": "required: enforce before_dispatch"
+            },
+            {
+              "label": "search-attempt-ceiling",
+              "value": "not_claimed",
+              "tone": "fail",
+              "note": "required: enforce before_dispatch"
+            }
+          ]
+        },
+        {
+          "title": "Ratios and status",
+          "text": "preventive counts rules claimed exactly as required, out of the rules that must be enforced; observational counts the rules only observed. The status is supported only when every rule is supported and the receipt claims no rule the bundle does not have.",
+          "rows": [
+            {
+              "label": "preventive",
+              "value": "1 of 3",
+              "tone": "focus"
+            },
+            {
+              "label": "observational",
+              "value": "1 of 3",
+              "tone": "focus"
+            },
+            {
+              "label": "status",
+              "value": "insufficient_coverage",
+              "tone": "fail"
+            }
+          ]
+        },
+        {
+          "title": "Exercised",
+          "text": "A receipt is a claim. Decision events show the rule actually being applied: when you pass them, each rule gets an exercised count. No events were given here, so exercised is null and evidence.exercised is not_assessed.",
+          "rows": [
+            {
+              "label": "evidence.complete",
+              "value": "not_assessed",
+              "tone": "focus"
+            },
+            {
+              "label": "evidence.exercised",
+              "value": "not_assessed",
+              "tone": "focus"
+            },
+            {
+              "label": "evidence.supported",
+              "value": "claimed_by_receipt",
+              "tone": "focus"
+            },
+            {
+              "label": "exercised export-attempt-ceiling",
+              "value": "null",
+              "tone": "focus"
+            },
+            {
+              "label": "exercised retrieval-attempt-ceiling",
+              "value": "null",
+              "tone": "focus"
+            },
+            {
+              "label": "exercised search-attempt-ceiling",
+              "value": "null",
+              "tone": "focus"
+            }
+          ],
+          "output": "{\n  \"bundle_sha256\": \"0b11fb043c9c0a20d2539e37159f07c63ab334a30075f62f9d0c0be2295c332d\",\n  \"deployment_id\": \"guide-canary-01\",\n  \"evidence\": {\n    \"complete\": \"not_assessed\",\n    \"exercised\": \"not_assessed\",\n    \"supported\": \"claimed_by_receipt\"\n  },\n  \"observational\": {\n    \"covered\": 1,\n    \"total\": 3\n  },\n  \"preventive\": {\n    \"covered\": 1,\n    \"total\": 3\n  },\n  \"reasons\": [],\n  \"rules\": [\n    {\n      \"assessment\": \"observe_only\",\n      \"exercised\": null,\n      \"mismatches\": [\n        {\n          \"claimed\": \"after_dispatch\",\n          \"field\": \"enforcement_point\",\n          \"required\": \"before_dispatch\"\n        },\n        {\n          \"claimed\": \"observe\",\n          \"field\": \"mode\",\n          \"required\": \"enforce\"\n        }\n      ],\n      \"rule_id\": \"export-attempt-ceiling\",\n      \"source_id\": \"GUIDE-17@r7\"\n    },\n    {\n      \"assessment\": \"supported\",\n      \"exercised\": null,\n      \"mismatches\": [],\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"source_id\": \"GUIDE-17@r7\"\n    },\n    {\n      \"assessment\": \"not_claimed\",\n      \"exercised\": null,\n      \"mismatches\": [],\n      \"rule_id\": \"search-attempt-ceiling\",\n      \"source_id\": \"GUIDE-17@r7\"\n    }\n  ],\n  \"status\": \"insufficient_coverage\",\n  \"unmatched_events\": null\n}",
+          "outputLabel": "dhrithi.assess_coverage(...) report, as dhrithi coverage prints it"
+        }
+      ]
+    },
+    {
+      "id": "wrong-deployment",
+      "label": "The wrong deployment",
+      "summary": "The right receipt, but you expected it from guide-prod-01.",
+      "input": "{\n  \"schema\": \"dhrithi.receipt/1\",\n  \"producer\": \"fixture-runtime\",\n  \"deployment_id\": \"guide-canary-01\",\n  \"subject\": \"guide-agent\",\n  \"release_id\": \"guide-r7\",\n  \"bundle_sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\",\n  \"coverage\": [\n    {\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"operation\": \"retrieve\",\n      \"scope\": \"root_run\",\n      \"unit\": \"reserved_attempts\",\n      \"enforcement_point\": \"before_dispatch\",\n      \"mode\": \"enforce\"\n    }\n  ]\n}",
+      "inputLabel": "receipt (wrong-deployment), expected deployment guide-prod-01",
+      "steps": [
+        {
+          "title": "Schema major",
+          "text": "Both records must be major version 1 of their kind. A newer major is a status, not a crash.",
+          "rows": [
+            {
+              "label": "bundle",
+              "value": "dhrithi.contract/1",
+              "tone": "ok"
+            },
+            {
+              "label": "receipt",
+              "value": "dhrithi.receipt/1",
+              "tone": "ok"
+            }
+          ]
+        },
+        {
+          "title": "Identity",
+          "text": "The receipt must name this subject, this release, this exact bundle digest and the deployment you expected. The expected deployment is your input, not something the receipt can choose. Every field that differs is reported. The rules are then not compared at all: the receipt is about something else.",
+          "rows": [
+            {
+              "label": "subject",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-agent"
+            },
+            {
+              "label": "release_id",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-r7"
+            },
+            {
+              "label": "bundle_sha256",
+              "value": "matches",
+              "tone": "ok",
+              "note": "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7"
+            },
+            {
+              "label": "deployment_id",
+              "value": "identity_mismatch",
+              "tone": "fail",
+              "note": "expected guide-prod-01, receipt says guide-canary-01"
+            }
+          ]
+        },
+        {
+          "title": "Rules",
+          "text": "Each rule of the bundle is looked up in the receipt by rule_id, and the claim is compared with what the rule requires: operation, scope, unit, enforcement point and mode. Here every rule is not_evaluated, because identity failed first.",
+          "rows": [
+            {
+              "label": "retrieval-attempt-ceiling",
+              "value": "not_evaluated",
+              "tone": "wait",
+              "note": "required: enforce before_dispatch"
+            }
+          ]
+        },
+        {
+          "title": "Ratios and status",
+          "text": "preventive counts rules claimed exactly as required, out of the rules that must be enforced; observational counts the rules only observed. The status is supported only when every rule is supported and the receipt claims no rule the bundle does not have.",
+          "rows": [
+            {
+              "label": "preventive",
+              "value": "0 of 1",
+              "tone": "focus"
+            },
+            {
+              "label": "observational",
+              "value": "0 of 1",
+              "tone": "focus"
+            },
+            {
+              "label": "status",
+              "value": "identity_mismatch",
+              "tone": "fail"
+            }
+          ]
+        },
+        {
+          "title": "Exercised",
+          "text": "A receipt is a claim. Decision events show the rule actually being applied: when you pass them, each rule gets an exercised count. No events were given here, so exercised is null and evidence.exercised is not_assessed.",
+          "rows": [
+            {
+              "label": "evidence.complete",
+              "value": "not_assessed",
+              "tone": "focus"
+            },
+            {
+              "label": "evidence.exercised",
+              "value": "not_assessed",
+              "tone": "focus"
+            },
+            {
+              "label": "evidence.supported",
+              "value": "claimed_by_receipt",
+              "tone": "focus"
+            },
+            {
+              "label": "exercised retrieval-attempt-ceiling",
+              "value": "null",
+              "tone": "focus"
+            }
+          ],
+          "output": "{\n  \"bundle_sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\",\n  \"deployment_id\": \"guide-prod-01\",\n  \"evidence\": {\n    \"complete\": \"not_assessed\",\n    \"exercised\": \"not_assessed\",\n    \"supported\": \"claimed_by_receipt\"\n  },\n  \"observational\": {\n    \"covered\": 0,\n    \"total\": 1\n  },\n  \"preventive\": {\n    \"covered\": 0,\n    \"total\": 1\n  },\n  \"reasons\": [\n    {\n      \"code\": \"identity_mismatch\",\n      \"expected\": \"guide-prod-01\",\n      \"field\": \"deployment_id\",\n      \"found\": \"guide-canary-01\"\n    }\n  ],\n  \"rules\": [\n    {\n      \"assessment\": \"not_evaluated\",\n      \"exercised\": null,\n      \"mismatches\": [],\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"source_id\": \"GUIDE-17@r7\"\n    }\n  ],\n  \"status\": \"identity_mismatch\",\n  \"unmatched_events\": null\n}",
+          "outputLabel": "dhrithi.assess_coverage(...) report, as dhrithi coverage prints it"
+        }
+      ]
+    },
+    {
+      "id": "other-bundle",
+      "label": "A receipt for another bundle",
+      "summary": "The one-rule receipt checked against the three-rule bundle: its bundle digest names a different bundle.",
+      "input": "{\n  \"schema\": \"dhrithi.receipt/1\",\n  \"producer\": \"fixture-runtime\",\n  \"deployment_id\": \"guide-canary-01\",\n  \"subject\": \"guide-agent\",\n  \"release_id\": \"guide-r7\",\n  \"bundle_sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\",\n  \"coverage\": [\n    {\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"operation\": \"retrieve\",\n      \"scope\": \"root_run\",\n      \"unit\": \"reserved_attempts\",\n      \"enforcement_point\": \"before_dispatch\",\n      \"mode\": \"enforce\"\n    }\n  ]\n}",
+      "inputLabel": "receipt (other-bundle), expected deployment guide-canary-01",
+      "steps": [
+        {
+          "title": "Schema major",
+          "text": "Both records must be major version 1 of their kind. A newer major is a status, not a crash.",
+          "rows": [
+            {
+              "label": "bundle",
+              "value": "dhrithi.contract/1",
+              "tone": "ok"
+            },
+            {
+              "label": "receipt",
+              "value": "dhrithi.receipt/1",
+              "tone": "ok"
+            }
+          ]
+        },
+        {
+          "title": "Identity",
+          "text": "The receipt must name this subject, this release, this exact bundle digest and the deployment you expected. The expected deployment is your input, not something the receipt can choose. Every field that differs is reported. The rules are then not compared at all: the receipt is about something else.",
+          "rows": [
+            {
+              "label": "subject",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-agent"
+            },
+            {
+              "label": "release_id",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-r7"
+            },
+            {
+              "label": "bundle_sha256",
+              "value": "identity_mismatch",
+              "tone": "fail",
+              "note": "expected 0b11fb043c9c0a20d2539e37159f07c63ab334a30075f62f9d0c0be2295c332d, receipt says 259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7"
+            },
+            {
+              "label": "deployment_id",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-canary-01"
+            }
+          ]
+        },
+        {
+          "title": "Rules",
+          "text": "Each rule of the bundle is looked up in the receipt by rule_id, and the claim is compared with what the rule requires: operation, scope, unit, enforcement point and mode. Here every rule is not_evaluated, because identity failed first.",
+          "rows": [
+            {
+              "label": "export-attempt-ceiling",
+              "value": "not_evaluated",
+              "tone": "wait",
+              "note": "required: enforce before_dispatch"
+            },
+            {
+              "label": "retrieval-attempt-ceiling",
+              "value": "not_evaluated",
+              "tone": "wait",
+              "note": "required: enforce before_dispatch"
+            },
+            {
+              "label": "search-attempt-ceiling",
+              "value": "not_evaluated",
+              "tone": "wait",
+              "note": "required: enforce before_dispatch"
+            }
+          ]
+        },
+        {
+          "title": "Ratios and status",
+          "text": "preventive counts rules claimed exactly as required, out of the rules that must be enforced; observational counts the rules only observed. The status is supported only when every rule is supported and the receipt claims no rule the bundle does not have.",
+          "rows": [
+            {
+              "label": "preventive",
+              "value": "0 of 3",
+              "tone": "focus"
+            },
+            {
+              "label": "observational",
+              "value": "0 of 3",
+              "tone": "focus"
+            },
+            {
+              "label": "status",
+              "value": "identity_mismatch",
+              "tone": "fail"
+            }
+          ]
+        },
+        {
+          "title": "Exercised",
+          "text": "A receipt is a claim. Decision events show the rule actually being applied: when you pass them, each rule gets an exercised count. No events were given here, so exercised is null and evidence.exercised is not_assessed.",
+          "rows": [
+            {
+              "label": "evidence.complete",
+              "value": "not_assessed",
+              "tone": "focus"
+            },
+            {
+              "label": "evidence.exercised",
+              "value": "not_assessed",
+              "tone": "focus"
+            },
+            {
+              "label": "evidence.supported",
+              "value": "claimed_by_receipt",
+              "tone": "focus"
+            },
+            {
+              "label": "exercised export-attempt-ceiling",
+              "value": "null",
+              "tone": "focus"
+            },
+            {
+              "label": "exercised retrieval-attempt-ceiling",
+              "value": "null",
+              "tone": "focus"
+            },
+            {
+              "label": "exercised search-attempt-ceiling",
+              "value": "null",
+              "tone": "focus"
+            }
+          ],
+          "output": "{\n  \"bundle_sha256\": \"0b11fb043c9c0a20d2539e37159f07c63ab334a30075f62f9d0c0be2295c332d\",\n  \"deployment_id\": \"guide-canary-01\",\n  \"evidence\": {\n    \"complete\": \"not_assessed\",\n    \"exercised\": \"not_assessed\",\n    \"supported\": \"claimed_by_receipt\"\n  },\n  \"observational\": {\n    \"covered\": 0,\n    \"total\": 3\n  },\n  \"preventive\": {\n    \"covered\": 0,\n    \"total\": 3\n  },\n  \"reasons\": [\n    {\n      \"code\": \"identity_mismatch\",\n      \"expected\": \"0b11fb043c9c0a20d2539e37159f07c63ab334a30075f62f9d0c0be2295c332d\",\n      \"field\": \"bundle_sha256\",\n      \"found\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\"\n    }\n  ],\n  \"rules\": [\n    {\n      \"assessment\": \"not_evaluated\",\n      \"exercised\": null,\n      \"mismatches\": [],\n      \"rule_id\": \"export-attempt-ceiling\",\n      \"source_id\": \"GUIDE-17@r7\"\n    },\n    {\n      \"assessment\": \"not_evaluated\",\n      \"exercised\": null,\n      \"mismatches\": [],\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"source_id\": \"GUIDE-17@r7\"\n    },\n    {\n      \"assessment\": \"not_evaluated\",\n      \"exercised\": null,\n      \"mismatches\": [],\n      \"rule_id\": \"search-attempt-ceiling\",\n      \"source_id\": \"GUIDE-17@r7\"\n    }\n  ],\n  \"status\": \"identity_mismatch\",\n  \"unmatched_events\": null\n}",
+          "outputLabel": "dhrithi.assess_coverage(...) report, as dhrithi coverage prints it"
+        }
+      ]
+    },
+    {
+      "id": "with-events",
+      "label": "With a decision event",
+      "summary": "The full case again, this time passing examples/data/decision.json as the events.",
+      "input": "{\n  \"schema\": \"dhrithi.receipt/1\",\n  \"producer\": \"fixture-runtime\",\n  \"deployment_id\": \"guide-canary-01\",\n  \"subject\": \"guide-agent\",\n  \"release_id\": \"guide-r7\",\n  \"bundle_sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\",\n  \"coverage\": [\n    {\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"operation\": \"retrieve\",\n      \"scope\": \"root_run\",\n      \"unit\": \"reserved_attempts\",\n      \"enforcement_point\": \"before_dispatch\",\n      \"mode\": \"enforce\"\n    }\n  ]\n}",
+      "inputLabel": "receipt (with-events), expected deployment guide-canary-01",
+      "steps": [
+        {
+          "title": "Schema major",
+          "text": "Both records must be major version 1 of their kind. A newer major is a status, not a crash.",
+          "rows": [
+            {
+              "label": "bundle",
+              "value": "dhrithi.contract/1",
+              "tone": "ok"
+            },
+            {
+              "label": "receipt",
+              "value": "dhrithi.receipt/1",
+              "tone": "ok"
+            }
+          ]
+        },
+        {
+          "title": "Identity",
+          "text": "The receipt must name this subject, this release, this exact bundle digest and the deployment you expected. The expected deployment is your input, not something the receipt can choose.",
+          "rows": [
+            {
+              "label": "subject",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-agent"
+            },
+            {
+              "label": "release_id",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-r7"
+            },
+            {
+              "label": "bundle_sha256",
+              "value": "matches",
+              "tone": "ok",
+              "note": "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7"
+            },
+            {
+              "label": "deployment_id",
+              "value": "matches",
+              "tone": "ok",
+              "note": "guide-canary-01"
+            }
+          ]
+        },
+        {
+          "title": "Rules",
+          "text": "Each rule of the bundle is looked up in the receipt by rule_id, and the claim is compared with what the rule requires: operation, scope, unit, enforcement point and mode.",
+          "rows": [
+            {
+              "label": "retrieval-attempt-ceiling",
+              "value": "supported",
+              "tone": "ok",
+              "note": "required: enforce before_dispatch"
+            }
+          ]
+        },
+        {
+          "title": "Ratios and status",
+          "text": "preventive counts rules claimed exactly as required, out of the rules that must be enforced; observational counts the rules only observed. The status is supported only when every rule is supported and the receipt claims no rule the bundle does not have.",
+          "rows": [
+            {
+              "label": "preventive",
+              "value": "1 of 1",
+              "tone": "focus"
+            },
+            {
+              "label": "observational",
+              "value": "0 of 1",
+              "tone": "focus"
+            },
+            {
+              "label": "status",
+              "value": "supported",
+              "tone": "ok"
+            }
+          ]
+        },
+        {
+          "title": "Exercised",
+          "text": "A receipt is a claim. Decision events show the rule actually being applied: when you pass them, each rule gets an exercised count. 1 event given; unmatched_events is 0.",
+          "rows": [
+            {
+              "label": "evidence.complete",
+              "value": "not_assessed",
+              "tone": "focus"
+            },
+            {
+              "label": "evidence.exercised",
+              "value": "assessed_from_events",
+              "tone": "focus"
+            },
+            {
+              "label": "evidence.supported",
+              "value": "claimed_by_receipt",
+              "tone": "focus"
+            },
+            {
+              "label": "exercised retrieval-attempt-ceiling",
+              "value": "1",
+              "tone": "focus"
+            }
+          ],
+          "output": "{\n  \"bundle_sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\",\n  \"deployment_id\": \"guide-canary-01\",\n  \"evidence\": {\n    \"complete\": \"not_assessed\",\n    \"exercised\": \"assessed_from_events\",\n    \"supported\": \"claimed_by_receipt\"\n  },\n  \"observational\": {\n    \"covered\": 0,\n    \"total\": 1\n  },\n  \"preventive\": {\n    \"covered\": 1,\n    \"total\": 1\n  },\n  \"reasons\": [],\n  \"rules\": [\n    {\n      \"assessment\": \"supported\",\n      \"exercised\": 1,\n      \"mismatches\": [],\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"source_id\": \"GUIDE-17@r7\"\n    }\n  ],\n  \"status\": \"supported\",\n  \"unmatched_events\": 0\n}",
+          "outputLabel": "dhrithi.assess_coverage(...) report, as dhrithi coverage prints it"
+        }
+      ]
+    }
+  ]
+}

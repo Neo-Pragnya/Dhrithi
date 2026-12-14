@@ -1,0 +1,14 @@
+epoch lease-a: 1
+epoch lease-b: 1
+attempt 1 by worker-a: admitted used 0 -> 1 | new_reservation True | admit_before_dispatch
+attempt 2 by worker-b: admitted used 1 -> 2 | new_reservation True | admit_before_dispatch
+attempt 3 by worker-a: admitted used 2 -> 3 | new_reservation True | admit_before_dispatch
+attempt 4 by worker-b: rejected used 3 -> 3 | new_reservation False | reject_before_dispatch
+attempt 1 again: replay | admitted True | used 3 | same decision: rsv-9db1990e9e8ed83608d306fbc1b23864
+attempt 1 as 'search': identity_conflict
+epoch lease-a, replacement: 2
+old worker-a, epoch 1: fenced | reason stale_epoch | used 3
+ledger: retrieval-attempt-ceiling used 3 of 3
+reservations: [('1', 'reserved'), ('2', 'reserved'), ('3', 'reserved'), ('4', 'rejected')]
+audit log entries: 10
+decision events stored: 4

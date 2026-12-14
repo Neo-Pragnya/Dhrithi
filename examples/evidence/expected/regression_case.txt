@@ -1,0 +1,17 @@
+case: late | input_sha256 starts f74e498284c5
+dropped_fields: ['$.raw.expected', '$.raw.id', '$.raw.native_expected', '$.raw.operator_notes', '$.raw.prompt']
+prompt text copied anywhere: False
+lineage: ["inc-41"] guide-r7
+
+full_recovery: fail | holds True | checks {'permitted_tools': 'pass', 'tool_limit': 'pass', 'valid_timely_recovery': 'fail'}
+  reasons: ['after_deadline', 'no_valid_timely_recovery']
+recovery_attempted: pass | holds True | checks {'attempt_after_failure': 'pass'}
+
+fixed product, full_recovery: pass | holds True
+
+review 1: created late/historical_characterization@1
+review 2 (another incident): linked late/historical_characterization@1
+review 3 (product layer): created late/product_behavior@1
+review 4 (new expectation): revised late/product_behavior@2
+book entry: historical_characterization revisions [1]
+book entry: product_behavior revisions [1, 2]

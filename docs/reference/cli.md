@@ -1,7 +1,13 @@
+---
+title: "CLI"
+description: "Every dhrithi command, its exit statuses, and the error body it prints for bad input."
+---
+
 # CLI
 
 `dhrithi <command> …` (also `python -m dhrithi`). Every command prints JSON to standard output. A file argument
-of `-` reads standard input.
+of `-` reads standard input. [Lesson 11](../learn/11-using-the-command-line.md) introduces the everyday commands
+with checked examples.
 
 | Exit | Meaning |
 | --- | --- |
@@ -23,8 +29,9 @@ of `-` reads standard input.
 | `dhrithi conformance-adapter` | Answer one specification-runner request on standard input |
 | `dhrithi --version` | Print `dhrithi <version>` |
 
-Example:
+Example, run in the repository's `examples/data/` folder:
 
+<!-- console: data -->
 ```console
 $ dhrithi admission --current 2 --increment 1 --limit 2
 {
@@ -37,6 +44,62 @@ $ dhrithi admission --current 2 --increment 1 --limit 2
 }
 $ echo $?
 1
+```
+
+## Errors
+
+An input error (exit 2) prints the error body and nothing else:
+
+```json
+{"error": {"code": "duplicate_key", "message": "...", "issues": [{"code": "...", "message": "...", "path": "..."}]}}
+```
+
+`code` is one of the [reason codes](reason-codes.md). A file that cannot be read is the CLI's own code
+`io_error`, with a `message` and no `issues` key, unlike every other error body (a script that reads
+`["error"]["issues"]` must allow for it; [open question 23](../open-questions.md#23-the-io_error-body-has-no-issues)):
+
+<!-- console: data -->
+```console
+$ dhrithi validate no-such-file.json
+{
+  "error": {
+    "code": "io_error",
+    "message": "[Errno 2] No such file or directory: 'no-such-file.json'"
+  }
+}
+$ echo $?
+2
+```
+
+`validate` on a readable file that breaks the rules is not an input error: it prints a report with
+`valid: false` and exits 1.
+
+## `dhrithi conformance-adapter`
+
+Reads one request `{"operation": …, "input": …}` from standard input and writes one answer, for the
+specification's runner. From 0.1.1, a malformed request is an input error: standard input that is not UTF-8 or not
+JSON (`invalid_json`), a request that is not an object or has no `input` (`invalid_request`), and an `operation`
+that is not a string (`unknown_operation`) all exit 2 with the error body above, `{"error": {"code", "message",
+"issues"}}`. An unknown operation also exits 2. Invalid input inside a well-formed request exits 1, and so does JSON
+whose values break the profile (a float, a duplicate key). In 0.1.0, a malformed request exited 1 with
+`{"error": {"code", "message"}}`, and standard input that was not UTF-8 could end in a traceback.
+
+Three malformed requests: a lone `{`, one byte that is not UTF-8 (`\377`), and an object with no `input`:
+
+<!-- console: data -->
+```console
+$ printf '{' | dhrithi conformance-adapter
+{"error": {"code": "invalid_json", "message": "expected a string key (byte 1)", "issues": [{"code": "invalid_json", "path": "$", "message": "expected a string key (byte 1)"}]}}
+$ echo $?
+2
+$ printf '\377' | dhrithi conformance-adapter
+{"error": {"code": "invalid_json", "message": "document is not UTF-8", "issues": [{"code": "invalid_json", "path": "$", "message": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"}]}}
+$ echo $?
+2
+$ echo '{"operation": "verdict"}' | dhrithi conformance-adapter
+{"error": {"code": "invalid_request", "message": "the request has no 'input'", "issues": []}}
+$ echo $?
+2
 ```
 
 ## Budget ledger and evidence commands

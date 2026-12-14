@@ -1,0 +1,19 @@
+task contract: 259b66771e8aa8cc...
+
+== complete hand-in
+coverage: supported | exercised: [1]
+events: ('accepted',)
+verdict: pass | failed: [] | missing: []
+accepted: True
+
+== receipt only observes
+coverage: insufficient_coverage | exercised: [1]
+events: ('accepted',)
+verdict: fail | failed: ['coverage'] | missing: []
+accepted: False
+
+== result not checked yet
+coverage: supported | exercised: [1]
+events: ('accepted',)
+verdict: inconclusive | failed: [] | missing: ['task-result']
+accepted: False

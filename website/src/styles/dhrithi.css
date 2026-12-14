@@ -188,6 +188,8 @@ pre {
 
 :not(pre) > code {
   border-radius: 4px;
+  /* a digest or a long path in running text breaks inside the token instead of widening a phone screen */
+  overflow-wrap: anywhere;
 }
 
 /* ---------------------------------------------------------------- hero: ledger rules, the three records */

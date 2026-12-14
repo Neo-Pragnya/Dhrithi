@@ -1,0 +1,16 @@
+as handed over: verified | manifest audit-guide-r7
+  bundle       contract_bundle     verified
+  receipt      capability_receipt  verified
+  decision     decision_event      verified
+  gate-report  file                verified
+  join: decision decision -> receipt receipt -> bundle 259b66771e8a… limit 3: recorded reject_before_dispatch, replayed reject_before_dispatch
+1. receipt re-indented: verified []
+2. report edited: integrity_conflict ['digest_mismatch']
+  digest_mismatch on gate-report: "reports/gate.txt" has digest baae478bb0166067d348f5120bf951f1b58c27179429583ddc0a488d75fe8ea3, the manifest declares 970bfe527066ea2b25254647831376fe8db72df08603839cfd555aea40f448ba
+3. receipt deleted: missing_evidence ['artifact_missing', 'receipt_missing']
+  artifact_missing on receipt: required capability_receipt "receipt" is absent at "records/receipt.json"
+  receipt_missing on decision: no receipt of deployment "guide-canary-01" names bundle 259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7
+4. report replaced by a link out of the folder: invalid_evidence ['artifact_unreadable']
+  artifact_unreadable on gate-report: cannot read "reports/gate.txt": the path resolves outside the evidence directory
+restored: verified
+entry ../outside.txt: unsafe_path | "../outside.txt" must be a relative path inside the manifest directory (no '..', no absolute path)

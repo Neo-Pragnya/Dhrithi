@@ -1,0 +1,177 @@
+{
+  "kind": "stepper",
+  "title": "Redelivery, step by step",
+  "intro": "Pick what arrives, then step through the deliveries. Every outcome below was recorded from a real call to dhrithi.record_event on the files in examples/evidence/data/.",
+  "source": "Recorded with dhrithi 0.1.1 by scripts/docs_figures/ev_store.py",
+  "rowsLabel": [
+    "Delivery",
+    "Outcome"
+  ],
+  "scenarios": [
+    {
+      "id": "same",
+      "label": "The same event twice",
+      "summary": "accepted, then duplicate",
+      "steps": [
+        {
+          "title": "First delivery",
+          "text": "The key (fixture-runtime, evt-004) is new in tenant acme, so the event is stored as sequence 1.",
+          "rows": [
+            {
+              "label": "delivery 1",
+              "value": "accepted",
+              "tone": "ok"
+            },
+            {
+              "label": "events stored",
+              "value": "1",
+              "tone": "info"
+            },
+            {
+              "label": "conflict records",
+              "value": "0",
+              "tone": "info"
+            },
+            {
+              "label": "rejections logged",
+              "value": "0",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"conflict\": null,\n  \"delivered_sha256\": \"62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f\",\n  \"receipt\": {\n    \"deployment_scope\": \"*\",\n    \"event_id\": \"evt-004\",\n    \"payload_sha256\": \"62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f\",\n    \"producer\": \"fixture-runtime\",\n    \"schema_major\": 1,\n    \"sequence\": 1,\n    \"tenant\": \"acme\"\n  },\n  \"status\": \"accepted\"\n}",
+          "outputLabel": "dhrithi.record_event(store, event) returned (as the CLI prints it)"
+        },
+        {
+          "title": "The same bytes again",
+          "text": "A retry after a lost acknowledgement. Same key, same canonical digest: a duplicate. The receipt is the original one (sequence 1) and nothing new is stored.",
+          "rows": [
+            {
+              "label": "delivery 2",
+              "value": "duplicate",
+              "tone": "focus"
+            },
+            {
+              "label": "events stored",
+              "value": "1",
+              "tone": "info"
+            },
+            {
+              "label": "conflict records",
+              "value": "0",
+              "tone": "info"
+            },
+            {
+              "label": "rejections logged",
+              "value": "0",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"conflict\": null,\n  \"delivered_sha256\": \"62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f\",\n  \"receipt\": {\n    \"deployment_scope\": \"*\",\n    \"event_id\": \"evt-004\",\n    \"payload_sha256\": \"62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f\",\n    \"producer\": \"fixture-runtime\",\n    \"schema_major\": 1,\n    \"sequence\": 1,\n    \"tenant\": \"acme\"\n  },\n  \"status\": \"duplicate\"\n}",
+          "outputLabel": "dhrithi.record_event(store, event) returned (as the CLI prints it)"
+        }
+      ],
+      "input": "{\n  \"action\": \"reject_before_dispatch\",\n  \"action_id\": \"action-004\",\n  \"bundle_sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\",\n  \"current\": 3,\n  \"deployment_id\": \"guide-canary-01\",\n  \"enforcement_point\": \"before_dispatch\",\n  \"event_id\": \"evt-004\",\n  \"limit_inclusive\": 3,\n  \"operation\": \"retrieve\",\n  \"producer\": \"fixture-runtime\",\n  \"release_id\": \"guide-r7\",\n  \"requested_increment\": 1,\n  \"rule_id\": \"retrieval-attempt-ceiling\",\n  \"run_id\": \"guide-17\",\n  \"schema\": \"dhrithi.decision/1\",\n  \"scope\": \"root_run\",\n  \"subject\": \"guide-agent\",\n  \"time\": \"2026-01-01T00:00:09Z\",\n  \"trace_id\": \"trace-17\",\n  \"unit\": \"reserved_attempts\"\n}",
+      "inputLabel": "data/decision.json"
+    },
+    {
+      "id": "changed",
+      "label": "A changed copy",
+      "summary": "accepted, then conflict",
+      "steps": [
+        {
+          "title": "First delivery",
+          "text": "The original event is stored as sequence 1.",
+          "rows": [
+            {
+              "label": "delivery 1",
+              "value": "accepted",
+              "tone": "ok"
+            },
+            {
+              "label": "events stored",
+              "value": "1",
+              "tone": "info"
+            },
+            {
+              "label": "conflict records",
+              "value": "0",
+              "tone": "info"
+            },
+            {
+              "label": "rejections logged",
+              "value": "0",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"conflict\": null,\n  \"delivered_sha256\": \"62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f\",\n  \"receipt\": {\n    \"deployment_scope\": \"*\",\n    \"event_id\": \"evt-004\",\n    \"payload_sha256\": \"62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f\",\n    \"producer\": \"fixture-runtime\",\n    \"schema_major\": 1,\n    \"sequence\": 1,\n    \"tenant\": \"acme\"\n  },\n  \"status\": \"accepted\"\n}",
+          "outputLabel": "dhrithi.record_event(store, event) returned (as the CLI prints it)"
+        },
+        {
+          "title": "Same key, different content",
+          "text": "decision-resent.json has the same producer and event_id, but its time is 00:00:10Z instead of 00:00:09Z. The canonical digest differs, so this is a conflict: the first event stays, and a conflict record names both digests.",
+          "rows": [
+            {
+              "label": "delivery 2",
+              "value": "conflict",
+              "tone": "fail"
+            },
+            {
+              "label": "events stored",
+              "value": "1",
+              "tone": "info"
+            },
+            {
+              "label": "conflict records",
+              "value": "1",
+              "tone": "info"
+            },
+            {
+              "label": "rejections logged",
+              "value": "0",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"conflict\": {\n    \"conflict_id\": 1,\n    \"conflicting_payload\": null,\n    \"conflicting_sha256\": \"0608c19121398a8aac5872dd8c6362e31380e62776fc076348847d777b463d72\",\n    \"deployment_scope\": \"*\",\n    \"event_id\": \"evt-004\",\n    \"original_sequence\": 1,\n    \"original_sha256\": \"62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f\",\n    \"producer\": \"fixture-runtime\",\n    \"schema_major\": 1,\n    \"tenant\": \"acme\"\n  },\n  \"delivered_sha256\": \"0608c19121398a8aac5872dd8c6362e31380e62776fc076348847d777b463d72\",\n  \"receipt\": {\n    \"deployment_scope\": \"*\",\n    \"event_id\": \"evt-004\",\n    \"payload_sha256\": \"62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f\",\n    \"producer\": \"fixture-runtime\",\n    \"schema_major\": 1,\n    \"sequence\": 1,\n    \"tenant\": \"acme\"\n  },\n  \"status\": \"conflict\"\n}",
+          "outputLabel": "dhrithi.record_event(store, event) returned (as the CLI prints it)"
+        }
+      ],
+      "input": "{\n  \"action\": \"reject_before_dispatch\",\n  \"action_id\": \"action-004\",\n  \"bundle_sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\",\n  \"current\": 3,\n  \"deployment_id\": \"guide-canary-01\",\n  \"enforcement_point\": \"before_dispatch\",\n  \"event_id\": \"evt-004\",\n  \"limit_inclusive\": 3,\n  \"operation\": \"retrieve\",\n  \"producer\": \"fixture-runtime\",\n  \"release_id\": \"guide-r7\",\n  \"requested_increment\": 1,\n  \"rule_id\": \"retrieval-attempt-ceiling\",\n  \"run_id\": \"guide-17\",\n  \"schema\": \"dhrithi.decision/1\",\n  \"scope\": \"root_run\",\n  \"subject\": \"guide-agent\",\n  \"time\": \"2026-01-01T00:00:10Z\",\n  \"trace_id\": \"trace-17\",\n  \"unit\": \"reserved_attempts\"\n}",
+      "inputLabel": "data/decision-resent.json"
+    },
+    {
+      "id": "pinned",
+      "label": "Wrong deployment",
+      "summary": "refused: out_of_scope",
+      "steps": [
+        {
+          "title": "Event from another deployment",
+          "text": "The store handle is pinned to guide-canary-02, and the event says guide-canary-01. record_event raises StoreError; the store keeps the reason code and the SHA-256 of the raw delivery, never the payload.",
+          "rows": [
+            {
+              "label": "delivery 1",
+              "value": "refused: out_of_scope",
+              "tone": "fail"
+            },
+            {
+              "label": "events stored",
+              "value": "0",
+              "tone": "info"
+            },
+            {
+              "label": "conflict records",
+              "value": "0",
+              "tone": "info"
+            },
+            {
+              "label": "rejections logged",
+              "value": "1",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"code\": \"out_of_scope\",\n  \"message\": \"event deployment \\\"guide-canary-01\\\" is outside the store scope \\\"guide-canary-02\\\"\"\n}\n\nrejection log:\n{\n  \"code\": \"out_of_scope\",\n  \"deployment_scope\": \"guide-canary-02\",\n  \"event_id\": \"evt-004\",\n  \"message\": \"event deployment \\\"guide-canary-01\\\" is outside the store scope \\\"guide-canary-02\\\"\",\n  \"producer\": \"fixture-runtime\",\n  \"raw_sha256\": \"82dc93ec1c4b327b878352a4ec38267fa04be2fb645e7dcffb0794ea1bd00d99\",\n  \"rejection_id\": 1,\n  \"tenant\": \"acme\"\n}",
+          "outputLabel": "the StoreError, then store.rejections()[0]"
+        }
+      ]
+    }
+  ]
+}

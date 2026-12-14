@@ -1,5 +1,10 @@
 # Bytes and batch API
 
+> **In plain words.** These functions take raw JSON bytes, as a queue delivers them, and many records per call. They
+> cross from Python into the Rust core once, answer per item in input order, and never let one bad item fail the
+> rest. They give the same answers as the single-record functions. See
+> [Evidence lesson 9](../evidence/09-many-at-once.md).
+
 These functions take JSON as bytes, as it arrives, and handle many records per call. Each one gives the same
 answers as the single-record functions in the [Python API](python-api.md). Tests compare the two on the same inputs
 (`tests/test_ledger_fast_paths.py`, `crates/dhrithi-core/tests/ledger_fast_paths.rs`).
@@ -41,12 +46,24 @@ strings) and `counts()`. The rules are those of `record_event`:
 Each item is an `ImportOutcome`, or the `DhrithiError` that `record_event` would have raised. If the store itself
 fails, the whole batch fails and none of it is kept.
 
+For six deliveries (an event, the same bytes again, a changed copy, a second event, a copy with a duplicate key, and
+bytes that are not UTF-8), [`examples/evidence/batch_import.py`](../../examples/evidence/batch_import.py) printed:
+
+```text
+statuses: ['accepted', 'duplicate', 'conflict', 'accepted', 'rejected', 'rejected']
+counts: {'accepted': 2, 'duplicate': 1, 'conflict': 1, 'rejected': 2}
+item 1: duplicate | sequence 1
+item 4: ValidationError duplicate_key
+item 5: ValidationError invalid_json
+stored: 2 | conflicts: 1 | rejections: 2
+```
+
 Events are prepared (read, validated, canonicalized) in parallel for batches of 64 or more, then stored in input
 order.
 
 One difference from calling `record_event` in a loop: a delivery that is not UTF-8 is logged as an `invalid_json`
-rejection, because the batch takes bytes. `record_event` also accepts bytes, but decodes them before the native
-call, so such a delivery raises `invalid_json` there and no rejection is logged. See
+rejection and reported in its slot, because the batch takes bytes. `record_event` also accepts bytes, but decodes
+them before the native call, so such a delivery raises `invalid_json` there and no rejection is logged. See
 [Open questions](../open-questions.md) §9.
 
 ## Durability
@@ -68,5 +85,7 @@ empty or not a positive integer, the pool uses the CPU count the operating syste
 
 ## Performance
 
-Measured numbers, including the cases that are still slower than plain Python, are in
+[Evidence lesson 9](../evidence/09-many-at-once.md) quotes the summary table, including the rows where a single
+call is slower than the pure-Python reference. Measured numbers, including the cases that are still slower than
+plain Python, are in
 [benchmarks/ledger-RESULTS.md](../../benchmarks/ledger-RESULTS.md).

@@ -16,7 +16,9 @@ validate(record: Document, kind: str | None = None) -> ValidationReport
 
 `validate` never raises for an invalid record; it returns
 `ValidationReport(valid, kind, schema, issues, codes)`. `kind` is `"contract"`, `"receipt"` or `"decision"`, or
-inferred from `schema`.
+inferred from `schema`. `schema` is the version this reader checks against, not always the one the record names:
+for a record refused with `unsupported_major` (for example `dhrithi.contract/2`) it is `dhrithi.contract/1`, and
+the issue's message names both ([open question 22](../open-questions.md#22-the-schema-field-of-a-report-for-a-newer-major)).
 
 ## Compiling and targets
 
@@ -148,3 +150,36 @@ schema_text(name) -> str               # the exact file text
 ```
 
 See [JSON Schema files](schemas.md).
+
+## Results and errors
+
+Two rules hold across the whole API:
+
+- **A valid input with a negative outcome is a result.** Insufficient coverage, an identity mismatch, a rejected
+  admission, a conflicting redelivery, a failed or inconclusive verdict and a verification finding are statuses.
+- **A malformed input raises.** The exception is a `DhrithiError` subclass with `code` (the leading reason code),
+  `message` and `issues` (each an `Issue(code, path, message)`). `validate` is the exception to the exception: it
+  answers "is this valid?", so it returns a report instead of raising.
+
+```python
+try:
+    report = dhrithi.assess_coverage(bundle, receipt, "guide-canary-01")
+except dhrithi.DhrithiError as err:
+    print(err.code, [(i.code, i.path) for i in err.issues])   # malformed input
+else:
+    print(report.status)                                     # supported, insufficient_coverage, ...
+```
+
+[Lesson 12](../learn/12-using-it-from-a-service.md) runs this pattern on real inputs, and the
+[reason codes](reason-codes.md) page lists every code with an input that produces it.
+
+## Where each part is explained
+
+| Functions | Lesson | Concept |
+| --- | --- | --- |
+| `loads_strict`, `canonical_bytes`, `content_digest`, `validate`, `schema` | [3](../learn/03-a-document-on-the-wire.md), [4](../learn/04-the-same-bytes-everywhere.md), [5](../learn/05-validating-and-reason-codes.md) | [Wire and canonical bytes](../concepts/wire-and-canonical-bytes.md) |
+| `compile_contract`, `assess_coverage`, `assess_coverage_many` | [2](../learn/02-first-run.md), [6](../learn/06-obligations-and-coverage.md) | [Coverage](../concepts/coverage.md) |
+| `evaluate_admission`, `aggregate_verdict` | [7](../learn/07-decisions-and-verdicts.md) | [Decisions and verdicts](../concepts/decisions-and-verdicts.md) |
+| `EvidenceStore`, `record_event`, `record_events` | [8](../learn/08-keeping-evidence.md), [12](../learn/12-using-it-from-a-service.md) | [Architecture](../concepts/architecture.md#the-store) |
+| `reserve`, `observe`, `grant_epoch` | [9](../learn/09-spending-within-a-budget.md) | [Budget ledger](budget-ledger.md) |
+| `build_manifest`, `verify` | [10](../learn/10-proving-it-later.md) | [Provenance](provenance.md) |

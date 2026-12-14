@@ -1,6 +1,7 @@
 ---
 import "../styles/global.css";
 import "../styles/dhrithi.css";
+import "../styles/explainers.css";
 import Emblem from "./Emblem.astro";
 import { NAV, site } from "../lib/site";
 
@@ -80,6 +81,19 @@ const href = (h: string) => (/^https?:/.test(h) ? h : `${base}${h.replace(/^\//,
           localStorage.setItem("site-theme", dark ? "dark" : "light");
         } catch {}
       });
+      // Generated figures animate with CSS inside the SVG. Under ?motion=static show their finished frame:
+      // each figure SVG stops its animation when loaded with the #static fragment. A fragment alone is not
+      // enough: on reload the browser reuses the cached, already-running SVG document for the same URL. The
+      // added query makes it a different URL, so a fresh document is loaded with the fragment applied.
+      if (new URLSearchParams(location.search).get("motion") === "static") {
+        for (const img of document.querySelectorAll<HTMLImageElement>('img[src*="/docs-assets/"]')) {
+          if (img.src.includes("#")) continue;
+          const url = new URL(img.src);
+          url.searchParams.set("motion", "static");
+          url.hash = "static";
+          img.src = url.href;
+        }
+      }
       for (const pre of document.querySelectorAll<HTMLPreElement>("pre")) {
         if (pre.matches(".mermaid-src") || pre.closest(".mermaid-diagram")) continue;
         const btn = document.createElement("button");

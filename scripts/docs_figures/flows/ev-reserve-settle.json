@@ -1,0 +1,110 @@
+{
+  "id": "ev-reserve-settle",
+  "title": "Reserve and settle on the command line",
+  "subtitle": "Real output; synthetic requests from examples/evidence/data",
+  "rows": 20,
+  "files": {
+    "reserve-1.json": "examples/evidence/data/reserve-1.json",
+    "reserve-2.json": "examples/evidence/data/reserve-2.json",
+    "reserve-3.json": "examples/evidence/data/reserve-3.json",
+    "reserve-4.json": "examples/evidence/data/reserve-4.json",
+    "settle-1-dispatched.json": "examples/evidence/data/settle-1-dispatched.json",
+    "settle-1-succeeded.json": "examples/evidence/data/settle-1-succeeded.json"
+  },
+  "steps": [
+    {
+      "title": "Grant a lease",
+      "text": "lease-a gets fencing epoch 1."
+    },
+    {
+      "title": "Three reservations",
+      "text": "Attempts 1 to 3 fill the ceiling of 3."
+    },
+    {
+      "title": "The fourth",
+      "text": "3 + 1 > 3: rejected, exit 1, used stays 3."
+    },
+    {
+      "title": "Settle attempt 1",
+      "text": "Dispatched, then succeeded: it stays counted."
+    },
+    {
+      "title": "Read the ledger",
+      "text": "One row per rule: used 3 of limit 3."
+    }
+  ],
+  "session": [
+    {
+      "cmd": "dhrithi budget grant-epoch --run guide-17 --lease lease-a --store ev.db --tenant acme | grep epoch",
+      "step": 0,
+      "output": [
+        "  \"epoch\": 1,"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "for n in 1 2 3; do dhrithi budget reserve reserve-$n.json --store ev.db --tenant acme | grep -E '\"(status|used_after)\"'; done",
+      "step": 1,
+      "output": [
+        "  \"status\": \"admitted\",",
+        "  \"used_after\": 1,",
+        "  \"status\": \"admitted\",",
+        "  \"used_after\": 2,",
+        "  \"status\": \"admitted\",",
+        "  \"used_after\": 3,"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi budget reserve reserve-4.json --store ev.db --tenant acme > r4.json; echo \"exit $?\"",
+      "step": 2,
+      "output": [
+        "exit 1"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "grep -E '\"(action|status|used)\"' r4.json",
+      "step": 2,
+      "output": [
+        "    \"action\": \"reject_before_dispatch\",",
+        "  \"status\": \"rejected\",",
+        "  \"used\": 3,"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi budget observe settle-1-dispatched.json --store ev.db --tenant acme | grep -E '\"(state|status)\"'",
+      "step": 3,
+      "output": [
+        "  \"state\": \"dispatched\",",
+        "  \"status\": \"recorded\","
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi budget observe settle-1-succeeded.json --store ev.db --tenant acme | grep -E '\"(state|terminal)\"'",
+      "step": 3,
+      "output": [
+        "  \"state\": \"settled\",",
+        "  \"terminal\": \"succeeded\","
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi budget state --run guide-17 --store ev.db --tenant acme | grep -A7 '\"ledgers\"'",
+      "step": 4,
+      "output": [
+        "  \"ledgers\": [",
+        "    {",
+        "      \"limit_inclusive\": 3,",
+        "      \"rule_id\": \"retrieval-attempt-ceiling\",",
+        "      \"run_id\": \"guide-17\",",
+        "      \"unit\": \"reserved_attempts\",",
+        "      \"used\": 3",
+        "    }"
+      ],
+      "exit": 0
+    }
+  ]
+}

@@ -1,0 +1,579 @@
+{
+  "kind": "stepper",
+  "title": "The budget ledger with two workers",
+  "intro": "Step through one root run. Every number below was recorded from real calls to dhrithi.reserve, dhrithi.observe and dhrithi.grant_epoch on an in-memory store.",
+  "source": "Recorded with dhrithi 0.1.1 by scripts/docs_figures/ev_budget.py",
+  "rowsLabel": [
+    "Ledger",
+    "State"
+  ],
+  "scenarios": [
+    {
+      "id": "two-workers",
+      "label": "Two workers, one ceiling",
+      "summary": "3 admitted, 1 rejected, 1 fenced",
+      "steps": [
+        {
+          "title": "Grant the leases",
+          "text": "Each worker holds a lease on run guide-17. Granting gives each lease its first fencing epoch, 1.",
+          "rows": [
+            {
+              "label": "used / limit",
+              "value": "0 / 3",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 1",
+              "value": "not asked",
+              "tone": "wait"
+            },
+            {
+              "label": "attempt 2",
+              "value": "not asked",
+              "tone": "wait"
+            },
+            {
+              "label": "attempt 3",
+              "value": "not asked",
+              "tone": "wait"
+            },
+            {
+              "label": "attempt 4",
+              "value": "not asked",
+              "tone": "wait"
+            },
+            {
+              "label": "lease-a epoch",
+              "value": "1",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"lease-a\": 1,\n  \"lease-b\": 1\n}",
+          "outputLabel": "dhrithi.grant_epoch(store, 'guide-17', lease) returned"
+        },
+        {
+          "title": "Attempt 1 by worker-a",
+          "text": "worker-a reserves attempt 1 before sending it. 0 + 1 <= 3, so it is admitted and used becomes 1.",
+          "rows": [
+            {
+              "label": "used / limit",
+              "value": "1 / 3",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 1",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 2",
+              "value": "not asked",
+              "tone": "wait"
+            },
+            {
+              "label": "attempt 3",
+              "value": "not asked",
+              "tone": "wait"
+            },
+            {
+              "label": "attempt 4",
+              "value": "not asked",
+              "tone": "wait"
+            },
+            {
+              "label": "lease-a epoch",
+              "value": "1",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"admitted\": true,\n  \"audit_seq\": 3,\n  \"decision_id\": \"rsv-9db1990e9e8ed83608d306fbc1b23864\",\n  \"limit_inclusive\": 3,\n  \"new_reservation\": true,\n  \"reason\": null,\n  \"request_sha256\": \"86c56ecdd0639ca7451b8140759fac63e9ffa99b5d63e19988f67d0fb387342b\",\n  \"state\": \"reserved\",\n  \"status\": \"admitted\",\n  \"terminal\": null,\n  \"used\": 1,\n  \"used_after\": 1,\n  \"used_before\": 0\n}",
+          "outputLabel": "dhrithi.reserve(store, request) returned (the decision field is left out here)"
+        },
+        {
+          "title": "Attempt 2 by worker-b",
+          "text": "worker-b reserves attempt 2 against the same ledger: 1 + 1 <= 3, admitted.",
+          "rows": [
+            {
+              "label": "used / limit",
+              "value": "2 / 3",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 1",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 2",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 3",
+              "value": "not asked",
+              "tone": "wait"
+            },
+            {
+              "label": "attempt 4",
+              "value": "not asked",
+              "tone": "wait"
+            },
+            {
+              "label": "lease-a epoch",
+              "value": "1",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"admitted\": true,\n  \"audit_seq\": 4,\n  \"decision_id\": \"rsv-f9455441a13cd8eab717341eaed276b8\",\n  \"limit_inclusive\": 3,\n  \"new_reservation\": true,\n  \"reason\": null,\n  \"request_sha256\": \"42d363c7697adecc97f23b83045e5a2c21e02825a633ed83f415aade92399351\",\n  \"state\": \"reserved\",\n  \"status\": \"admitted\",\n  \"terminal\": null,\n  \"used\": 2,\n  \"used_after\": 2,\n  \"used_before\": 1\n}",
+          "outputLabel": "dhrithi.reserve(store, request) returned (the decision field is left out here)"
+        },
+        {
+          "title": "Attempt 3 by worker-a",
+          "text": "worker-a reserves attempt 3: 2 + 1 <= 3, admitted. The budget is now full.",
+          "rows": [
+            {
+              "label": "used / limit",
+              "value": "3 / 3",
+              "tone": "focus"
+            },
+            {
+              "label": "attempt 1",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 2",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 3",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 4",
+              "value": "not asked",
+              "tone": "wait"
+            },
+            {
+              "label": "lease-a epoch",
+              "value": "1",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"admitted\": true,\n  \"audit_seq\": 5,\n  \"decision_id\": \"rsv-46b275360d3dbb4629550957a391140e\",\n  \"limit_inclusive\": 3,\n  \"new_reservation\": true,\n  \"reason\": null,\n  \"request_sha256\": \"cc87123751d02fcb40796686c8c4f250932f827e1b21425d63d74ee1d1008b74\",\n  \"state\": \"reserved\",\n  \"status\": \"admitted\",\n  \"terminal\": null,\n  \"used\": 3,\n  \"used_after\": 3,\n  \"used_before\": 2\n}",
+          "outputLabel": "dhrithi.reserve(store, request) returned (the decision field is left out here)"
+        },
+        {
+          "title": "Attempt 4 by worker-b",
+          "text": "worker-b asks for attempt 4: 3 + 1 > 3, so it is rejected. used does not change, and the rejection is stored as a decision event with its own ID.",
+          "rows": [
+            {
+              "label": "used / limit",
+              "value": "3 / 3",
+              "tone": "focus"
+            },
+            {
+              "label": "attempt 1",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 2",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 3",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 4",
+              "value": "rejected",
+              "tone": "fail"
+            },
+            {
+              "label": "lease-a epoch",
+              "value": "1",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"admitted\": false,\n  \"audit_seq\": 6,\n  \"decision_id\": \"rsv-b6b155ce93efcd34ef08d8c3cac87b57\",\n  \"limit_inclusive\": 3,\n  \"new_reservation\": false,\n  \"reason\": null,\n  \"request_sha256\": \"4adcaeb3b87088328be464b90fd2cd5d9e7c0aaf945cf849e002780d5732d0ae\",\n  \"state\": \"rejected\",\n  \"status\": \"rejected\",\n  \"terminal\": null,\n  \"used\": 3,\n  \"used_after\": 3,\n  \"used_before\": 3\n}",
+          "outputLabel": "dhrithi.reserve(store, request) returned (the decision field is left out here)"
+        },
+        {
+          "title": "Attempt 1 sent again",
+          "text": "worker-a never saw the answer to attempt 1 and sends the same request. Same action key, same request: a replay. The recorded decision comes back and nothing new is reserved.",
+          "rows": [
+            {
+              "label": "used / limit",
+              "value": "3 / 3",
+              "tone": "focus"
+            },
+            {
+              "label": "attempt 1",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 2",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 3",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 4",
+              "value": "rejected",
+              "tone": "fail"
+            },
+            {
+              "label": "lease-a epoch",
+              "value": "1",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"admitted\": true,\n  \"audit_seq\": 7,\n  \"decision_id\": \"rsv-9db1990e9e8ed83608d306fbc1b23864\",\n  \"limit_inclusive\": 3,\n  \"new_reservation\": false,\n  \"reason\": null,\n  \"request_sha256\": \"86c56ecdd0639ca7451b8140759fac63e9ffa99b5d63e19988f67d0fb387342b\",\n  \"state\": \"reserved\",\n  \"status\": \"replay\",\n  \"terminal\": null,\n  \"used\": 3,\n  \"used_after\": 1,\n  \"used_before\": 0\n}",
+          "outputLabel": "dhrithi.reserve(store, request) returned"
+        },
+        {
+          "title": "worker-a is replaced",
+          "text": "worker-a stops answering. Its lease is given to a replacement worker, and granting raises lease-a to epoch 2.",
+          "rows": [
+            {
+              "label": "used / limit",
+              "value": "3 / 3",
+              "tone": "focus"
+            },
+            {
+              "label": "attempt 1",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 2",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 3",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 4",
+              "value": "rejected",
+              "tone": "fail"
+            },
+            {
+              "label": "lease-a epoch",
+              "value": "2",
+              "tone": "focus"
+            }
+          ],
+          "output": "{\n  \"epoch\": 2,\n  \"lease_id\": \"lease-a\",\n  \"run_id\": \"guide-17\"\n}",
+          "outputLabel": "dhrithi.grant_epoch(store, 'guide-17', 'lease-a') returned"
+        },
+        {
+          "title": "The old worker wakes up",
+          "text": "The old worker-a, still at epoch 1, tries to reserve attempt 5. Its epoch is below the lease's highest, so the request is fenced. Nothing is reserved.",
+          "rows": [
+            {
+              "label": "used / limit",
+              "value": "3 / 3",
+              "tone": "focus"
+            },
+            {
+              "label": "attempt 1",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 2",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 3",
+              "value": "reserved",
+              "tone": "ok"
+            },
+            {
+              "label": "attempt 4",
+              "value": "rejected",
+              "tone": "fail"
+            },
+            {
+              "label": "lease-a epoch",
+              "value": "2",
+              "tone": "focus"
+            }
+          ],
+          "output": "{\n  \"admitted\": null,\n  \"audit_seq\": 9,\n  \"decision_id\": null,\n  \"limit_inclusive\": 3,\n  \"new_reservation\": false,\n  \"reason\": \"stale_epoch\",\n  \"request_sha256\": \"79062c5691327769ceacf00c9a5789fc16ce02e756e4a962f504292d7fa82632\",\n  \"state\": null,\n  \"status\": \"fenced\",\n  \"terminal\": null,\n  \"used\": 3,\n  \"used_after\": null,\n  \"used_before\": null\n}",
+          "outputLabel": "dhrithi.reserve(store, request) returned"
+        }
+      ]
+    },
+    {
+      "id": "settle",
+      "label": "Settling attempts",
+      "summary": "dispatch, timeout, release, refusals",
+      "steps": [
+        {
+          "title": "Attempt 1: dispatched",
+          "text": "The runtime sent attempt 1. Its state moves from reserved to dispatched.",
+          "rows": [
+            {
+              "label": "result",
+              "value": "recorded",
+              "tone": "ok"
+            },
+            {
+              "label": "used / limit",
+              "value": "3 / 3",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 1",
+              "value": "dispatched",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 2",
+              "value": "reserved",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 3",
+              "value": "reserved",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"audit_seq\": 4,\n  \"reason\": null,\n  \"refunded\": false,\n  \"state\": \"dispatched\",\n  \"status\": \"recorded\",\n  \"terminal\": null,\n  \"used\": 3\n}",
+          "outputLabel": "dhrithi.observe(store, settlement(...)) returned"
+        },
+        {
+          "title": "Attempt 1: timeout",
+          "text": "Attempt 1 timed out. The attempt was sent, so it stays counted: used is still 3.",
+          "rows": [
+            {
+              "label": "result",
+              "value": "recorded",
+              "tone": "ok"
+            },
+            {
+              "label": "used / limit",
+              "value": "3 / 3",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 1",
+              "value": "settled",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 2",
+              "value": "reserved",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 3",
+              "value": "reserved",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"audit_seq\": 5,\n  \"reason\": null,\n  \"refunded\": false,\n  \"state\": \"settled\",\n  \"status\": \"recorded\",\n  \"terminal\": \"timeout\",\n  \"used\": 3\n}",
+          "outputLabel": "dhrithi.observe(store, settlement(...)) returned"
+        },
+        {
+          "title": "Attempt 1: succeeded",
+          "text": "A late success report for attempt 1 contradicts the first terminal: refused, timeout is kept.",
+          "rows": [
+            {
+              "label": "result",
+              "value": "terminal_conflict",
+              "tone": "fail"
+            },
+            {
+              "label": "used / limit",
+              "value": "3 / 3",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 1",
+              "value": "settled",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 2",
+              "value": "reserved",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 3",
+              "value": "reserved",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"audit_seq\": 6,\n  \"reason\": \"terminal_observation_kept\",\n  \"refunded\": false,\n  \"state\": \"settled\",\n  \"status\": \"terminal_conflict\",\n  \"terminal\": \"timeout\",\n  \"used\": 3\n}",
+          "outputLabel": "dhrithi.observe(store, settlement(...)) returned"
+        },
+        {
+          "title": "Attempt 2: released",
+          "text": "Attempt 2 was never sent. Releasing it refunds the slot: used goes to 2.",
+          "rows": [
+            {
+              "label": "result",
+              "value": "recorded",
+              "tone": "ok"
+            },
+            {
+              "label": "used / limit",
+              "value": "2 / 3",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 1",
+              "value": "settled",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 2",
+              "value": "released",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 3",
+              "value": "reserved",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"audit_seq\": 7,\n  \"reason\": null,\n  \"refunded\": true,\n  \"state\": \"released\",\n  \"status\": \"recorded\",\n  \"terminal\": null,\n  \"used\": 2\n}",
+          "outputLabel": "dhrithi.observe(store, settlement(...)) returned"
+        },
+        {
+          "title": "Attempt 3: dispatched",
+          "text": "Attempt 3 is sent.",
+          "rows": [
+            {
+              "label": "result",
+              "value": "recorded",
+              "tone": "ok"
+            },
+            {
+              "label": "used / limit",
+              "value": "2 / 3",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 1",
+              "value": "settled",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 2",
+              "value": "released",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 3",
+              "value": "dispatched",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"audit_seq\": 8,\n  \"reason\": null,\n  \"refunded\": false,\n  \"state\": \"dispatched\",\n  \"status\": \"recorded\",\n  \"terminal\": null,\n  \"used\": 2\n}",
+          "outputLabel": "dhrithi.observe(store, settlement(...)) returned"
+        },
+        {
+          "title": "Attempt 3: released",
+          "text": "A sent attempt cannot be refunded: invalid_state.",
+          "rows": [
+            {
+              "label": "result",
+              "value": "invalid_state",
+              "tone": "fail"
+            },
+            {
+              "label": "used / limit",
+              "value": "2 / 3",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 1",
+              "value": "settled",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 2",
+              "value": "released",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 3",
+              "value": "dispatched",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"audit_seq\": 9,\n  \"reason\": \"dispatched_attempt_is_consumed\",\n  \"refunded\": false,\n  \"state\": \"dispatched\",\n  \"status\": \"invalid_state\",\n  \"terminal\": null,\n  \"used\": 2\n}",
+          "outputLabel": "dhrithi.observe(store, settlement(...)) returned"
+        },
+        {
+          "title": "Attempt 3: dispatched from lease-b",
+          "text": "Another lease may not write for attempt 3: fenced (lease_mismatch).",
+          "rows": [
+            {
+              "label": "result",
+              "value": "fenced",
+              "tone": "fail"
+            },
+            {
+              "label": "used / limit",
+              "value": "2 / 3",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 1",
+              "value": "settled",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 2",
+              "value": "released",
+              "tone": "info"
+            },
+            {
+              "label": "attempt 3",
+              "value": "dispatched",
+              "tone": "info"
+            }
+          ],
+          "output": "{\n  \"audit_seq\": 10,\n  \"reason\": \"lease_mismatch\",\n  \"refunded\": false,\n  \"state\": \"dispatched\",\n  \"status\": \"fenced\",\n  \"terminal\": null,\n  \"used\": 2\n}",
+          "outputLabel": "dhrithi.observe(store, settlement(...)) returned"
+        },
+        {
+          "title": "Attempt 4 fits again",
+          "text": "Because attempt 2's slot was refunded, attempt 4 is admitted: 2 + 1 <= 3.",
+          "rows": [
+            {
+              "label": "result",
+              "value": "admitted",
+              "tone": "ok"
+            },
+            {
+              "label": "used / limit",
+              "value": "3 / 3",
+              "tone": "focus"
+            }
+          ],
+          "output": "{\n  \"admitted\": true,\n  \"audit_seq\": 11,\n  \"decision_id\": \"rsv-b6b155ce93efcd34ef08d8c3cac87b57\",\n  \"limit_inclusive\": 3,\n  \"new_reservation\": true,\n  \"reason\": null,\n  \"request_sha256\": \"4adcaeb3b87088328be464b90fd2cd5d9e7c0aaf945cf849e002780d5732d0ae\",\n  \"state\": \"reserved\",\n  \"status\": \"admitted\",\n  \"terminal\": null,\n  \"used\": 3,\n  \"used_after\": 3,\n  \"used_before\": 2\n}",
+          "outputLabel": "dhrithi.reserve(store, request) returned"
+        }
+      ]
+    }
+  ]
+}

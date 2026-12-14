@@ -1,0 +1,109 @@
+---
+// Brings the explainers built by lib/rehype-explainers.ts to life. Without this script each explainer shows every
+// scenario and step in order. With it:
+// - stepper: pick a scenario (buttons), step with Back/Next, the step rail or the arrow keys;
+// - finder: filter the table by text and by family.
+// Keyboard reachable with visible focus. Nothing animates that matters: under reduced motion or ?motion=static the
+// transitions are simply off. No domain answer is computed here; the data is the recorded output.
+---
+
+<script>
+  const reduced =
+    new URLSearchParams(location.search).get("motion") === "static" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function stepper(root: HTMLElement) {
+    const picker = root.querySelector<HTMLElement>(".explainer-picker");
+    const nav = root.querySelector<HTMLElement>(".explainer-nav");
+    const pos = root.querySelector<HTMLElement>(".explainer-pos");
+    const scenarios = Array.from(root.querySelectorAll<HTMLElement>(".explainer-scn"));
+    const pickButtons = Array.from(picker?.querySelectorAll<HTMLButtonElement>("button") ?? []);
+    let s = 0;
+    let k = 0;
+    root.classList.add("is-live");
+    if (reduced) root.classList.add("is-static");
+    picker?.removeAttribute("hidden");
+    nav?.removeAttribute("hidden");
+    scenarios.forEach((scn) => scn.querySelector(".explainer-rail")?.removeAttribute("hidden"));
+
+    const steps = () => Array.from(scenarios[s]?.querySelectorAll<HTMLElement>(".explainer-step") ?? []);
+    function show() {
+      scenarios.forEach((scn, i) => (scn.hidden = i !== s));
+      pickButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === s)));
+      const list = steps();
+      list.forEach((st, j) => (st.hidden = j !== k));
+      const rail = Array.from(scenarios[s]?.querySelectorAll<HTMLButtonElement>(".explainer-rail button") ?? []);
+      rail.forEach((b, j) => {
+        b.classList.toggle("is-done", j < k);
+        b.classList.toggle("is-now", j === k);
+        if (j === k) b.setAttribute("aria-current", "step");
+        else b.removeAttribute("aria-current");
+      });
+      if (pos) pos.textContent = `Step ${k + 1} of ${list.length}`;
+      const [back, next] = Array.from(nav?.querySelectorAll<HTMLButtonElement>("button") ?? []);
+      if (back) back.disabled = k === 0;
+      if (next) next.disabled = k === list.length - 1;
+    }
+    const move = (d: number) => {
+      k = Math.max(0, Math.min(steps().length - 1, k + d));
+      show();
+    };
+    pickButtons.forEach((b, i) =>
+      b.addEventListener("click", () => {
+        s = i;
+        k = 0;
+        show();
+      }),
+    );
+    nav?.querySelectorAll<HTMLButtonElement>("button[data-move]").forEach((b) =>
+      b.addEventListener("click", () => move(Number(b.dataset.move))),
+    );
+    scenarios.forEach((scn) =>
+      scn.querySelectorAll<HTMLButtonElement>(".explainer-rail button").forEach((b) =>
+        b.addEventListener("click", () => {
+          k = Number(b.dataset.step);
+          show();
+        }),
+      ),
+    );
+    root.addEventListener("keydown", (e) => {
+      const t = e.target as HTMLElement;
+      if (t.matches("input, select, textarea, summary")) return;
+      if (e.key === "ArrowRight") {
+        move(1);
+        e.preventDefault();
+      } else if (e.key === "ArrowLeft") {
+        move(-1);
+        e.preventDefault();
+      }
+    });
+    show();
+  }
+
+  function finder(root: HTMLElement) {
+    const filters = root.querySelector<HTMLElement>(".explainer-filters");
+    const input = root.querySelector<HTMLInputElement>("input[data-find=text]");
+    const select = root.querySelector<HTMLSelectElement>("select[data-find=family]");
+    const count = root.querySelector<HTMLElement>(".explainer-count");
+    const rows = Array.from(root.querySelectorAll<HTMLTableRowElement>("tbody tr"));
+    filters?.removeAttribute("hidden");
+    root.classList.add("is-live");
+    const apply = () => {
+      const q = (input?.value ?? "").trim().toLowerCase();
+      const fam = select?.value ?? "";
+      let shown = 0;
+      rows.forEach((r) => {
+        const ok = (!fam || r.dataset.family === fam) && (!q || (r.textContent ?? "").toLowerCase().includes(q));
+        r.hidden = !ok;
+        if (ok) shown++;
+      });
+      if (count) count.textContent = `${shown} of ${rows.length}`;
+    };
+    input?.addEventListener("input", apply);
+    select?.addEventListener("change", apply);
+    apply();
+  }
+
+  document.querySelectorAll<HTMLElement>(".explainer-stepper").forEach(stepper);
+  document.querySelectorAll<HTMLElement>(".explainer-finder").forEach(finder);
+</script>

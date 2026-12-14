@@ -1,0 +1,39 @@
+{
+  "schema": "dhrithi.obs-window/1",
+  "window_id": "w2",
+  "signal": "guide-search",
+  "start": "2026-01-01T00:00:00Z",
+  "end": "2026-01-01T00:05:00Z",
+  "as_of": "2026-01-01T00:05:10Z",
+  "freshness": {
+    "profile_id": "replay-small",
+    "version": 1,
+    "max_age_s": 30
+  },
+  "requests": {
+    "start": {
+      "value": 1000,
+      "observed_at": "2026-01-01T00:00:00Z"
+    },
+    "end": {
+      "value": 40,
+      "observed_at": "2026-01-01T00:05:00Z"
+    },
+    "reset": {
+      "value_before_reset": 1080
+    }
+  },
+  "errors": {
+    "start": {
+      "value": 50,
+      "observed_at": "2026-01-01T00:00:00Z"
+    },
+    "end": {
+      "value": 3,
+      "observed_at": "2026-01-01T00:05:00Z"
+    },
+    "reset": {
+      "value_before_reset": 51
+    }
+  }
+}

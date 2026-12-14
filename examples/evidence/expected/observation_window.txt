@@ -1,0 +1,27 @@
+measured: 1000 -> 1100 requests, 50 -> 52 errors, read 10 s before as_of
+  status measured | requests_delta 100 | errors_delta 2
+  error_fraction 2/100 (reduced 1/50, decimal 0.02)
+  consumer_state measured | issues []
+reset: requests 1000 -> 1080, restart, -> 40; errors 50 -> 51, restart, -> 3
+  status measured | requests_delta 120 | errors_delta 4
+  error_fraction 4/120 (reduced 1/30, decimal None)
+  consumer_state measured | issues []
+  request_rate_per_s 2/5 | requests reset: detailed
+stale: the same readings, judged 31 s after the end reading (profile allows 30)
+  status stale | requests_delta 100 | errors_delta 2
+  error_fraction 2/100 (reduced 1/50, decimal 0.02)
+  consumer_state stale | issues ['stale_reading', 'stale_reading']
+  consumer: {"age_s": 31, "last_value": {"decimal": "0.02", "denominator": 100, "numerator": 2, "reduced": "1/50"}, "state": "stale", "value": null}
+exactly 30 s old: measured
+zero traffic: no request arrived in the window
+  status zero_traffic | requests_delta 0 | errors_delta 0
+  error_fraction null
+  consumer_state zero_traffic | issues []
+unknown: the end reading of the request counter is missing
+  status unknown | requests_delta None | errors_delta 2
+  error_fraction null
+  consumer_state unknown | issues ['missing_reading']
+incomplete: the request counter went down, and no reset was declared
+  status incomplete | requests_delta None | errors_delta 2
+  error_fraction null
+  consumer_state incomplete | issues ['counter_reset_without_details']

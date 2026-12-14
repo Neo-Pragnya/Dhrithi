@@ -1,5 +1,10 @@
 # Evidence manifest and offline verifier
 
+> **In plain words.** Put a release's records in one folder with a manifest of their SHA-256 digests. `dhrithi verify`
+> then checks, offline, that every file is the one listed and that the records fit together, and answers
+> `verified`, `missing_evidence`, `invalid_evidence` or `integrity_conflict`. See [Provenance](../concepts/provenance.md)
+> and [Evidence lesson 8](../evidence/08-a-folder-for-an-auditor.md).
+
 Which bundle did a deployment instance actually run, and is the evidence for it complete and consistent?
 `dhrithi verify` answers that from one manifest and the files it names. It uses no network and no other paths.
 It covers DHR-PROVENANCE AC01–AC04 and INT-RELEASE AC03–AC04.
@@ -31,9 +36,26 @@ It covers DHR-PROVENANCE AC01–AC04 and INT-RELEASE AC03–AC04.
 The manifest is read by the strict reader. A duplicate key anywhere in it is `duplicate_key`.
 
 `build_manifest(root, manifest_id, [ArtifactSpec(...)])` digests the files as they are now and returns a manifest.
-It reads each file the way `verify` does (see the end of this page), so a link that leads outside `root`, a named
-pipe or a device raises `invalid_request` and is never opened.
+From 0.1.1 it reads each file the way `verify` does (see the end of this page): a path that resolves outside `root`
+through a link, a named pipe or a device raises `ValidationError` `invalid_request` and the outside file is never
+opened; a link that stays inside `root` is digested as the file it points to; a `file` artifact is hashed 64 KiB at a
+time; a JSON artifact over 1 MiB is `input_too_large` from its size. Digests of valid inputs are unchanged.
 `artifact_digest(kind, data)` gives one digest.
+
+[`examples/evidence/manifest_refuses_outside.py`](../../examples/evidence/manifest_refuses_outside.py) builds a
+manifest for a plain file, a link that stays inside the folder, a link that leads outside it and a named pipe, then
+verifies the outside link (macOS and Linux; it needs symbolic links and named pipes). It prints:
+
+<!-- expected: evidence/manifest_refuses_outside.py -->
+```text
+reports/gate.txt: digested, sha256 28c84a0f880f…
+reports/same-gate.txt: digested, sha256 28c84a0f880f…
+reports/link.txt: refused, invalid_request
+  cannot read "reports/link.txt": the path resolves outside the evidence directory
+reports/pipe: refused, invalid_request
+  cannot read "reports/pipe": not a regular file
+verify, path reports/link.txt: invalid_evidence ['artifact_unreadable']
+```
 
 ## Outcomes
 
@@ -62,12 +84,25 @@ Missing evidence and an integrity conflict are never merged into one failure.
 | `dependency_missing` | missing | A `depends_on` artifact is absent |
 | `dependency_mismatch` | conflict | A `depends_on` digest differs from the artifact found. The finding names the dependency, the expected digest and the actual digest (INT-RELEASE-AC04) |
 
+Worked results on a copy of [`examples/evidence/audit/`](../../examples/evidence/audit/), from
+[`examples/evidence/provenance_verify.py`](../../examples/evidence/provenance_verify.py):
+
+| Change to the folder | `status` | Finding codes |
+| --- | --- | --- |
+| none | `verified` | none |
+| the receipt re-indented | `verified` | none |
+| one line of the text report changed | `integrity_conflict` | `digest_mismatch` |
+| the receipt deleted | `missing_evidence` | `artifact_missing`, `receipt_missing` |
+| the report replaced by a symbolic link to a file outside the folder | `invalid_evidence` | `artifact_unreadable` |
+| a manifest entry `../outside.txt` | refused by `build_manifest` | `unsafe_path` |
+
 ## Joins
 
 1. **Receipt to bundle.** The receipt's `bundle_sha256` must resolve to a bundle in the manifest, matched by the
    digest of the bundle's bytes. The join is by digest only: the receipt's `release_id` and `subject` are not
    compared with that bundle's, so a receipt for release guide-r8 that names the guide-r7 bundle's digest
-   verifies, while `assess_coverage` reports `identity_mismatch` for the same pair (open question 20).
+   verifies, while `assess_coverage` reports `identity_mismatch` for the same pair
+   ([open question 20](../open-questions.md#20-release-and-subject-in-the-verifiers-receipt-join)).
 2. **Decision to its own deployment.** A decision joins to the receipt with the same `deployment_id` *and* the same
    `bundle_sha256`, then to that bundle, then to the rule with its `rule_id`. It must replay under that rule.
 
@@ -124,3 +159,17 @@ is never opened. A `file` artifact is hashed 64 KiB at a time, so it costs that 
 JSON artifact is read whole, because the strict reader needs all of it; one larger than the 1 MiB record bound is
 refused from its size (`input_too_large`) without being read. A hard link is a regular file, so a hard link inside
 the directory to a file stored elsewhere cannot be detected and is read like any other file.
+
+[`examples/evidence/verify_large_file.py`](../../examples/evidence/verify_large_file.py) verifies a 3 MiB `file`
+artifact, changes its last byte, and then offers a JSON record of about the same size. It prints:
+
+<!-- expected: evidence/verify_large_file.py -->
+```text
+file size: 3145728 bytes (48 chunks of 64 KiB)
+manifest sha256: f6dd7fec8584ad00219a447071c1fa368a1caee4d9c146083d233713ddccd2c0
+hashlib sha256:  f6dd7fec8584ad00219a447071c1fa368a1caee4d9c146083d233713ddccd2c0
+verify: verified []
+last byte changed: integrity_conflict ['digest_mismatch']
+decision_event of 3145729 bytes: refused, input_too_large
+  document is 3145729 bytes; the bound is 1048576
+```

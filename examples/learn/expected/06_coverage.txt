@@ -1,0 +1,8 @@
+status: insufficient_coverage
+preventive: 1 of 3
+observational: 1 of 3
+  export-attempt-ceiling     observe_only enforcement_point is after_dispatch, before_dispatch required, mode is observe, enforce required
+  retrieval-attempt-ceiling  supported    
+  search-attempt-ceiling     not_claimed  
+after the fix: supported | preventive: 3 of 3
+with a stray claim: insufficient_coverage [('unknown_rule_claimed', 'receipt.coverage.upload-attempt-ceiling')]

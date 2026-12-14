@@ -1,0 +1,2 @@
+guide-retrieval capability, protocol 1
+operations: read-section (corpus.read, feedback.read), rate-answer (feedback.write)

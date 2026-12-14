@@ -1,0 +1,388 @@
+/*
+ * Figures, walkthroughs and explainers in the docs (imported by Layout.astro after dhrithi.css).
+ * Colours come from the Dhrithi tokens, so light and dark follow the site toggle.
+ */
+
+/* ---------------------------------------------------------------- generated figures and walkthroughs */
+.prose img[src*="/docs-assets/"] {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0.4rem 0;
+  border-radius: 16px;
+}
+
+.prose p:has(> img[src*="/docs-assets/"]) {
+  margin: 1.4rem 0;
+}
+
+/* On a phone a figure keeps a readable size and scrolls sideways instead of shrinking to illegible text. */
+@media (max-width: 700px) {
+  .prose p:has(> img[src*="/docs-assets/"]) {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 6px;
+  }
+
+  .prose img[src*="/docs-assets/figures/"] {
+    width: 720px;
+    max-width: none;
+  }
+
+  .prose img[src*="/docs-assets/flows/"] {
+    width: 860px;
+    max-width: none;
+  }
+}
+
+/* Mermaid hover effects (diagram-fx), in the theme's accent */
+svg.dfx {
+  --fx-hot: var(--ochre);
+  --fx-dim: 0.25;
+}
+
+/* ---------------------------------------------------------------- explainers */
+.explainer {
+  margin: 1.8rem 0;
+  padding: 1.1rem 1.2rem 0.9rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--lapis);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.explainer p {
+  margin: 0.3rem 0;
+}
+
+.explainer-kicker {
+  color: var(--lapis-ink);
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.explainer-title {
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.explainer-intro,
+.explainer-source {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.explainer-source {
+  margin-top: 0.8rem !important;
+  font-size: 0.82rem;
+}
+
+.explainer button {
+  font: inherit;
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.35rem 0.75rem;
+}
+
+.explainer button:hover:not(:disabled) {
+  border-color: var(--lapis);
+}
+
+.explainer button:focus-visible,
+.explainer input:focus-visible,
+.explainer select:focus-visible,
+.explainer summary:focus-visible {
+  outline: 3px solid var(--ochre);
+  outline-offset: 2px;
+}
+
+.explainer button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.explainer-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.8rem 0 0.4rem;
+}
+
+.explainer-picker button[aria-pressed="true"] {
+  background: var(--lapis-soft);
+  border-color: var(--lapis);
+  color: var(--lapis-ink);
+  font-weight: 600;
+}
+
+.explainer-scn {
+  margin-top: 0.9rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--line);
+}
+
+.explainer.is-live .explainer-scn {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.explainer-scn-label {
+  font-weight: 650;
+}
+
+.explainer.is-live .explainer-scn-label {
+  display: none;
+}
+
+.explainer-summary {
+  color: var(--muted);
+}
+
+.explainer-input summary {
+  cursor: pointer;
+  color: var(--link);
+  font-size: 0.92rem;
+}
+
+.explainer-input pre,
+.explainer-out pre {
+  max-height: 22rem;
+  overflow: auto;
+  margin: 0.4rem 0;
+  font-size: 0.82rem;
+}
+
+.explainer-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0.8rem 0 0.6rem;
+  padding: 0;
+}
+
+.explainer-rail li {
+  margin: 0;
+}
+
+.explainer-rail button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.86rem;
+  padding: 0.25rem 0.6rem 0.25rem 0.3rem;
+  border-radius: 999px;
+}
+
+.explainer-rail .n {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--ochre);
+  color: var(--ochre-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.explainer-rail button.is-now {
+  background: var(--ochre-soft);
+  border-color: var(--ochre);
+  color: var(--ochre-ink);
+  font-weight: 600;
+}
+
+.explainer-rail button.is-done .n {
+  background: var(--sage);
+  border-color: var(--sage);
+  color: var(--surface);
+}
+
+.explainer-steps {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.explainer-step {
+  margin: 0 0 1rem;
+}
+
+.explainer.is-live .explainer-step {
+  margin: 0;
+  animation: explainer-in 0.25s ease-out;
+}
+
+.explainer.is-static .explainer-step {
+  animation: none;
+}
+
+@keyframes explainer-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explainer.is-live .explainer-step {
+    animation: none;
+  }
+}
+
+.explainer-step-title {
+  font-weight: 650;
+}
+
+.explainer table.explainer-rows {
+  display: table;
+  width: 100%;
+  margin: 0.6rem 0;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.explainer-rows th,
+.explainer-rows td {
+  overflow-wrap: anywhere;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.explainer-rows thead th {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.explainer-rows tbody th {
+  color: var(--ink);
+  font-size: inherit;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.explainer-dot {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--slate);
+  vertical-align: -0.05rem;
+}
+
+.explainer-rows tr.tone-ok .explainer-dot { background: var(--sage); }
+.explainer-rows tr.tone-fail .explainer-dot { background: var(--clay); }
+.explainer-rows tr.tone-focus .explainer-dot { background: var(--ochre); }
+.explainer-rows tr.tone-wait .explainer-dot { background: transparent; border: 1.5px dashed var(--slate); }
+.explainer-rows tr.tone-wait { color: var(--muted); }
+.explainer-rows tr.tone-fail td code { color: var(--clay-ink); background: var(--clay-soft); }
+.explainer-rows tr.tone-ok td code { color: var(--sage-ink); background: var(--sage-soft); }
+.explainer-rows tr.tone-focus td code { color: var(--ochre-ink); background: var(--ochre-soft); }
+
+.explainer-note {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.explainer-out {
+  margin: 0.6rem 0 0;
+}
+
+.explainer-out figcaption {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.explainer-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+
+.explainer-pos {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* finder */
+.explainer-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0.8rem 0;
+  font-size: 0.92rem;
+}
+
+.explainer-filters input,
+.explainer-filters select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.3rem 0.55rem;
+}
+
+.explainer-filters input {
+  min-width: 15rem;
+}
+
+.explainer-count {
+  color: var(--muted);
+}
+
+.explainer-table {
+  max-height: 34rem;
+  overflow: auto;
+}
+
+/* Five text columns: give the table room to scroll sideways instead of squeezing each row into a tall strip, and
+   let long messages in code spans wrap. */
+.explainer-finder .explainer-table table {
+  min-width: 68rem;
+}
+
+.explainer-finder .explainer-table td code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.explainer-finder .explainer-table td:first-child code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.explainer .explainer-table table {
+  display: table;
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+/* the hidden attribute wins over the display rules above */
+.explainer [hidden] {
+  display: none !important;
+}

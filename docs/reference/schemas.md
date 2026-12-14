@@ -1,4 +1,14 @@
+---
+title: "JSON Schemas"
+description: "The 35 JSON Schema files shipped in the wheel, how to read them, and where they say less than Dhrithi's own validators."
+---
+
 # JSON Schema files
+
+The JSON Schema files let a program in any language check a record before it sends it to Dhrithi, or read
+Dhrithi's output with ordinary tools. Inside Dhrithi, the Rust core is the validator of record; the schemas agree
+with it on every case the tests try, and the list at the end of this page says where a schema says less. For why
+the schemas are closed, see [lesson 3](../learn/03-a-document-on-the-wire.md#rule-2-the-schema-is-closed).
 
 Every versioned record a third party produces or consumes ships as a Draft 2020-12 JSON Schema file in
 the wheel (`dhrithi/schemas/`), with every object closed (`additionalProperties: false`). The file for
@@ -13,6 +23,16 @@ dhrithi.schema_text("obs-window")        # the exact file text
 ```
 dhrithi schema                        # list the records
 dhrithi schema dhrithi.settlement/1   # print one schema
+```
+
+There are 35 of them. The contract schema lists its four required fields and allows nothing else:
+
+<!-- console: data -->
+```console
+$ dhrithi schema | grep -c .
+35
+$ python -c "import dhrithi; s = dhrithi.schema('contract'); print(s['required'], s['additionalProperties'])"
+['schema', 'subject', 'release_id', 'rules'] False
 ```
 
 | Family | Records |

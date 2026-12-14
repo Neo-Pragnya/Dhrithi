@@ -2,6 +2,8 @@
 import { getCollection } from "astro:content";
 import Glyph from "../components/Glyph.astro";
 import Layout from "../components/Layout.astro";
+import quickStartExpected from "../../../examples/expected/quick_start.txt?raw";
+import quickStartSource from "../../../examples/quick_start.py?raw";
 import { BENCH, DOC_NAV, DOC_TITLES, FEATURES, NOT_DONE, STATS, docHref, site } from "../lib/site";
 
 const base = import.meta.env.BASE_URL;
@@ -16,6 +18,46 @@ const blob = (path: string) => `${site.repo}/blob/main/${path}`;
 // the fourth attempt. The digest is the one `dhrithi digest` prints for that bundle (docs/guides/getting-started.md).
 const digest = "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7";
 const short = `${digest.slice(0, 8)}…${digest.slice(-4)}`;
+
+// The Python card shows the checked quick-start script and its recorded output. `make examples-check` runs the
+// script and compares its output with examples/expected/quick_start.txt, so neither can drift from the package.
+const quickStartCode = quickStartSource
+  .replace(/^"""[\s\S]*?"""\n/, "")
+  .split("\n")
+  .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"))
+  .join("\n");
+const quickStartOutput = quickStartExpected.trimEnd();
+
+const paths = [
+  {
+    title: "Learn",
+    text: "Thirteen short lessons, from nothing to every main part. Each command and output is checked on every build.",
+    href: docHref(base, "learn/01-what-dhrithi-is"),
+    tint: "ochre",
+    shapes: "squircle>square",
+  },
+  {
+    title: "Evidence track",
+    text: "Nine lessons on the evidence side: redelivery, the budget ledger, windows and SLOs, cases, an audit folder.",
+    href: docHref(base, "evidence/01-the-same-message-twice"),
+    tint: "sage",
+    shapes: "hex>squircle",
+  },
+  {
+    title: "Getting started",
+    text: "Already know what you need? Install, compile, check coverage and keep evidence in one page.",
+    href: docHref(base, "guides/getting-started"),
+    tint: "lapis",
+    shapes: "diamond>square",
+  },
+  {
+    title: "Reference",
+    text: "The Python API, the CLI, every reason code with a real input, the wire profile and the schemas.",
+    href: docHref(base, "reference/python-api"),
+    tint: "slate",
+    shapes: "octagon>square",
+  },
+];
 ---
 
 <Layout title={site.name}>
@@ -61,7 +103,7 @@ const short = `${digest.slice(0, 8)}…${digest.slice(-4)}`;
         <p class="dh-kv"><span>action</span><b>reject_before_dispatch</b></p>
       </div>
       <figcaption id="records-caption">
-        The three records, joined by the bundle’s canonical SHA-256. Values from the wire-profile fixtures in
+        The three records, joined by the bundle’s canonical SHA-256. Values from the wire-profile fixtures in{" "}
         <a href={`${site.repo}/tree/main/conformance/wire`}>conformance/wire/</a>.
       </figcaption>
     </figure>
@@ -80,11 +122,53 @@ const short = `${digest.slice(0, 8)}…${digest.slice(-4)}`;
       }
     </div>
     <p class="hint dh-source">
-      Counted from the repository at {site.version}: schema files in <code>python/dhrithi/schemas/</code>, rows of
+      Counted from the repository at {site.version}: schema files in <code>python/dhrithi/schemas/</code>, rows of{" "}
       <a href={docHref(base, "traceability")}>Traceability</a>, vectors in
       <code>conformance/vectors/dhrithi-v1.json</code>, the <a href={docHref(base, "reference/reason-codes")}>reason
       codes</a>, and top-level <a href={docHref(base, "reference/cli")}>CLI</a> commands.
     </p>
+  </section>
+
+  <section class="dh-minute" aria-labelledby="minute-h">
+    <h2 id="minute-h" data-reveal>How it works, in one minute</h2>
+    <p class="muted">
+      A requirement is compiled into a <strong>contract bundle</strong>, named by the SHA-256 of its canonical bytes.
+      A runtime hands in a <strong>receipt</strong> naming that digest and saying what it claims to enforce, and later{" "}
+      <strong>decision events</strong> saying what it did. Dhrithi checks each record strictly and joins them by the
+      digest.
+    </p>
+    <div class="dh-figure-frame">
+      <img
+        class="dh-figure"
+        data-reveal
+        src={`${base}docs-assets/figures/three-records.svg`}
+        alt="Three records: a requirement compiled into a contract bundle, a runtime's receipt naming the bundle by digest, and a decision event"
+      />
+    </div>
+    <p class="muted">The same steps at the command line, recorded from a real run on the example files:</p>
+    <div class="dh-figure-frame">
+      <img
+        class="dh-figure"
+        data-reveal
+        src={`${base}docs-assets/flows/first-run.svg`}
+        alt="A terminal walkthrough: check the version, compile the requirement, digest the bundle, validate it and check the receipt's coverage"
+      />
+    </div>
+  </section>
+
+  <section aria-labelledby="paths-h">
+    <h2 id="paths-h" data-reveal>Where to start</h2>
+    <div class="grid-cards">
+      {
+        paths.map((p, i) => (
+          <a class={`card feature t-${p.tint}`} href={p.href} data-reveal style={`--d:${i * 0.05}s`}>
+            <Glyph shapes={p.shapes} tint={p.tint} />
+            <strong>{p.title}</strong>
+            <p>{p.text}</p>
+          </a>
+        ))
+      }
+    </div>
   </section>
 
   <h2 data-reveal>What it does</h2>
@@ -123,24 +207,25 @@ const short = `${digest.slice(0, 8)}…${digest.slice(-4)}`;
 
   <h2 data-reveal>Try it</h2>
   <div class="dh-try">
-    <div class="card" data-reveal>
+    <div class="card dh-try-wide" data-reveal>
       <p class="sidebar-heading">Command line</p>
       <pre><code>pip install dhrithi
 dhrithi compile requirements.json --release guide-r7 --out contract.json
 dhrithi digest contract.json
 dhrithi admission --current 2 --increment 1 --limit 2   # exit 1: reject_before_dispatch</code></pre>
     </div>
-    <div class="card" data-reveal style="--d:.05s">
+    <div class="card dh-try-wide" data-reveal style="--d:.05s">
       <p class="sidebar-heading">Python</p>
-      <pre><code>import dhrithi
-
-bundle = dhrithi.compile_contract(requirements, "guide-r7")
-report = dhrithi.assess_coverage(bundle.bundle, receipt, "guide-canary-01")
-report.status       # CoverageStatus.SUPPORTED
-report.preventive   # Ratio(covered=1, total=1)</code></pre>
+      <pre><code>{quickStartCode}</code></pre>
+      <p class="sidebar-heading">Output</p>
+      <pre><code>{quickStartOutput}</code></pre>
     </div>
   </div>
-  <p class="hint">From the README and <a href={docHref(base, "guides/getting-started")}>Getting started</a>, which walks through each step with its inputs.</p>
+  <p class="hint">
+    The Python card is <a href={blob("examples/quick_start.py")}>examples/quick_start.py</a> without its comments,
+    and the output it printed; both are checked on every build. <a href={docHref(base, "guides/getting-started")}>Getting
+    started</a> walks through each step with its inputs.
+  </p>
 
   <section aria-labelledby="bench-h">
     <h2 id="bench-h" data-reveal>Measured, including where it is slower</h2>
@@ -196,3 +281,24 @@ report.preventive   # Ratio(covered=1, total=1)</code></pre>
     }
   </div>
 </Layout>
+
+<style>
+  .dh-figure-frame {
+    overflow-x: auto;
+    margin: 1rem auto 1.5rem;
+    max-width: 960px;
+  }
+  .dh-figure {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  @media (max-width: 720px) {
+    .dh-figure {
+      min-width: 680px;
+    }
+  }
+  .dh-try-wide {
+    grid-column: 1 / -1;
+  }
+</style>

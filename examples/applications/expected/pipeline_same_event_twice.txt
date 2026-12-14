@@ -1,0 +1,6 @@
+first delivery:  ('accepted', 'accepted', 'accepted')
+redelivery:      ('duplicate', 'duplicate', 'accepted')
+reused event ID: ('conflict',)
+events kept:     ['evt-001', 'evt-002', 'evt-003', 'evt-004']
+sequence:        [1, 2, 3, 4]
+conflict on:     evt-004 | first payload kept: True

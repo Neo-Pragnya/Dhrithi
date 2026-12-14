@@ -1,0 +1,229 @@
+{
+  "kind": "stepper",
+  "title": "Verify, then tamper",
+  "intro": "Step through changes to a copy of examples/evidence/audit. Each result was recorded from a real call to dhrithi.verify; the committed folder is never changed.",
+  "source": "Recorded with dhrithi 0.1.1 by scripts/docs_figures/ev_provenance.py",
+  "rowsLabel": [
+    "Artifact",
+    "Status"
+  ],
+  "scenarios": [
+    {
+      "id": "tamper",
+      "label": "Change the folder",
+      "summary": "verified, then four changes",
+      "steps": [
+        {
+          "title": "As handed over",
+          "text": "dhrithi verify reads audit/manifest.json and only the four files it names. Each digest matches, and the decision joins to the receipt of its own deployment and then to the bundle, where it replays under limit 3.",
+          "rows": [
+            {
+              "label": "bundle",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "receipt",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "decision",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "gate-report",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "join decision -> receipt -> bundle",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "overall",
+              "value": "verified",
+              "tone": "ok"
+            }
+          ],
+          "output": "status: verified\nfindings: []",
+          "outputLabel": "dhrithi.verify('audit') returned"
+        },
+        {
+          "title": "Receipt re-indented",
+          "text": "records/receipt.json rewritten on one line. The receipt is rewritten on one line. A JSON record is identified by the SHA-256 of its canonical bytes, so whitespace does not change its identity: still verified.",
+          "rows": [
+            {
+              "label": "bundle",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "receipt",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "decision",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "gate-report",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "join decision -> receipt -> bundle",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "overall",
+              "value": "verified",
+              "tone": "ok"
+            }
+          ],
+          "output": "status: verified\nfindings: []",
+          "outputLabel": "dhrithi.verify on the changed copy returned"
+        },
+        {
+          "title": "Report edited",
+          "text": "reports/gate.txt now reads: guide-r7 gate: all good. One line of the plain-text report is changed. A file is identified by its raw bytes, so the digest no longer matches: an integrity conflict, to investigate.",
+          "rows": [
+            {
+              "label": "bundle",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "receipt",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "decision",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "gate-report",
+              "value": "integrity_conflict",
+              "tone": "fail"
+            },
+            {
+              "label": "join decision -> receipt -> bundle",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "overall",
+              "value": "integrity_conflict",
+              "tone": "fail"
+            }
+          ],
+          "output": "status: integrity_conflict\n[\n  {\n    \"actual\": {\n      \"sha256\": \"baae478bb0166067d348f5120bf951f1b58c27179429583ddc0a488d75fe8ea3\"\n    },\n    \"artifact\": \"gate-report\",\n    \"code\": \"digest_mismatch\",\n    \"expected\": {\n      \"kind\": \"file\",\n      \"name\": \"gate-report\",\n      \"path\": \"reports/gate.txt\",\n      \"sha256\": \"970bfe527066ea2b25254647831376fe8db72df08603839cfd555aea40f448ba\"\n    },\n    \"message\": \"\\\"reports/gate.txt\\\" has digest baae478bb0166067d348f5120bf951f1b58c27179429583ddc0a488d75fe8ea3, the manifest declares 970bfe527066ea2b25254647831376fe8db72df08603839cfd555aea40f448ba\",\n    \"status\": \"integrity_conflict\"\n  }\n]",
+          "outputLabel": "dhrithi.verify on the changed copy returned"
+        },
+        {
+          "title": "Receipt deleted",
+          "text": "records/receipt.json removed. The receipt is removed. That is missing evidence (repair the archive), reported apart from a contradiction. The decision's join also fails: no receipt names its bundle.",
+          "rows": [
+            {
+              "label": "bundle",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "receipt",
+              "value": "missing_evidence",
+              "tone": "wait"
+            },
+            {
+              "label": "decision",
+              "value": "missing_evidence",
+              "tone": "wait"
+            },
+            {
+              "label": "gate-report",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "join decision -> receipt -> bundle",
+              "value": "missing_evidence",
+              "tone": "wait"
+            },
+            {
+              "label": "overall",
+              "value": "missing_evidence",
+              "tone": "wait"
+            }
+          ],
+          "output": "status: missing_evidence\n[\n  {\n    \"actual\": null,\n    \"artifact\": \"receipt\",\n    \"code\": \"artifact_missing\",\n    \"expected\": {\n      \"kind\": \"capability_receipt\",\n      \"name\": \"receipt\",\n      \"path\": \"records/receipt.json\",\n      \"sha256\": \"059d9659d976d796d0ffa06cb75f69e18150f52f2bf5a2708131f46372e24a5b\"\n    },\n    \"message\": \"required capability_receipt \\\"receipt\\\" is absent at \\\"records/receipt.json\\\"\",\n    \"status\": \"missing_evidence\"\n  },\n  {\n    \"actual\": null,\n    \"artifact\": \"decision\",\n    \"code\": \"receipt_missing\",\n    \"expected\": {\n      \"bundle_sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\",\n      \"deployment_id\": \"guide-canary-01\",\n      \"kind\": \"capability_receipt\"\n    },\n    \"message\": \"no receipt of deployment \\\"guide-canary-01\\\" names bundle 259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\",\n    \"status\": \"missing_evidence\"\n  }\n]",
+          "outputLabel": "dhrithi.verify on the changed copy returned"
+        },
+        {
+          "title": "Link out of the folder",
+          "text": "reports/gate.txt replaced by a link to ../outside.txt. The report is replaced by a symbolic link to a file outside the folder. The verifier refuses to read it: the file is not part of the evidence it was given.",
+          "rows": [
+            {
+              "label": "bundle",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "receipt",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "decision",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "gate-report",
+              "value": "invalid_evidence",
+              "tone": "fail"
+            },
+            {
+              "label": "join decision -> receipt -> bundle",
+              "value": "verified",
+              "tone": "ok"
+            },
+            {
+              "label": "overall",
+              "value": "invalid_evidence",
+              "tone": "fail"
+            }
+          ],
+          "output": "status: invalid_evidence\n[\n  {\n    \"actual\": null,\n    \"artifact\": \"gate-report\",\n    \"code\": \"artifact_unreadable\",\n    \"expected\": {\n      \"kind\": \"file\",\n      \"name\": \"gate-report\",\n      \"path\": \"reports/gate.txt\",\n      \"sha256\": \"970bfe527066ea2b25254647831376fe8db72df08603839cfd555aea40f448ba\"\n    },\n    \"message\": \"cannot read \\\"reports/gate.txt\\\": the path resolves outside the evidence directory\",\n    \"status\": \"invalid_evidence\"\n  }\n]",
+          "outputLabel": "dhrithi.verify on the changed copy returned"
+        }
+      ]
+    },
+    {
+      "id": "outside",
+      "label": "A path outside",
+      "summary": "unsafe_path",
+      "steps": [
+        {
+          "title": "An entry that points outside",
+          "text": "A manifest entry with the path ../outside.txt is refused before any file is read, both when a manifest is built and when one is verified.",
+          "rows": [
+            {
+              "label": "../outside.txt",
+              "value": "unsafe_path",
+              "tone": "fail"
+            }
+          ],
+          "output": "{\n  \"code\": \"unsafe_path\",\n  \"issues\": [\n    {\n      \"code\": \"unsafe_path\",\n      \"message\": \"\\\"../outside.txt\\\" must be a relative path inside the manifest directory (no '..', no absolute path)\",\n      \"path\": \"$.artifacts[0].path\"\n    }\n  ]\n}",
+          "outputLabel": "dhrithi.build_manifest(...) raised ValidationError"
+        }
+      ]
+    }
+  ]
+}

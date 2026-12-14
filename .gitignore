@@ -46,3 +46,6 @@ graphify-out/
 website/node_modules/
 website/dist/
 website/.astro/
+
+# Documentation site: generated copy of docs/assets (website/scripts/sync-assets.mjs)
+website/public/docs-assets/

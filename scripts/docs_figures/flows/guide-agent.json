@@ -1,0 +1,57 @@
+{
+  "id": "guide-agent",
+  "title": "The guide-agent example, end to end",
+  "subtitle": "Seven evidence records from a synthetic executed fixture",
+  "rows": 20,
+  "files": {
+    "guide-agent": "examples/guide-agent",
+    "guide_agent_summary.py": "examples/guide_agent_summary.py"
+  },
+  "steps": [
+    {
+      "title": "Run the example",
+      "text": "Seven evidence records; without samya the forecast column is marked unavailable."
+    },
+    {
+      "title": "Columns side by side",
+      "text": "Coverage is supported in all seven; only the oracle tells cases apart."
+    }
+  ],
+  "session": [
+    {
+      "cmd": "python guide-agent/guide_example.py --without-samya > out.json",
+      "step": 0,
+      "output": [
+        "note: samya is not installed (or --without-samya was given); the forecast column is marked unavailable"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "grep -c '\"record_sha256\"' out.json",
+      "step": 0,
+      "output": [
+        "7"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "python guide_agent_summary.py",
+      "step": 1,
+      "output": [
+        "label: synthetic executed fixture",
+        "record               coverage   oracle        loose  record_sha256",
+        "cases",
+        "  late               supported  fail          pass   135e36bb52f7...",
+        "  recovered          supported  pass          pass   88848e982764...",
+        "  stale              supported  fail          pass   323c1451533f...",
+        "  unrecovered        supported  fail          fail   162cdd7c950b...",
+        "perturbations",
+        "  end_marker_missing supported  inconclusive  pass   aee728e1aeb6...",
+        "  shared_headroom_6  supported  pass          pass   87f63357761c...",
+        "  trace_revision_r6  supported  fail          pass   4ef3232be72a...",
+        "forecast column available: false"
+      ],
+      "exit": 0
+    }
+  ]
+}

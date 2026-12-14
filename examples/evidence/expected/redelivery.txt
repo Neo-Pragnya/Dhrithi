@@ -1,0 +1,18 @@
+key: fixture-runtime evt-004
+changed field: time 2026-01-01T00:00:09Z -> 2026-01-01T00:00:10Z
+
+1st delivery: accepted
+  sequence: 1
+  tenant / deployment_scope / schema_major: acme / * / 1
+  payload_sha256:   62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f
+  delivered_sha256: 62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f
+2nd delivery: duplicate | sequence: 1 | same digest: True
+3rd delivery (re-spelled): duplicate
+4th delivery (changed): conflict
+  original_sha256:    62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f
+  conflicting_sha256: 0608c19121398a8aac5872dd8c6362e31380e62776fc076348847d777b463d72
+  conflict_id: 1 | original_sequence: 1
+
+events stored: 1
+stored time: 2026-01-01T00:00:09Z
+conflicts recorded: 1 | conflicting time: 2026-01-01T00:00:10Z

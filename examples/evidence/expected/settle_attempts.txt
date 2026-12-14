@@ -1,0 +1,16 @@
+reserve attempt 1: admitted
+reserve attempt 2: admitted
+reserve attempt 3: admitted
+
+attempt 1 dispatched -> recorded          state dispatched used 3 refunded False reason None
+attempt 1 timeout    -> recorded          state settled    used 3 refunded False reason None
+attempt 1 timeout    -> duplicate         state settled    used 3 refunded False reason already_settled
+attempt 1 succeeded  -> terminal_conflict state settled    used 3 refunded False reason terminal_observation_kept
+attempt 2 succeeded  -> invalid_state     state reserved   used 3 refunded False reason not_dispatched
+attempt 2 released   -> recorded          state released   used 2 refunded True reason None
+attempt 3 dispatched -> recorded          state dispatched used 2 refunded False reason None
+attempt 3 released   -> invalid_state     state dispatched used 2 refunded False reason dispatched_attempt_is_consumed
+attempt 3 dispatched -> fenced            state dispatched used 2 refunded False reason lease_mismatch
+attempt 9 dispatched -> unknown_action    state None       used None refunded False reason unknown_action
+
+attempt 4 after the refund: admitted

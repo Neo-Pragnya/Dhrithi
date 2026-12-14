@@ -2,7 +2,7 @@
         test coverage conformance conformance-spec traceability py-compat py-compat-wheel verify wheel build \
         build-check dist dist-linux sbom trivy-scan security scan scan-dist acceptance acceptance-wheel \
         acceptance-dist conformance-wheel bench release-paths-check publish-testpypi publish-pypi docs-site docs-check \
-        clean
+        docs-figures docs-figures-check docs-flows-capture examples-check examples-update clean
 
 UV := uv
 # cargo lives in ~/.cargo/bin; zig (for dist-linux) is installed into the project venv
@@ -51,13 +51,17 @@ deny:
 audit:
 	cargo audit
 
+# Docs kit and examples; term_flow.py is vendored byte for byte apart from its marked local changes
+DOCS_LINT := $(filter-out scripts/docs_figures/term_flow.py,$(wildcard scripts/docs_figures/*.py)) \
+  $(filter-out examples/guide-agent/%,$(wildcard examples/*.py examples/*/*.py))
+
 # ── Python quality ───────────────────────────────────────────────────────────────────────────────────────────
 lint:
-	$(UV) run ruff check python tests conformance scripts/traceability.py scripts/check_release_paths.py benchmarks acceptance
+	$(UV) run ruff check python tests conformance scripts/traceability.py scripts/check_release_paths.py benchmarks acceptance $(DOCS_LINT)
 format:
-	$(UV) run ruff format python tests conformance scripts/traceability.py scripts/check_release_paths.py benchmarks acceptance
+	$(UV) run ruff format python tests conformance scripts/traceability.py scripts/check_release_paths.py benchmarks acceptance $(DOCS_LINT)
 format-check:
-	$(UV) run ruff format --check python tests conformance scripts/traceability.py scripts/check_release_paths.py benchmarks acceptance
+	$(UV) run ruff format --check python tests conformance scripts/traceability.py scripts/check_release_paths.py benchmarks acceptance $(DOCS_LINT)
 typecheck:
 	$(UV) run mypy
 test:
@@ -191,6 +195,27 @@ docs-site:
 	cd website && npm ci && $(if $(SITE_BASE),SITE_BASE=$(SITE_BASE) )npm run build
 docs-check: docs-site
 	python3 website/scripts/check_site.py website/dist --base $(or $(SITE_BASE),/)
+
+# ── Documentation figures, walkthroughs and examples (scripts/docs_figures/, see its README) ──────────────────
+# Each figure, walkthrough and explainer data file is generated from a real run of the package, so these need a
+# Python with dhrithi installed: the project venv by default, or DOCS_PYTHON=/path/to/python (any venv with
+# `pip install dhrithi` of this version). tests/test_docs_figures.py runs the two checks under pytest.
+DOCS_PYTHON ?= $(PYTHON)
+# Regenerate docs/assets/figures, docs/assets/flows and website/src/data from fresh runs
+docs-figures:
+	$(DOCS_PYTHON) scripts/docs_figures/build.py write
+# Regenerate into a temp folder and re-run every walkthrough command; fail on any difference
+docs-figures-check:
+	$(DOCS_PYTHON) scripts/docs_figures/build.py check
+# Re-run walkthrough sessions and record their real output in scripts/docs_figures/flows/*.json
+docs-flows-capture:
+	$(DOCS_PYTHON) scripts/docs_figures/build.py capture
+# Run every example and every checked code block in docs/; fail on any difference
+examples-check:
+	$(DOCS_PYTHON) scripts/docs_figures/build.py examples
+# Rewrite examples/**/expected/*.txt and the checked doc blocks from fresh runs (review the diff)
+examples-update:
+	$(DOCS_PYTHON) scripts/docs_figures/build.py examples --update
 
 clean:
 	rm -rf build dist .pytest_cache .mypy_cache .ruff_cache htmlcov coverage.xml .coverage trivy-* scan-report \

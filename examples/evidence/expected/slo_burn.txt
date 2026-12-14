@@ -1,0 +1,18 @@
+window hour-00 | status evaluated | eligible 1000 | bad 6
+  bad_fraction: 3/500 | allowed: 1 - 0.999 = 1/1000
+  burn_rate: 6 (decimal 6)
+  counted_under: guide-good@2 | definition_sha256 starts b6ca2b61f846
+no eligible traffic: insufficient_traffic | burn_rate None
+counted under version 1: definition_mismatch
+
+policy: page-fast v3 | require both | thresholds 14.4
+both windows burning fast: firing
+  short short-5m 9/500 burn 18 breach True | long long-1h 90/6000 burn 15 breach True
+short window recovered (require both): clear
+  short short-5m 1/500 burn 2 breach False | long long-1h 90/6000 burn 15 breach True
+the same counts under require either: firing
+  short short-5m 1/500 burn 2 breach False | long long-1h 90/6000 burn 15 breach True
+long burn exactly at the threshold: firing
+  short short-5m 9/500 burn 18 breach True | long long-1h 144/10000 burn 14.4 breach True
+no traffic in the short window: insufficient_traffic
+  short short-5m 0/0 burn null breach None | long long-1h 90/6000 burn 15 breach True

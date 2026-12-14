@@ -1,5 +1,10 @@
 # Budget ledger
 
+> **In plain words.** Before a worker sends an attempt, it asks the ledger for one slot of the run's budget. The
+> ledger answers in one transaction, so two workers can never both take the last slot. Later the worker reports what
+> happened to the attempt. The design is explained in [Budget ledger](../concepts/budget-ledger.md) and taught step by
+> step in [Evidence lesson 3](../evidence/03-two-workers-one-budget.md).
+
 A root run shares one budget per rule across every worker it delegates to. The ledger keeps that budget inside the
 evidence store, so a reservation is decided atomically: in one `BEGIN IMMEDIATE` transaction for SQLite, under one
 lock for the in-memory store. It covers DHR-BUDGET AC01–AC04.
@@ -26,6 +31,23 @@ out = reserve(store, ReservationRequest(
 The request is a closed record. Its fields are those above plus `schema`, `scope` (`root_run`), `unit`,
 `enforcement_point` (`before_dispatch`) and `requested_increment` (default 1, at least 1). `reserve` also takes a
 mapping, JSON text or bytes.
+
+| Field | Meaning |
+| --- | --- |
+| `producer` | Who sends the request (the runtime). |
+| `deployment_id` | The deployment making the attempt. A pinned store refuses any other (`out_of_scope`). |
+| `subject`, `release_id`, `bundle_sha256` | The release whose rule is being enforced. |
+| `run_id` | The root run that owns the budget. |
+| `trace_id` | A trace reference; may change on a retry. |
+| `rule_id` | The rule, such as `retrieval-attempt-ceiling`. One ledger per run and rule. |
+| `operation` | The operation the attempt performs, such as `retrieve`. |
+| `action_key` | The worker's name for this attempt, unique within the run. Reuse it to retry the same request. |
+| `action_id` | The action's ID, copied into the decision record. |
+| `lease_id`, `epoch`, `worker_id` | Who is asking, under which lease and epoch (see *Epochs*). May change on a retry. |
+| `limit_inclusive` | The ceiling. Must match the ledger's (`budget_limit_mismatch`). |
+| `time` | When the request was made, as a UTC wire time; may change on a retry. |
+| `scope`, `unit`, `enforcement_point` | `root_run`, `reserved_attempts`, `before_dispatch` (the only supported values). |
+| `requested_increment` | How many slots, default 1. |
 
 **Identity.** The *normalized request* is every field except `trace_id`, `time`, `lease_id`, `epoch` and
 `worker_id`, which may change when a request is retransmitted. Its SHA-256 is `request_sha256`.
@@ -67,6 +89,20 @@ mapping, JSON text or bytes.
 
 A rejection gets its own decision ID, as every action key does.
 
+A run of [`examples/evidence/two_workers_budget.py`](../../examples/evidence/two_workers_budget.py) with a ceiling
+of 3 printed:
+
+```text
+attempt 1 by worker-a: admitted used 0 -> 1 | new_reservation True | admit_before_dispatch
+attempt 2 by worker-b: admitted used 1 -> 2 | new_reservation True | admit_before_dispatch
+attempt 3 by worker-a: admitted used 2 -> 3 | new_reservation True | admit_before_dispatch
+attempt 4 by worker-b: rejected used 3 -> 3 | new_reservation False | reject_before_dispatch
+attempt 1 again: replay | admitted True | used 3 | same decision: rsv-9db1990e9e8ed83608d306fbc1b23864
+attempt 1 as 'search': identity_conflict
+epoch lease-a, replacement: 2
+old worker-a, epoch 1: fenced | reason stale_epoch | used 3
+```
+
 `ReservationOutcome` has these fields:
 - `status`, `admitted`, `new_reservation`, `decision_id`;
 - `used_before` and `used_after`, recorded at decision time;
@@ -99,6 +135,21 @@ gives `fenced`.
 | settled | another terminal | `terminal_conflict`, the first terminal is kept |
 | rejected | anything | `invalid_state` |
 | unknown action key | anything | `unknown_action` |
+
+```mermaid
+stateDiagram-v2
+    [*] --> reserved: admitted
+    [*] --> rejected: rejected
+    reserved --> dispatched: dispatched
+    reserved --> released: released (refunded)
+    dispatched --> settled: succeeded / failed / timeout
+```
+
+`SettlementOutcome` has `status` (`recorded`, `duplicate`, `terminal_conflict`, `invalid_state`, `fenced`,
+`unknown_action`), `state`, `terminal`, `used` (the ledger's count after the call), `refunded`, `reason`
+(`already_settled`, `terminal_observation_kept`, `not_dispatched`, `dispatched_attempt_is_consumed`, `released`,
+`rejected`, `lease_mismatch`, `stale_epoch`, `unknown_action`, or `null`) and `audit_seq`. Every row of the table
+above is run by [`examples/evidence/settle_attempts.py`](../../examples/evidence/settle_attempts.py).
 
 A timeout after a confirmed dispatch therefore counts the attempt exactly once and stays terminal (DHR-BUDGET-AC04).
 
@@ -139,4 +190,7 @@ $ dhrithi budget observe settle.json --store evidence.db --tenant tenant-a      
 $ dhrithi budget state --run guide-17 --store evidence.db --tenant tenant-a
 ```
 
-`reserve` exits 0 for `admitted`, and for a `replay` of an admission.
+`reserve` exits 0 for `admitted`, and for a `replay` of an admission. A reserve or observe file holds the same JSON
+as the Python request; the examples use
+[`examples/evidence/data/reserve-1.json`](../../examples/evidence/data/reserve-1.json) and
+[`settle-1-dispatched.json`](../../examples/evidence/data/settle-1-dispatched.json).

@@ -1,0 +1,26 @@
+{
+  "schema": "dhrithi.receipt/1",
+  "producer": "fixture-runtime",
+  "deployment_id": "guide-canary-01",
+  "subject": "guide-agent",
+  "release_id": "guide-r7",
+  "bundle_sha256": "0b11fb043c9c0a20d2539e37159f07c63ab334a30075f62f9d0c0be2295c332d",
+  "coverage": [
+    {
+      "rule_id": "retrieval-attempt-ceiling",
+      "operation": "retrieve",
+      "scope": "root_run",
+      "unit": "reserved_attempts",
+      "enforcement_point": "before_dispatch",
+      "mode": "enforce"
+    },
+    {
+      "rule_id": "export-attempt-ceiling",
+      "operation": "export",
+      "scope": "root_run",
+      "unit": "reserved_attempts",
+      "enforcement_point": "after_dispatch",
+      "mode": "observe"
+    }
+  ]
+}

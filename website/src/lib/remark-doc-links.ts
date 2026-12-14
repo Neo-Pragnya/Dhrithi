@@ -35,6 +35,18 @@ export function repoBlob(filePath: string): string | undefined {
   return `${site.repo}/blob/main/${relative.replace(/\\/g, "/")}`;
 }
 
+// Files under docs/assets/ (generated figures and walkthroughs) are copied to /docs-assets/ by
+// scripts/sync-assets.mjs, so an image of, or a link to, one of them points there.
+const assetsRoot = path.join(docsRoot, "assets");
+export function assetRoute(filePath: string): string | undefined {
+  const relative = path.relative(assetsRoot, filePath);
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return undefined;
+  if (!existsSync(filePath)) return undefined;
+  return `${basePrefix}/docs-assets/${relative.replace(/\\/g, "/")}`;
+}
+
+const isRelative = (url: string) => !/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(url);
+
 export const remarkDocLinks: Plugin<[], Root> = () => (tree, file) => {
   const source = file.history[0];
   if (!source || !path.isAbsolute(source) || !docRoute(source)) return;
@@ -42,6 +54,17 @@ export const remarkDocLinks: Plugin<[], Root> = () => (tree, file) => {
   const walk = (node: LinkNode) => {
     if (!Array.isArray(node.children)) return;
     for (const child of node.children as LinkNode[]) {
+      const asset =
+        (child.type === "image" || child.type === "link" || child.type === "definition") &&
+        typeof child.url === "string" &&
+        isRelative(child.url)
+          ? assetRoute(path.resolve(path.dirname(source), child.url.split("#")[0] ?? ""))
+          : undefined;
+      if (asset) {
+        child.url = asset;
+        walk(child);
+        continue;
+      }
       if (
         (child.type === "link" || child.type === "definition") &&
         typeof child.url === "string" &&

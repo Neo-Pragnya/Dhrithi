@@ -1,0 +1,7 @@
+bundle: 259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7
+coverage: supported
+rules enforced as required: 1 of 1
+admission: reject_before_dispatch
+import: accepted
+again: duplicate
+verdict: inconclusive | missing: ['task-result']

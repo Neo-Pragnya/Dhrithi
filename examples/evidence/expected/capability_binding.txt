@@ -1,0 +1,24 @@
+pinned digest matches the artifact: True
+pinned: guide-retrieval protocol 1
+
+deployment: guide-canary-01 | supported majors: [1]
+grant-a: bound
+  requested_scopes: ['corpus.read', 'feedback.read', 'feedback.write']
+  granted_scopes:   ['corpus.read', 'feedback.read']
+  effective_scopes: ['corpus.read', 'feedback.read']
+  bound_operations: ['read-section']
+grant-b: rejected
+  requested_scopes: ['corpus.read', 'feedback.read', 'feedback.write']
+  granted_scopes:   ['corpus.read']
+  effective_scopes: ['corpus.read']
+  bound_operations: []
+  reason: missing_scope {'operation': 'read-section', 'scope': 'feedback.read'}
+not bound under grant-a: rate-answer (mandatory False, missing ['feedback.write'])
+not bound under grant-b: read-section (mandatory True, missing ['feedback.read'])
+not bound under grant-b: rate-answer (mandatory False, missing ['feedback.write'])
+
+bind run-17: executed
+bind run-17 again: replayed
+bind run-17 with other grants: run_id_conflict
+read run-17: stored | read run-99: None
+executions: 1
