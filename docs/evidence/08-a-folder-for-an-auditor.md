@@ -269,20 +269,114 @@ The same in a copy of `examples/evidence/`:
 ```console
 $ dhrithi verify audit > out.json; echo "exit $?"
 exit 0
-$ grep '"status"' out.json | sort | uniq -c
-   5       "status": "verified"
-   1   "status": "verified"
+$ grep '"status"' out.json
+      "status": "verified"
+      "status": "verified"
+      "status": "verified"
+      "status": "verified"
+      "status": "verified"
+  "status": "verified"
 $ echo "guide-r7 gate: all good" > audit/reports/gate.txt
 $ dhrithi verify audit > out.json; echo "exit $?"
 exit 1
-$ grep -E '"(status|code)"' out.json | sort | uniq -c
-   1       "code": "digest_mismatch",
-   2       "status": "integrity_conflict"
-   4       "status": "verified"
-   1   "status": "integrity_conflict"
+$ grep -E '"(status|code)"' out.json
+      "status": "verified"
+      "status": "verified"
+      "status": "verified"
+      "status": "integrity_conflict"
+      "code": "digest_mismatch",
+      "status": "integrity_conflict"
+      "status": "verified"
+  "status": "integrity_conflict"
 ```
 
-Given a folder, `verify` reads the `manifest.json` inside it; you may also give the manifest's path.
+The last line, with the least indent, is the status of the whole folder; the lines above it belong to single
+artifacts, findings and joins. Given a folder, `verify` reads the `manifest.json` inside it; you may also give the manifest's path.
+
+## When you build the manifest (from 0.1.1)
+
+`build_manifest` reads files by the same rule as `verify`. A link that stays inside the folder is digested as the
+file it points to. A link that leads outside the folder, or a named pipe, is refused with `invalid_request`, and
+the outside file is never opened. This script tries each one (it needs a system that allows symbolic links and
+named pipes, such as macOS or Linux). It is
+[`examples/evidence/manifest_refuses_outside.py`](../../examples/evidence/manifest_refuses_outside.py), run from
+`examples/evidence/`:
+
+<!-- example: evidence/manifest_refuses_outside.py -->
+```python
+"""build_manifest reads files the way verify does: a link out of the folder and a named pipe are refused.
+
+From dhrithi 0.1.1. Works in a temporary directory (deleted at the end; no path is printed). It needs a system
+that allows symbolic links and named pipes (macOS, Linux); the docs tests skip it on Windows.
+"""
+
+import json
+import os
+import tempfile
+from pathlib import Path
+
+import dhrithi
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp) / "audit"
+    (root / "reports").mkdir(parents=True)
+    (root / "reports" / "gate.txt").write_text(
+        "guide-r7 gate: 3 attempts, all refused\n", encoding="utf-8"
+    )
+    secret = Path(tmp) / "outside.txt"
+    secret.write_text("not part of the evidence\n", encoding="utf-8")
+
+    def build(path: str) -> None:
+        spec = dhrithi.ArtifactSpec("report", "file", path)
+        try:
+            manifest = dhrithi.build_manifest(root, "audit-1", [spec])
+        except dhrithi.ValidationError as exc:
+            print(f"{path}: refused, {exc.code}")
+            print(f"  {exc.issues[0].message}")
+        else:
+            print(f"{path}: digested, sha256 {manifest['artifacts'][0]['sha256'][:12]}…")
+
+    # A plain file inside the folder.
+    build("reports/gate.txt")
+
+    # A link inside the folder that stays inside it: digested as the file it names.
+    os.symlink("gate.txt", root / "reports" / "same-gate.txt")
+    build("reports/same-gate.txt")
+
+    # A link inside the folder that leads outside it: refused, and the outside file is never opened.
+    os.symlink(secret, root / "reports" / "link.txt")
+    build("reports/link.txt")
+
+    # A named pipe: refused without being opened (before 0.1.1, build_manifest waited on it forever).
+    os.mkfifo(root / "reports" / "pipe")
+    build("reports/pipe")
+
+    # The same folder through verify: the link out of the folder is unreadable evidence, never read.
+    manifest = dhrithi.build_manifest(
+        root, "audit-1", [dhrithi.ArtifactSpec("report", "file", "reports/gate.txt")]
+    )
+    manifest["artifacts"][0]["path"] = "reports/link.txt"
+    (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    report = dhrithi.verify(root)
+    print(f"verify, path reports/link.txt: {report.status} {report.codes()}")
+```
+
+<!-- expected: evidence/manifest_refuses_outside.py -->
+```text
+reports/gate.txt: digested, sha256 28c84a0f880f…
+reports/same-gate.txt: digested, sha256 28c84a0f880f…
+reports/link.txt: refused, invalid_request
+  cannot read "reports/link.txt": the path resolves outside the evidence directory
+reports/pipe: refused, invalid_request
+  cannot read "reports/pipe": not a regular file
+verify, path reports/link.txt: invalid_evidence ['artifact_unreadable']
+```
+
+- The plain file and the link to it have the same digest: the link is read as the file it names.
+- `reports/link.txt` leads outside the folder. `build_manifest` refuses it, so no outside digest can end up in a
+  manifest.
+- The named pipe is not a regular file, so it is refused without being opened.
+- The last line is the same link given to `verify`: `invalid_evidence` with `artifact_unreadable`.
 
 ## What the verifier does not do
 
@@ -308,7 +402,7 @@ Given a folder, `verify` reads the `manifest.json` inside it; you may also give 
 - `verify` checks digests and joins offline and answers `verified`, `missing_evidence`, `invalid_evidence` or
   `integrity_conflict`.
 - Paths outside the folder are refused, both in the manifest and through links. From 0.1.1, `build_manifest`
-  refuses a link out of the folder too (`invalid_request`), so it never digests an outside file.
+  refuses a link out of the folder and a named pipe too (`invalid_request`), so it never digests an outside file.
 
 **Next:** [9. Many at once](09-many-at-once.md). The design is in [Provenance](../concepts/provenance.md) and the
 exact rules in the [reference](../reference/provenance.md).

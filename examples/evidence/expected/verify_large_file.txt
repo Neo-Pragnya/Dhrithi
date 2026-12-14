@@ -1,0 +1,7 @@
+file size: 3145728 bytes (48 chunks of 64 KiB)
+manifest sha256: f6dd7fec8584ad00219a447071c1fa368a1caee4d9c146083d233713ddccd2c0
+hashlib sha256:  f6dd7fec8584ad00219a447071c1fa368a1caee4d9c146083d233713ddccd2c0
+verify: verified []
+last byte changed: integrity_conflict ['digest_mismatch']
+decision_event of 3145729 bytes: refused, input_too_large
+  document is 3145729 bytes; the bound is 1048576

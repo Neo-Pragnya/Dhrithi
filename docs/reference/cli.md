@@ -55,7 +55,8 @@ An input error (exit 2) prints the error body and nothing else:
 ```
 
 `code` is one of the [reason codes](reason-codes.md). A file that cannot be read is the CLI's own code
-`io_error`, with a `message` and no `issues`:
+`io_error`, with a `message` and no `issues` key, unlike every other error body (a script that reads
+`["error"]["issues"]` must allow for it; [open question 23](../open-questions.md#23-the-io_error-body-has-no-issues)):
 
 <!-- console: data -->
 ```console
@@ -82,6 +83,24 @@ that is not a string (`unknown_operation`) all exit 2 with the error body above,
 "issues"}}`. An unknown operation also exits 2. Invalid input inside a well-formed request exits 1, and so does JSON
 whose values break the profile (a float, a duplicate key). In 0.1.0, a malformed request exited 1 with
 `{"error": {"code", "message"}}`, and standard input that was not UTF-8 could end in a traceback.
+
+Three malformed requests: a lone `{`, one byte that is not UTF-8 (`\377`), and an object with no `input`:
+
+<!-- console: data -->
+```console
+$ printf '{' | dhrithi conformance-adapter
+{"error": {"code": "invalid_json", "message": "expected a string key (byte 1)", "issues": [{"code": "invalid_json", "path": "$", "message": "expected a string key (byte 1)"}]}}
+$ echo $?
+2
+$ printf '\377' | dhrithi conformance-adapter
+{"error": {"code": "invalid_json", "message": "document is not UTF-8", "issues": [{"code": "invalid_json", "path": "$", "message": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"}]}}
+$ echo $?
+2
+$ echo '{"operation": "verdict"}' | dhrithi conformance-adapter
+{"error": {"code": "invalid_request", "message": "the request has no 'input'", "issues": []}}
+$ echo $?
+2
+```
 
 ## Budget ledger and evidence commands
 

@@ -74,12 +74,40 @@ make the verifier read `/etc/passwd`, a private key, or a device, and report on 
   outside the root through a link, a named pipe or a device is refused with `invalid_request`, and the outside file
   is never opened. A link that stays inside the root is digested as the file it points to, as `verify` does.
 
+What that looks like, from
+[`examples/evidence/manifest_refuses_outside.py`](../../examples/evidence/manifest_refuses_outside.py):
+
+<!-- expected: evidence/manifest_refuses_outside.py -->
+```text
+reports/gate.txt: digested, sha256 28c84a0f880f…
+reports/same-gate.txt: digested, sha256 28c84a0f880f…
+reports/link.txt: refused, invalid_request
+  cannot read "reports/link.txt": the path resolves outside the evidence directory
+reports/pipe: refused, invalid_request
+  cannot read "reports/pipe": not a regular file
+verify, path reports/link.txt: invalid_evidence ['artifact_unreadable']
+```
+
 A **hard link** is a regular file, so a hard link inside the directory to a file stored elsewhere cannot be detected
 and is read like any other file.
 
 The verifier also bounds its reading: a `file` is hashed 64 KiB at a time; a JSON artifact larger than the 1 MiB
 record bound is refused from its size (`input_too_large`) without being read, and reported as
 `artifact_unreadable`, so the artifact is `invalid_evidence`.
+
+So a large log or trace costs the same memory as a small one. From
+[`examples/evidence/verify_large_file.py`](../../examples/evidence/verify_large_file.py), a 3 MiB file:
+
+<!-- expected: evidence/verify_large_file.py -->
+```text
+file size: 3145728 bytes (48 chunks of 64 KiB)
+manifest sha256: f6dd7fec8584ad00219a447071c1fa368a1caee4d9c146083d233713ddccd2c0
+hashlib sha256:  f6dd7fec8584ad00219a447071c1fa368a1caee4d9c146083d233713ddccd2c0
+verify: verified []
+last byte changed: integrity_conflict ['digest_mismatch']
+decision_event of 3145729 bytes: refused, input_too_large
+  document is 3145729 bytes; the bound is 1048576
+```
 
 ## Release diffs
 

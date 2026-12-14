@@ -42,6 +42,21 @@ opened; a link that stays inside `root` is digested as the file it points to; a 
 time; a JSON artifact over 1 MiB is `input_too_large` from its size. Digests of valid inputs are unchanged.
 `artifact_digest(kind, data)` gives one digest.
 
+[`examples/evidence/manifest_refuses_outside.py`](../../examples/evidence/manifest_refuses_outside.py) builds a
+manifest for a plain file, a link that stays inside the folder, a link that leads outside it and a named pipe, then
+verifies the outside link (macOS and Linux; it needs symbolic links and named pipes). It prints:
+
+<!-- expected: evidence/manifest_refuses_outside.py -->
+```text
+reports/gate.txt: digested, sha256 28c84a0f880f…
+reports/same-gate.txt: digested, sha256 28c84a0f880f…
+reports/link.txt: refused, invalid_request
+  cannot read "reports/link.txt": the path resolves outside the evidence directory
+reports/pipe: refused, invalid_request
+  cannot read "reports/pipe": not a regular file
+verify, path reports/link.txt: invalid_evidence ['artifact_unreadable']
+```
+
 ## Outcomes
 
 Each artifact and each join gets one of four outcomes. The overall status is the worst:
@@ -144,3 +159,17 @@ is never opened. A `file` artifact is hashed 64 KiB at a time, so it costs that 
 JSON artifact is read whole, because the strict reader needs all of it; one larger than the 1 MiB record bound is
 refused from its size (`input_too_large`) without being read. A hard link is a regular file, so a hard link inside
 the directory to a file stored elsewhere cannot be detected and is read like any other file.
+
+[`examples/evidence/verify_large_file.py`](../../examples/evidence/verify_large_file.py) verifies a 3 MiB `file`
+artifact, changes its last byte, and then offers a JSON record of about the same size. It prints:
+
+<!-- expected: evidence/verify_large_file.py -->
+```text
+file size: 3145728 bytes (48 chunks of 64 KiB)
+manifest sha256: f6dd7fec8584ad00219a447071c1fa368a1caee4d9c146083d233713ddccd2c0
+hashlib sha256:  f6dd7fec8584ad00219a447071c1fa368a1caee4d9c146083d233713ddccd2c0
+verify: verified []
+last byte changed: integrity_conflict ['digest_mismatch']
+decision_event of 3145729 bytes: refused, input_too_large
+  document is 3145729 bytes; the bound is 1048576
+```
