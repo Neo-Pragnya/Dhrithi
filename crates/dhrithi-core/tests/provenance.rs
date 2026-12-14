@@ -158,6 +158,65 @@ fn a_decision_that_does_not_replay_under_its_bound_rule_is_a_conflict() {
     assert_eq!(codes(&r), ["decision_rule_mismatch"]);
 }
 
+/// Open question 20, decided in 0.1.2: the wire bundle (release guide-r7) and the wire receipt with
+/// only `release_id` changed to guide-r8 verified before; now it is an `identity_mismatch`.
+#[test]
+fn a_receipt_or_decision_of_another_release_or_subject_is_an_identity_mismatch() {
+    for (field, value) in [("release_id", "guide-r8"), ("subject", "other-agent")] {
+        let mut ev = Evidence::default();
+        ev.add(
+            "bundle",
+            ArtifactKind::ContractBundle,
+            bytes(&wire("contract")),
+            &[],
+        );
+        let receipt = with(&wire("receipt"), field, value.into());
+        ev.add(
+            "receipt",
+            ArtifactKind::CapabilityReceipt,
+            bytes(&receipt),
+            &[],
+        );
+        let r = ev.verify();
+        assert_eq!(r.status, Status::IntegrityConflict, "{field}");
+        assert_eq!(codes(&r), ["identity_mismatch"], "{field}");
+        assert_eq!(r.findings[0].artifact, "receipt");
+        assert_eq!(
+            r.findings[0].actual.get("field").unwrap().as_str(),
+            Some(field)
+        );
+
+        let mut ev = Evidence::default();
+        ev.add(
+            "bundle",
+            ArtifactKind::ContractBundle,
+            bytes(&wire("contract")),
+            &[],
+        );
+        ev.add(
+            "receipt",
+            ArtifactKind::CapabilityReceipt,
+            bytes(&wire("receipt")),
+            &[],
+        );
+        let decision = with(&wire("decision"), field, value.into());
+        ev.add(
+            "decision",
+            ArtifactKind::DecisionEvent,
+            bytes(&decision),
+            &[],
+        );
+        let r = ev.verify();
+        assert_eq!(r.status, Status::IntegrityConflict, "{field}");
+        assert_eq!(codes(&r), ["identity_mismatch"], "{field}");
+        assert_eq!(r.findings[0].artifact, "decision");
+        assert_eq!(
+            r.joins[0].get("status").unwrap().as_str(),
+            Some("integrity_conflict")
+        );
+    }
+}
+
 #[test]
 fn dhr_provenance_ac02_changed_rule_under_a_retained_digest_is_detected() {
     // Manifest and receipt both keep the old digest; the bundle file's limit changed 3 -> 2.

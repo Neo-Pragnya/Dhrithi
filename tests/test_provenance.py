@@ -273,38 +273,100 @@ def test_verify_does_not_open_a_named_pipe(tmp_path: Path) -> None:
     assert r.codes() == ["artifact_unreadable"]
 
 
-def test_receipt_join_is_by_digest_only_and_does_not_compare_release_or_subject(
+def _identity_folder(
+    root: Path, receipt: dict[str, Any], decision: dict[str, Any] | None = None
+) -> Path:
+    """The wire bundle (release guide-r7) with the given receipt and, optionally, a decision."""
+    write(root / "bundle.json", wire("contract"))
+    write(root / "receipt.json", receipt)
+    specs = [
+        ArtifactSpec("bundle", "contract_bundle", "bundle.json"),
+        ArtifactSpec("receipt", "capability_receipt", "receipt.json"),
+    ]
+    if decision is not None:
+        write(root / "decision.json", decision)
+        specs.append(ArtifactSpec("decision", "decision_event", "decision.json"))
+    write(root / "manifest.json", build_manifest(root, "m", specs))
+    return root
+
+
+IDENTITY_CHANGES = [
+    ("release_id", "guide-r8", "guide-r7"),
+    ("subject", "other-agent", "guide-agent"),
+]
+
+
+@pytest.mark.parametrize(("field", "value", "bundle_value"), IDENTITY_CHANGES)
+def test_verify_reports_identity_mismatch_for_a_receipt_of_another_release_or_subject(
+    tmp_path: Path, field: str, value: str, bundle_value: str
+) -> None:
+    """Open question 20, decided in 0.1.2: a receipt that names the guide-r7 bundle's digest but
+    says another release (the smallest input: only ``release_id`` changed to guide-r8) or another
+    subject is an ``identity_mismatch`` integrity conflict, on the same field ``assess_coverage``
+    reports for the pair. Before 0.1.2 this folder verified with no findings."""
+    receipt = dict(wire("receipt"), **{field: value})
+    r = verify(_identity_folder(tmp_path, receipt))
+    assert r.status is VerificationStatus.INTEGRITY_CONFLICT
+    assert r.codes() == ["identity_mismatch"]
+    f = r.findings[0]
+    assert f.status is VerificationStatus.INTEGRITY_CONFLICT
+    assert f.artifact == "receipt"
+    assert f.expected == {
+        "kind": "contract_bundle",
+        "name": "bundle",
+        "sha256": FIXTURE_DIGEST,
+        "field": field,
+        "value": bundle_value,
+    }
+    assert f.actual == {"field": field, "value": value}
+    assert [a["status"] for a in r.artifacts] == ["verified", "integrity_conflict"]
+    assert r.joins == ()
+    cov = dhrithi.assess_coverage(wire("contract"), receipt, receipt["deployment_id"])
+    assert [(x.code, x.field) for x in cov.reasons] == [("identity_mismatch", field)]
+    assert cli.main(["verify", str(tmp_path / "manifest.json")]) == 1
+
+
+def test_verify_reports_every_identity_field_that_differs(tmp_path: Path) -> None:
+    """A receipt that differs in both subject and release gets one finding per field, in the
+    order coverage lists them (subject, then release_id)."""
+    receipt = dict(wire("receipt"), subject="other-agent", release_id="guide-r8")
+    r = verify(_identity_folder(tmp_path, receipt))
+    assert r.codes() == ["identity_mismatch", "identity_mismatch"]
+    assert [f.actual["field"] for f in r.findings if f.actual is not None] == [
+        "subject",
+        "release_id",
+    ]
+
+
+@pytest.mark.parametrize(("field", "value", "bundle_value"), IDENTITY_CHANGES)
+def test_verify_reports_identity_mismatch_for_a_decision_of_another_release_or_subject(
+    tmp_path: Path, field: str, value: str, bundle_value: str
+) -> None:
+    """A decision whose deployment and bundle digest join to a matching receipt and bundle, but
+    whose own ``release_id`` or ``subject`` differs from that bundle's, is an
+    ``identity_mismatch`` and its join is an integrity conflict. The replay is still reported."""
+    decision = dict(wire("decision"), **{field: value})
+    r = verify(_identity_folder(tmp_path, wire("receipt"), decision))
+    assert r.status is VerificationStatus.INTEGRITY_CONFLICT
+    assert r.codes() == ["identity_mismatch"]
+    f = r.findings[0]
+    assert f.artifact == "decision"
+    assert f.expected["field"] == field and f.expected["value"] == bundle_value
+    assert f.actual == {"field": field, "value": value}
+    (join,) = r.joins
+    assert join["status"] == "integrity_conflict"
+    assert join["receipt"] == "receipt" and join["bundle"] == FIXTURE_DIGEST
+    assert join["replayed_action"] == join["recorded_action"]
+
+
+def test_verify_still_verifies_when_receipt_and_decision_match_their_bundle(
     tmp_path: Path,
 ) -> None:
-    """Pins today's behaviour (open question 20): ``verify`` joins a receipt to a bundle by the
-    digest alone. A receipt that says release guide-r8 (or another subject) but names the guide-r7
-    bundle's digest verifies, and so does a decision of that receipt's deployment, while
-    ``assess_coverage`` calls the same pair ``identity_mismatch``. Changing this is a decision for
-    the specification owner; when it is made, this test must change with it."""
-    bundle = wire("contract")
-    for field, value in (("release_id", "guide-r8"), ("subject", "other-agent")):
-        root = tmp_path / field
-        receipt = dict(wire("receipt"), **{field: value})
-        decision = dict(wire("decision"), **{field: value})
-        write(root / "bundle.json", bundle)
-        write(root / "receipt.json", receipt)
-        write(root / "decision.json", decision)
-        m = build_manifest(
-            root,
-            "m",
-            [
-                ArtifactSpec("bundle", "contract_bundle", "bundle.json"),
-                ArtifactSpec("receipt", "capability_receipt", "receipt.json"),
-                ArtifactSpec("decision", "decision_event", "decision.json"),
-            ],
-        )
-        write(root / "manifest.json", m)
-        r = verify(root)
-        assert r.status is VerificationStatus.VERIFIED, field
-        assert r.codes() == [], field
-        assert [j["status"] for j in r.joins] == ["verified"], field
-        cov = dhrithi.assess_coverage(bundle, receipt, receipt["deployment_id"])
-        assert cov.status.value == "identity_mismatch", field
+    """The control: the same folder with the wire receipt and decision unchanged verifies."""
+    r = verify(_identity_folder(tmp_path, wire("receipt"), wire("decision")))
+    assert r.status is VerificationStatus.VERIFIED
+    assert r.codes() == []
+    assert [j["status"] for j in r.joins] == ["verified"]
 
 
 def test_build_manifest_checks_paths_before_reading_any_file(tmp_path: Path) -> None:
