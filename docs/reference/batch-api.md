@@ -23,8 +23,9 @@ The digest is computed in one pass over the bytes. That pass does the strict rea
 keys, floats, non-ASCII, unsafe integers, size and depth) and the canonical serialization, and builds no tree. The
 SHA-256 is computed only after the read succeeds, so a duplicate key is refused before any digest exists.
 
-`RecordCheck` has `valid`, `kind` and `sha256` as plain values. Its `issues`, `codes`, `schema` and `report()` (a
-`ValidationReport`) are built only when read.
+`RecordCheck` has `valid`, `kind`, `schema` and `sha256` as plain values. Its `issues`, `codes` and `report()` (a
+`ValidationReport`) are built only when read. `schema` follows the rule of `validate`: the record's own value when
+it was refused for it (a newer major), else the schema of `kind` (see the [Python API](python-api.md)).
 
 ## Coverage
 

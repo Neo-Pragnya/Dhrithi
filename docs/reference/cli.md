@@ -55,8 +55,8 @@ An input error (exit 2) prints the error body and nothing else:
 ```
 
 `code` is one of the [reason codes](reason-codes.md). A file that cannot be read is the CLI's own code
-`io_error`, with a `message` and no `issues` key, unlike every other error body (a script that reads
-`["error"]["issues"]` must allow for it; [open question 23](../open-questions.md#23-the-io_error-body-has-no-issues)):
+`io_error`. From 0.1.2 its body has the same shape as every other error body, with `issues: []`; before 0.1.2 it
+had no `issues` key ([open question 23](../open-questions.md#23-the-io_error-body-carries-issues), decided):
 
 <!-- console: data -->
 ```console
@@ -64,6 +64,7 @@ $ dhrithi validate no-such-file.json
 {
   "error": {
     "code": "io_error",
+    "issues": [],
     "message": "[Errno 2] No such file or directory: 'no-such-file.json'"
   }
 }

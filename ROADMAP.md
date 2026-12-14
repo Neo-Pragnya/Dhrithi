@@ -1,9 +1,10 @@
 # Roadmap
 
-## Now: 0.1.1
+## Now: 0.1.2
 
-0.1.0 covered the eight Dhrithi packets of the specification, from the wire profile to regression cases, and 0.1.1
-keeps that scope; the [changelog](CHANGELOG.md) lists what it changed and fixed. Every acceptance ID has a passing
+0.1.0 covered the eight Dhrithi packets of the specification, from the wire profile to regression cases. 0.1.1 and
+0.1.2 keep that scope; 0.1.2 settles open questions 20 to 23. The [changelog](CHANGELOG.md) lists what each
+release changed and fixed. Every acceptance ID has a passing
 named test: DHR-COMPILE, DHR-WIRE, DHR-BUDGET, DHR-PROVENANCE, DHR-OBS, DHR-SLO, DHR-BIND and DHR-REGRESS. The
 cross-package cases INT-QUALITY, INT-GUIDE, INT-PROMISE and INT-RELEASE AC02–AC04 are covered too.
 [Traceability](docs/traceability.md) lists each test and what it does not prove.

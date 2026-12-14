@@ -12,5 +12,6 @@ as written: valid
 extra field: ('unknown_field',) $.owner
 missing field: ('missing_field',) $.release_id
 newer major: ('unsupported_major',) | schema "dhrithi.contract/2"; this reader supports "dhrithi.contract/1" only
+the report's schema is the record's own: dhrithi.contract/2
 required: ['schema', 'subject', 'release_id', 'rules']
 additionalProperties: False

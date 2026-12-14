@@ -213,6 +213,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         _emit({"error": {"code": exc.code, "message": exc.message, "issues": list(exc.issues)}})
         return EXIT_INPUT
     except OSError as exc:
-        _emit({"error": {"code": "io_error", "message": str(exc)}})
+        _emit({"error": {"code": "io_error", "message": str(exc), "issues": []}})
         return EXIT_INPUT
     return status

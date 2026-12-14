@@ -146,3 +146,22 @@ proptest! {
         let _ = json::parse(&s);
     }
 }
+
+/// Open question 22, decided in 0.1.2: a report for a record refused for a newer major shows the
+/// record's own `schema`; `api::validate` and the lean `batch::check` agree.
+#[test]
+fn a_report_for_a_newer_major_echoes_the_record_schema() {
+    for kind in [Kind::Contract, Kind::Receipt, Kind::Decision] {
+        let newer = format!("dhrithi.{}/2", kind.name());
+        let text = json::to_string(&with(&wire(kind.name()), "schema", newer.as_str().into()));
+        let report = json::parse(&dhrithi_core::api::validate(&text, "")).unwrap();
+        let report = report.get("result").unwrap();
+        assert_eq!(report.get("schema").unwrap().as_str(), Some(newer.as_str()));
+        let checked = dhrithi_core::batch::check(text.as_bytes(), None);
+        assert_eq!(checked.schema.as_deref(), Some(newer.as_str()));
+        assert_eq!(checked.issues[0].code, Code::UnsupportedMajor);
+        let valid =
+            dhrithi_core::batch::check(json::to_string(&wire(kind.name())).as_bytes(), None);
+        assert_eq!(valid.schema.as_deref(), Some(kind.schema()));
+    }
+}

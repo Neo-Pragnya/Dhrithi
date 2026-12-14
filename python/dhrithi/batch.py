@@ -23,12 +23,6 @@ from dhrithi.types import CoverageReport, CoverageStatus, ImportOutcome, Validat
 
 Record = bytes | bytearray | memoryview | str | Mapping[str, Any]
 
-_SCHEMAS = {
-    "contract": "dhrithi.contract/1",
-    "receipt": "dhrithi.receipt/1",
-    "decision": "dhrithi.decision/1",
-}
-
 
 def as_bytes(record: Any) -> bytes:
     """The JSON bytes of a record argument: ``bytes`` as given, ``str`` as JSON text (UTF-8), and
@@ -81,21 +75,24 @@ class RecordCheck:
     the strict reader) are plain attributes; ``issues`` and :meth:`report` are built on first use.
     """
 
-    __slots__ = ("_issues", "_issues_json", "kind", "sha256", "valid")
+    __slots__ = ("_issues", "_issues_json", "kind", "schema", "sha256", "valid")
 
     def __init__(
-        self, valid: bool, kind: str | None, sha256: str | None, issues_json: str | None
+        self,
+        valid: bool,
+        kind: str | None,
+        sha256: str | None,
+        issues_json: str | None,
+        schema: str | None,
     ) -> None:
         self.valid = valid
         self.kind = kind
         self.sha256 = sha256
+        #: The schema the report shows: the record's own ``schema`` when it was refused for it
+        #: (``unsupported_major``, for example a newer major), else the schema of ``kind``.
+        self.schema = schema
         self._issues_json = issues_json
         self._issues: tuple[Issue, ...] | None = None
-
-    @property
-    def schema(self) -> str | None:
-        """The schema the record was validated against."""
-        return None if self.kind is None else _SCHEMAS[self.kind]
 
     @property
     def issues(self) -> tuple[Issue, ...]:

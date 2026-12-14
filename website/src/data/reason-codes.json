@@ -2,7 +2,7 @@
   "kind": "finder",
   "title": "Reason-code finder",
   "intro": "Type a code, a word from a message, or a field name, or pick a family. Every row was produced by a real call: the message column is what Dhrithi said about the input in the trigger column.",
-  "source": "Recorded with dhrithi 0.1.1 from examples/reason_codes.py (39 codes) by scripts/docs_figures/explain_reasons.py.",
+  "source": "Recorded with dhrithi 0.1.2 from examples/reason_codes.py (39 codes) by scripts/docs_figures/explain_reasons.py.",
   "columns": [
     "Code",
     "Family",

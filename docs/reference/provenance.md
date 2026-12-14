@@ -78,6 +78,7 @@ Missing evidence and an integrity conflict are never merged into one failure.
 | `digest_mismatch` | conflict | The file's digest differs from the manifest's |
 | `bundle_missing` | missing | A receipt names a bundle digest, and no bundle of that release is present |
 | `receipt_bundle_mismatch` | conflict | No bundle present has the digest a receipt names, but a bundle of the receipt's subject and release is present with another digest. This happens when a rule changed and the receipt kept the old SHA-256 (DHR-PROVENANCE-AC02) |
+| `identity_mismatch` | conflict | A receipt's or a decision's `subject` or `release_id` differs from that of the bundle its `bundle_sha256` resolves to. One finding per differing field, subject first. `expected` is `{kind: "contract_bundle", name, sha256, field, value}` (the bundle's value) and `actual` is `{field, value}` (the receipt's or decision's). From 0.1.2; it is the same check `assess_coverage` makes, with the same code |
 | `receipt_missing` | missing | No receipt of the decision's own deployment names the decision's bundle digest |
 | `decision_rule_mismatch` | conflict | The decision's limit, unit, scope, operation or point differs from the bound rule |
 | `decision_replay_mismatch` | conflict | Replaying the bound rule gives another action than the one recorded |
@@ -99,12 +100,14 @@ Worked results on a copy of [`examples/evidence/audit/`](../../examples/evidence
 ## Joins
 
 1. **Receipt to bundle.** The receipt's `bundle_sha256` must resolve to a bundle in the manifest, matched by the
-   digest of the bundle's bytes. The join is by digest only: the receipt's `release_id` and `subject` are not
-   compared with that bundle's, so a receipt for release guide-r8 that names the guide-r7 bundle's digest
-   verifies, while `assess_coverage` reports `identity_mismatch` for the same pair
-   ([open question 20](../open-questions.md#20-release-and-subject-in-the-verifiers-receipt-join)).
+   digest of the bundle's bytes. The receipt's `subject` and `release_id` must then equal that bundle's: a receipt
+   for release guide-r8 that names the guide-r7 bundle's digest is an `identity_mismatch` integrity conflict on
+   `release_id`, as `assess_coverage` reports for the same pair. Before 0.1.2 the join was by digest only and that
+   receipt verified ([open question 20](../open-questions.md#20-verify-checks-release-and-subject), decided).
 2. **Decision to its own deployment.** A decision joins to the receipt with the same `deployment_id` *and* the same
-   `bundle_sha256`, then to that bundle, then to the rule with its `rule_id`. It must replay under that rule.
+   `bundle_sha256`, then to that bundle, then to the rule with its `rule_id`. Its `subject` and `release_id` must
+   equal the bundle's (`identity_mismatch` otherwise, and the join's status is `integrity_conflict`; the replay is
+   still reported). It must replay under that rule.
 
    An old deployment's trace uploaded after a new release went live is therefore judged by the old rule. Take
    release A at limit 3 and release B at limit 2: the third attempt is admissible under A only. The verifier

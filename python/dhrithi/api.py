@@ -100,21 +100,14 @@ def validate(record: Document, kind: str | None = None) -> ValidationReport:
     checked, err = _native.check_bytes(data, text_arg(kind or "", "kind", "invalid_value"), False)
     if checked is None:
         raise error_from(json.loads(err or "{}"))
-    valid, k, _digest, issues_json = checked
+    valid, k, _digest, issues_json, schema = checked
     issues = () if issues_json is None else json.loads(issues_json)
     return ValidationReport(
         valid=valid,
         kind=k,
-        schema=_SCHEMAS.get(k) if k else None,
+        schema=schema,
         issues=tuple(Issue(i["code"], i["path"], i["message"]) for i in issues),
     )
-
-
-_SCHEMAS = {
-    "contract": "dhrithi.contract/1",
-    "receipt": "dhrithi.receipt/1",
-    "decision": "dhrithi.decision/1",
-}
 
 
 def compile_contract(

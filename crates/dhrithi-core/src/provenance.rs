@@ -12,7 +12,8 @@
 //! - **invalid_evidence** — an artifact cannot be read under the strict profile (for example a
 //!   duplicate key, rejected before any digest is computed) or is not a valid v1 record;
 //! - **integrity_conflict** — present evidence contradicts itself: a digest differs from the
-//!   declared one, a receipt names a digest no bundle of its release has, a decision does not
+//!   declared one, a receipt names a digest no bundle of its release has, a receipt or decision
+//!   names a bundle of another subject or release (`identity_mismatch`), a decision does not
 //!   replay under the rule of the bundle its deployment loaded, or a dependency digest differs.
 //!
 //! The overall status is the worst one, in the order integrity_conflict, invalid_evidence,
@@ -804,15 +805,59 @@ fn bundles(checked: &[Checked]) -> Vec<(usize, &str, wire::Contract)> {
         .collect()
 }
 
-/// Each receipt's `bundle_sha256` must resolve to a bundle present in the manifest. A bundle of the
-/// same subject and release with a different digest is an integrity conflict (DHR-PROVENANCE-AC02:
-/// a rule changed while the receipt kept the old digest); no bundle of that release at all is
-/// missing evidence.
+/// The `subject` and `release_id` of a receipt or decision must equal those of the bundle its
+/// digest resolves to, as `assess_coverage` requires. Each field that differs is one
+/// `identity_mismatch` integrity conflict, in coverage's order (subject, then release_id).
+/// Returns true when any field differs.
+fn identity_findings(
+    artifact: &str,
+    what: &str,
+    (subject, release_id): (&str, &str),
+    bundle_name: &str,
+    bundle_sha256: &str,
+    bundle: &wire::Contract,
+    out: &mut Vec<Finding>,
+) -> bool {
+    let mut differs = false;
+    for (field, expected, found) in [
+        ("subject", bundle.subject.as_str(), subject),
+        ("release_id", bundle.release_id.as_str(), release_id),
+    ] {
+        if expected == found {
+            continue;
+        }
+        differs = true;
+        out.push(Finding {
+            status: Status::IntegrityConflict,
+            code: "identity_mismatch",
+            artifact: artifact.to_owned(),
+            message: format!(
+                "{what} has {field} {found:?}, but bundle {bundle_sha256} it names has {field} {expected:?}"
+            ),
+            expected: o([
+                ("kind", "contract_bundle".into()),
+                ("name", bundle_name.into()),
+                ("sha256", bundle_sha256.into()),
+                ("field", field.into()),
+                ("value", expected.into()),
+            ]),
+            actual: o([("field", field.into()), ("value", found.into())]),
+        });
+    }
+    differs
+}
+
+/// Each receipt's `bundle_sha256` must resolve to a bundle present in the manifest, and the
+/// receipt's subject and release must be that bundle's (`identity_mismatch` otherwise). A bundle
+/// of the same subject and release with a different digest is an integrity conflict
+/// (DHR-PROVENANCE-AC02: a rule changed while the receipt kept the old digest); no bundle of that
+/// release at all is missing evidence.
 fn receipts_join(checked: &mut [Checked], out: &mut Vec<Finding>) {
     let found: Vec<(usize, String, wire::Contract)> = bundles(checked)
         .into_iter()
         .map(|(i, d, k)| (i, d.to_owned(), k))
         .collect();
+    let names: Vec<String> = checked.iter().map(|c| c.artifact.name.clone()).collect();
     for c in checked.iter_mut() {
         if c.artifact.kind != ArtifactKind::CapabilityReceipt || !c.valid {
             continue;
@@ -820,7 +865,12 @@ fn receipts_join(checked: &mut [Checked], out: &mut Vec<Finding>) {
         let Some(r) = c.value.as_ref().and_then(|v| wire::receipt(v, "$").ok()) else {
             continue;
         };
-        if found.iter().any(|(_, d, _)| *d == r.bundle_sha256) {
+        if let Some((i, d, k)) = found.iter().find(|(_, d, _)| *d == r.bundle_sha256) {
+            let what = format!("receipt for deployment {:?}", r.deployment_id);
+            let ids = (r.subject.as_str(), r.release_id.as_str());
+            if identity_findings(&c.artifact.name, &what, ids, &names[*i], d, k, out) {
+                c.status = Status::IntegrityConflict;
+            }
             continue;
         }
         let same_release: Vec<&(usize, String, wire::Contract)> = found
@@ -870,6 +920,7 @@ fn decisions_join(checked: &mut [Checked], out: &mut Vec<Finding>) -> Vec<Value>
         .into_iter()
         .map(|(i, d, k)| (i, d.to_owned(), k))
         .collect();
+    let names: Vec<String> = checked.iter().map(|c| c.artifact.name.clone()).collect();
     let receipts: Vec<(String, wire::Receipt)> = checked
         .iter()
         .filter(|c| c.artifact.kind == ArtifactKind::CapabilityReceipt && c.valid)
@@ -931,7 +982,9 @@ fn decisions_join(checked: &mut [Checked], out: &mut Vec<Finding>) -> Vec<Value>
             ));
             continue;
         };
-        let Some((_, _, bundle)) = found.iter().find(|(_, dg, _)| *dg == d.bundle_sha256) else {
+        let Some((bundle_index, _, bundle)) =
+            found.iter().find(|(_, dg, _)| *dg == d.bundle_sha256)
+        else {
             // The receipt join already reported the bundle as missing or conflicting.
             push(
                 c,
@@ -958,6 +1011,23 @@ fn decisions_join(checked: &mut [Checked], out: &mut Vec<Finding>) -> Vec<Value>
             ));
             continue;
         };
+        let what = format!("decision {:?}", d.event_id);
+        let ids = (d.subject.as_str(), d.release_id.as_str());
+        let name = c.artifact.name.clone();
+        let names_bundle = &names[*bundle_index];
+        let mut differ = Vec::new();
+        let identity_differs = identity_findings(
+            &name,
+            &what,
+            ids,
+            names_bundle,
+            &d.bundle_sha256,
+            bundle,
+            &mut differ,
+        );
+        for f in differ {
+            push(c, f.status, f.code, f.message, f.expected, f.actual);
+        }
         let Some(rule) = bundle.rules.iter().find(|r| r.rule_id == d.rule_id) else {
             push(
                 c,
@@ -1012,6 +1082,8 @@ fn decisions_join(checked: &mut [Checked], out: &mut Vec<Finding>) -> Vec<Value>
                 o([("action", replayed.as_str().into())]),
                 o([("action", d.action.as_str().into())]),
             );
+            "integrity_conflict"
+        } else if identity_differs {
             "integrity_conflict"
         } else {
             "verified"

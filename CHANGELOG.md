@@ -8,6 +8,56 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
 
 ## [Unreleased]
 
+## [0.1.2] — 2026-12-14
+
+Open questions 20 to 23 are decided (see `docs/open-questions.md`, "Decided in 0.1.2"). Three of the decisions
+change output; each is listed with its before and after.
+
+### Changed
+
+- **`verify` checks the release and subject of receipts and decisions** (open question 20). A receipt's or a
+  decision's `release_id` and `subject` are compared with those of the bundle its `bundle_sha256` resolves to.
+  Each field that differs is a finding with the code `identity_mismatch` (the code `assess_coverage` uses for the
+  same check) and the status `integrity_conflict`, so the report is not `verified` and `dhrithi verify` exits 1.
+  The finding's `expected` is `{"kind": "contract_bundle", "name", "sha256", "field", "value"}` with the bundle's
+  value and `actual` is `{"field", "value"}` with the record's. A decision's join status becomes
+  `integrity_conflict`; its replay is still reported. Smallest input, the wire bundle (release `guide-r7`) and
+  the wire receipt with only `release_id` changed to `guide-r8`, in one manifest:
+  - before: `status: "verified"`, `findings: []`, exit 0;
+  - after: `status: "integrity_conflict"`, one finding `identity_mismatch` on the receipt with
+    `expected.field = "release_id"`, `expected.value = "guide-r7"`, `actual.value = "guide-r8"`, exit 1.
+
+  Every DHR-PROVENANCE acceptance case, `examples/evidence/audit/` and the acceptance evidence folder still
+  verify. A caller that maps finding codes to its own statuses meets one new code.
+- **A validation report's `schema` echoes the record refused for it** (open question 22). When `validate`
+  refuses a record with `unsupported_major` at `$.schema`, the report's `schema` is the record's own value. The
+  supported version stays in the issue's message, which is unchanged. `validate_bytes`, `validate_many`,
+  `RecordCheck.schema` and `RecordCheck.report()` agree; `RecordCheck.schema` is now a plain attribute. For
+  `dhrithi.validate({"schema": "dhrithi.contract/2", ...})` (the same for receipts and decisions, and for a
+  record that names another kind's schema under an explicit `kind`):
+  - before: `kind='contract'`, `schema='dhrithi.contract/1'`;
+  - after: `kind='contract'`, `schema='dhrithi.contract/2'`.
+
+  A valid record, a record with other issues, a missing or non-string `schema` and an unknown kind report what
+  they did before. The native `check_bytes` and `check_many` return a fifth item, the report's schema.
+
+### Fixed
+
+- **The CLI `io_error` body carries `issues: []`** like every other error body (open question 23). For
+  `dhrithi validate no-such-file.json` (exit 2, unchanged):
+  - before: `{"error": {"code": "io_error", "message": "..."}}`;
+  - after: `{"error": {"code": "io_error", "message": "...", "issues": []}}`.
+
+### Documentation
+
+- Open question 21 is decided with no code change: a record is at most 1 MiB, and the general-purpose readers and
+  digest functions accept up to 16 MiB because they must read one batch. The wire profile and the Python API
+  reference say why.
+- The audit hand-over application page, the provenance reference and concept pages, the CLI and Python API
+  references, the reason-code reference, lesson 3 and the troubleshooting page show the new results, regenerated
+  from real runs. The provenance reference lists `identity_mismatch` in its closed set of finding codes. The page
+  on use inside Ananke Plexus says what changes there with 0.1.2 (checked against `ananke-plexus` 0.3.47).
+
 ## [0.1.1] — 2026-12-14
 
 ### Added

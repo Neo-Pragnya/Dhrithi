@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/dhrithi-core", "crates/dhrithi-python"]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 rust-version = "1.85"
 license = "MIT"
@@ -14,7 +14,7 @@ categories = ["development-tools", "encoding"]
 
 [workspace.dependencies]
 # path dependencies carry a version: cargo-deny's wildcard ban rejects a bare path
-dhrithi-core = { path = "crates/dhrithi-core", version = "0.1.1" }
+dhrithi-core = { path = "crates/dhrithi-core", version = "0.1.2" }
 sha2 = "0.10"
 thiserror = "2"
 # SQLite compiled from source into the crate: no system library, so the wheel cross-builds with zig

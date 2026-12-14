@@ -25,7 +25,7 @@ checked, that was:
 <!-- console: data -->
 ```console
 $ dhrithi --version
-dhrithi 0.1.1
+dhrithi 0.1.2
 ```
 
 The package gives you two things: the `dhrithi` command and the `dhrithi` Python module. Both call the same core,

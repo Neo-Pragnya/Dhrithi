@@ -341,6 +341,32 @@ pub fn check_major(record: &Value, expected: &str, path: &str) -> Option<Issue> 
     ))
 }
 
+/// The `schema` a validation report shows for a record validated as `kind`.
+///
+/// When the record is refused because of its `schema` value (an `unsupported_major` issue at
+/// `$.schema`, for example a newer major such as `dhrithi.contract/2`) and that value is a string,
+/// the report echoes the record's own value; the supported version stays in the issue's message.
+/// Otherwise (a valid record, other issues, a missing or non-string `schema`, or a record that did
+/// not parse) it is the schema of `kind`. No kind gives no schema.
+pub fn report_schema(
+    record: Option<&Value>,
+    kind: Option<Kind>,
+    issues: &[Issue],
+) -> Option<std::borrow::Cow<'static, str>> {
+    let kind = kind?;
+    let refused_for_schema = issues
+        .iter()
+        .any(|i| i.code == Code::UnsupportedMajor && i.path == "$.schema");
+    let own = record
+        .filter(|_| refused_for_schema)
+        .and_then(|r| r.get("schema"))
+        .and_then(Value::as_str);
+    Some(match own {
+        Some(s) => std::borrow::Cow::Owned(s.to_owned()),
+        None => std::borrow::Cow::Borrowed(kind.schema()),
+    })
+}
+
 /// A rule of a validated contract.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rule {

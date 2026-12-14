@@ -14,11 +14,21 @@ content_digest(obj: Any) -> str             # SHA-256 hex of canonical_bytes(obj
 validate(record: Document, kind: str | None = None) -> ValidationReport
 ```
 
+Size bounds: `validate` (and every function that accepts a record) refuses a document over 1 MiB, the bound of
+one record; `loads_strict`, `canonical_bytes` and `content_digest` (and `canonicalize_bytes`, `digest_bytes`)
+accept up to 16 MiB, because they read and digest any profile JSON, including a whole batch of records. Both
+bounds are the design; the [wire profile](wire-profile.md) says why.
+
 `validate` never raises for an invalid record; it returns
 `ValidationReport(valid, kind, schema, issues, codes)`. `kind` is `"contract"`, `"receipt"` or `"decision"`, or
-inferred from `schema`. `schema` is the version this reader checks against, not always the one the record names:
-for a record refused with `unsupported_major` (for example `dhrithi.contract/2`) it is `dhrithi.contract/1`, and
-the issue's message names both ([open question 22](../open-questions.md#22-the-schema-field-of-a-report-for-a-newer-major)).
+inferred from `schema`. `schema` is the version this reader checks the record against (`dhrithi.contract/1` for a
+contract), except when the record is refused because of its own `schema` value (an `unsupported_major` issue at
+`$.schema`, for example `dhrithi.contract/2`): then `schema` echoes the record's value, so a caller sees what
+arrived without parsing a message, and the supported version stays in the issue's message (`schema
+"dhrithi.contract/2"; this reader supports "dhrithi.contract/1" only`). A record with no `schema` field reports the
+supported version; an unknown record kind reports `kind` and `schema` as `None`. `validate_bytes`,
+`validate_many` and `RecordCheck.report()` give the same `schema`. Before 0.1.2 `schema` was always the supported
+version ([open question 22](../open-questions.md#22-the-schema-field-of-a-report-echoes-the-record), decided).
 
 ## Compiling and targets
 
