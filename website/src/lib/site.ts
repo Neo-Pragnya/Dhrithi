@@ -267,8 +267,10 @@ export const BENCH: { op: string; ref: string; dhr: string; ratio: string; slowe
   { op: "Decision validation, batch", ref: "61.90", dhr: "1.74", ratio: "35.5x" },
   { op: "Bytes to validated digest, batch", ref: "9.84", dhr: "1.41", ratio: "7.0x" },
   { op: "In-memory import, batch (per event)", ref: "10.30", dhr: "2.58", ratio: "4.0x" },
+  { op: "Coverage, batch (per receipt)", ref: "10.76", dhr: "4.28", ratio: "2.5x" },
   { op: "One coverage call, from bytes", ref: "10.76", dhr: "11.74", ratio: "0.92x", slower: true },
-  { op: "One coverage call, 1-rule fixture, from objects", ref: "4.99", dhr: "12.58", ratio: "0.40x", slower: true },
+  { op: "One coverage call, 1-rule fixture, from objects", ref: "4.89", dhr: "7.24", ratio: "0.68x", slower: true },
+  { op: "One coverage call, 1000-rule bundle, from objects", ref: "1,982.2", dhr: "2,661.8", ratio: "0.74x", slower: true },
 ];
 
 export function docHref(base: string, id: string): string {

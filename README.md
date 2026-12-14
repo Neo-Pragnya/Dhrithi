@@ -31,24 +31,91 @@ Every record is strict JSON with a closed schema, shipped as a JSON Schema file,
 every rejection. The core is Rust; the Python package is a thin, typed layer over it, with no runtime
 dependencies.
 
+![Install and first run: dhrithi --version, compile, digest, validate and coverage, each with its real output](https://neo-pragnya.github.io/Dhrithi/docs-assets/flows/first-run.svg)
+
+*A real session, replayed: check the install, compile a requirement, digest it, validate it, and check a runtime's receipt.*
+
+## How it works, in one minute
+
+![Three records tied together by one digest: a requirement compiled into a contract bundle, a receipt and a decision event naming that digest](https://neo-pragnya.github.io/Dhrithi/docs-assets/figures/three-records.svg)
+
+1. People write a rule: *at most 3 retrieval attempts per run, stopped before dispatch*. `compile` turns it into a
+   **contract bundle**, named by the SHA-256 of its canonical bytes.
+2. The runtime that runs the agent writes a **receipt** that names the bundle by that digest and claims how it
+   handles each rule. **Coverage** checks the claim, rule by rule, for the deployment you expect.
+3. For each attempt, the runtime writes a **decision event** with its numbers. Dhrithi checks that the action
+   follows from them (`3 + 1 <= 3` can never be "admitted"), keeps the events, and counts how often each rule was
+   exercised.
+
+![Coverage: three rules required, one claimed as required, one only observed, one not claimed; status insufficient_coverage](https://neo-pragnya.github.io/Dhrithi/docs-assets/figures/coverage.svg)
+
+## Quick start
+
 ```bash
 pip install dhrithi
-dhrithi digest contract.json      # canonical bytes and SHA-256 of a contract bundle
-dhrithi admission --current 2 --increment 1 --limit 2   # exit 1: reject_before_dispatch
 ```
 
+[`examples/quick_start.py`](https://github.com/Neo-Pragnya/Dhrithi/blob/main/examples/quick_start.py) uses the synthetic fixture in
+[`examples/data/`](https://github.com/Neo-Pragnya/Dhrithi/blob/main/examples/data/requirements.json):
+
+<!-- example: quick_start.py -->
 ```python
+"""Quick start: the main parts of Dhrithi in one short script.
+
+Compiles a requirement into a contract bundle, checks a runtime's receipt against it, decides one admission,
+keeps a decision event (twice, to show a redelivery is harmless) and combines the checks into a verdict. Reads the
+synthetic fixture in examples/data/. Run from the examples/ folder.
+"""
+
+import json
+from pathlib import Path
+
 import dhrithi
 
-bundle = dhrithi.compile_contract(requirements, "guide-r7")
-report = dhrithi.assess_coverage(bundle.bundle, receipt, "guide-canary-01")
-report.status            # CoverageStatus.SUPPORTED
-report.preventive        # Ratio(covered=1, total=1)
+data = Path("data")
+requirements = json.loads((data / "requirements.json").read_text(encoding="utf-8"))
+receipt = json.loads((data / "receipt.json").read_text(encoding="utf-8"))
+decision = json.loads((data / "decision.json").read_text(encoding="utf-8"))
 
-with dhrithi.EvidenceStore.open("evidence.db", "acme") as store:
-    dhrithi.record_event(store, event, bundle=bundle.bundle).status   # ImportStatus.ACCEPTED
-    dhrithi.record_event(store, event).status                         # ImportStatus.DUPLICATE
+# 1. The rule as people wrote it becomes a contract bundle, named by its digest.
+bundle = dhrithi.compile_contract(requirements, "guide-r7")
+print("bundle:", bundle.bundle_sha256)
+
+# 2. Does the runtime's receipt claim every rule of this bundle, at this deployment?
+coverage = dhrithi.assess_coverage(bundle.bundle, receipt, "guide-canary-01", [decision])
+print("coverage:", coverage.status)
+print("rules enforced as required:", coverage.preventive.covered, "of", coverage.preventive.total)
+
+# 3. May a fourth attempt go ahead under "at most 3"?
+admission = dhrithi.evaluate_admission(current=3, increment=1, limit_inclusive=3)
+print("admission:", admission.action)
+
+# 4. Keep the runtime's decision event. The same delivery again is recognised as a duplicate.
+store = dhrithi.EvidenceStore.memory("tenant-a", "guide-canary-01")
+print("import:", dhrithi.record_event(store, decision, bundle=bundle.bundle).status)
+print("again:", dhrithi.record_event(store, decision, bundle=bundle.bundle).status)
+
+# 5. Combine mandatory checks: any fail is a fail, any unknown is inconclusive.
+verdict = dhrithi.aggregate_verdict(
+    [dhrithi.CheckResult("coverage", "pass"), dhrithi.CheckResult("task-result", "unknown")]
+)
+print("verdict:", verdict.status, "| missing:", list(verdict.missing))
 ```
+
+It prints:
+
+<!-- expected: quick_start.py -->
+```text
+bundle: 259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7
+coverage: supported
+rules enforced as required: 1 of 1
+admission: reject_before_dispatch
+import: accepted
+again: duplicate
+verdict: inconclusive | missing: ['task-result']
+```
+
+Both blocks are checked against a real run on every docs build.
 
 ## What you get
 
@@ -87,22 +154,22 @@ measurement of a production system.
 
 ## Documentation
 
-The documentation site is at <https://neo-pragnya.github.io/Dhrithi/>; it renders the same files as `docs/`.
+The documentation site is at <https://neo-pragnya.github.io/Dhrithi/>; it renders the same files as [`docs/`](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/index.md).
 
-- [Getting started](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/guides/getting-started.md) · [Python API](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/python-api.md) ·
-  [CLI](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/cli.md) · [Reason codes](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/reason-codes.md) ·
-  [Wire profile](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/wire-profile.md) · [JSON Schemas](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/schemas.md)
-- [Batch API](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/batch-api.md) · [Budget ledger](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/budget-ledger.md) ·
-  [Evidence verifier](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/provenance.md) · [Observation windows](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/observation-windows.md) ·
-  [SLO evaluation](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/slo.md) · [Capability binding](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/capability-binding.md) ·
-  [Regression cases](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/reference/regression-cases.md) · [Guide-agent example](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/guides/guide-agent-example.md)
-- [Architecture](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/concepts/architecture.md) · [Why a Rust core](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/adr/0001-rust-core.md) ·
-  [Open questions](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/open-questions.md) · [Traceability](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/traceability.md) ·
-  [Benchmarks](https://github.com/Neo-Pragnya/Dhrithi/blob/main/benchmarks/README.md)
+| If you want to | Read |
+| --- | --- |
+| Learn it from the start, one short lesson at a time | [Learn: 1. What Dhrithi is](https://neo-pragnya.github.io/Dhrithi/docs/learn/01-what-dhrithi-is/) (13 lessons, each with checked examples) |
+| Try it in five minutes | [Getting started](https://neo-pragnya.github.io/Dhrithi/docs/guides/getting-started/) |
+| Understand the design | [Wire and canonical bytes](https://neo-pragnya.github.io/Dhrithi/docs/concepts/wire-and-canonical-bytes/) · [Validation and reason codes](https://neo-pragnya.github.io/Dhrithi/docs/concepts/validation-and-reason-codes/) · [Coverage](https://neo-pragnya.github.io/Dhrithi/docs/concepts/coverage/) · [Decisions and verdicts](https://neo-pragnya.github.io/Dhrithi/docs/concepts/decisions-and-verdicts/) · [Architecture](https://neo-pragnya.github.io/Dhrithi/docs/concepts/architecture/) |
+| See where it applies | [An agent proves its task](https://neo-pragnya.github.io/Dhrithi/docs/applications/agent-proves-its-task/) · [An auditor recomputes decisions](https://neo-pragnya.github.io/Dhrithi/docs/applications/auditor-recomputes-decisions/) · [A pipeline receives the same event twice](https://neo-pragnya.github.io/Dhrithi/docs/applications/pipeline-same-event-twice/) |
+| Look something up | [Python API](https://neo-pragnya.github.io/Dhrithi/docs/reference/python-api/) · [CLI](https://neo-pragnya.github.io/Dhrithi/docs/reference/cli/) · [Reason codes](https://neo-pragnya.github.io/Dhrithi/docs/reference/reason-codes/) · [Wire profile](https://neo-pragnya.github.io/Dhrithi/docs/reference/wire-profile/) · [JSON Schemas](https://neo-pragnya.github.io/Dhrithi/docs/reference/schemas/) · [Batch API](https://neo-pragnya.github.io/Dhrithi/docs/reference/batch-api/) |
+| Use the evidence side | [Budget ledger](https://neo-pragnya.github.io/Dhrithi/docs/reference/budget-ledger/) · [Evidence verifier](https://neo-pragnya.github.io/Dhrithi/docs/reference/provenance/) · [Observation windows](https://neo-pragnya.github.io/Dhrithi/docs/reference/observation-windows/) · [SLO evaluation](https://neo-pragnya.github.io/Dhrithi/docs/reference/slo/) · [Capability binding](https://neo-pragnya.github.io/Dhrithi/docs/reference/capability-binding/) · [Regression cases](https://neo-pragnya.github.io/Dhrithi/docs/reference/regression-cases/) |
+| Fix a problem | [Troubleshooting](https://neo-pragnya.github.io/Dhrithi/docs/learn/troubleshooting/) · [FAQ](https://neo-pragnya.github.io/Dhrithi/docs/learn/faq/) · [Glossary](https://neo-pragnya.github.io/Dhrithi/docs/learn/glossary/) |
+| Check what is proven | [Traceability](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/traceability.md) · [Open questions](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/open-questions.md) · [Benchmarks](https://github.com/Neo-Pragnya/Dhrithi/blob/main/benchmarks/README.md), including the cases where a single call is slower than plain Python |
 
 ## Status
 
-0.1.0 is alpha. Every acceptance ID of the eight Dhrithi packets of the specification has a passing named test
+Dhrithi is alpha. Every acceptance ID of the eight Dhrithi packets of the specification has a passing named test
 (see [Traceability](https://github.com/Neo-Pragnya/Dhrithi/blob/main/docs/traceability.md), which also says what each test does not prove). What remains is in
 [ROADMAP.md](https://github.com/Neo-Pragnya/Dhrithi/blob/main/ROADMAP.md): real runtime adapters, importers into other tools' trace models, more rule types
 under a new schema version, and manifest signatures.
