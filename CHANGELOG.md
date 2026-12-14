@@ -55,7 +55,8 @@ change output; each is listed with its before and after.
   reference say why.
 - The audit hand-over application page, the provenance reference and concept pages, the CLI and Python API
   references, the reason-code reference, lesson 3 and the troubleshooting page show the new results, regenerated
-  from real runs. The provenance reference lists `identity_mismatch` in its closed set of finding codes.
+  from real runs. The provenance reference lists `identity_mismatch` in its closed set of finding codes. The page
+  on use inside Ananke Plexus says what changes there with 0.1.2 (checked against `ananke-plexus` 0.3.47).
 
 ## [0.1.1] — 2026-12-14
 

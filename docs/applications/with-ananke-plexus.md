@@ -6,7 +6,9 @@ release's contract against what the runtime can enforce, and keeps a sealed reco
 offline. You do not write any Python: Plexus reads the same documents that `dhrithi` reads.
 
 This page shows the three commands that use Dhrithi and what Plexus adds around them. The output below was
-produced with `ananke-plexus 0.3.47` and `dhrithi 0.1.1` installed from PyPI. The input files are synthetic.
+produced with `ananke-plexus 0.3.47` and `dhrithi 0.1.1` installed from PyPI. The input files are synthetic. Run
+again with `dhrithi 0.1.2`, every output on this page is the same except `record_sha256`, because a record pins the
+versions of the packages that wrote it.
 
 ## Install
 
@@ -116,7 +118,11 @@ ananke tensegrity verify .ananke/tensegrity/records/guide-r7/guide-canary-01/run
 
 The `dhrithi` row is the result of Dhrithi's manifest verifier ([proving it
 later](../learn/10-proving-it-later.md)), run over the files the record pins. Its statuses and findings are shown
-without change: a changed bundle gives `integrity_conflict`, a missing one `missing_evidence`.
+without change: a changed bundle gives `integrity_conflict`, a missing one `missing_evidence`. From dhrithi 0.1.2,
+a record whose receipt names a bundle of another release or subject also gives `integrity_conflict`, with Dhrithi's
+`identity_mismatch` finding ([open question 20](../open-questions.md#20-verify-checks-release-and-subject)). With
+dhrithi 0.1.1 such a record verified, and the release itself was already blocked when it was recorded (its
+`authority` is `identity_mismatch`).
 
 `ananke tensegrity verify --decision data/decision.json` starts from an event instead of a folder: it finds every
 record of the bundle and deployment the event names and checks each one. An event from an old deployment is
