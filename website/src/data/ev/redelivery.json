@@ -2,7 +2,7 @@
   "kind": "stepper",
   "title": "Redelivery, step by step",
   "intro": "Pick what arrives, then step through the deliveries. Every outcome below was recorded from a real call to dhrithi.record_event on the files in examples/evidence/data/.",
-  "source": "Recorded with dhrithi 0.1.1 by scripts/docs_figures/ev_store.py",
+  "source": "Recorded with dhrithi 0.1.2 by scripts/docs_figures/ev_store.py",
   "rowsLabel": [
     "Delivery",
     "Outcome"
