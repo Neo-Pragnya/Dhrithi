@@ -1,0 +1,59 @@
+{
+  "schema": "dhrithi.bind-request/1",
+  "host": {
+    "supported_protocol_majors": [
+      1
+    ]
+  },
+  "pins": {
+    "capability_id": "guide-retrieval",
+    "capability_sha256": "919327b5b096d9dbfd52d1799d27a5e7214f1764d7cb7ba586c631d2fe7612a7",
+    "protocol_major": 1,
+    "bundle_sha256": "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7"
+  },
+  "artifact": {
+    "capability_id": "guide-retrieval",
+    "capability_sha256": "919327b5b096d9dbfd52d1799d27a5e7214f1764d7cb7ba586c631d2fe7612a7",
+    "protocol_major": 1,
+    "operations": [
+      {
+        "operation_id": "read-section",
+        "requires_scopes": [
+          "corpus.read",
+          "feedback.read"
+        ],
+        "mandatory": true
+      },
+      {
+        "operation_id": "rate-answer",
+        "requires_scopes": [
+          "feedback.write"
+        ],
+        "mandatory": false
+      }
+    ]
+  },
+  "runtime": {
+    "deployment_id": "guide-canary-01",
+    "loaded_bundle_sha256": "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7",
+    "operations": [
+      "read-section",
+      "rate-answer"
+    ]
+  },
+  "grants": [
+    {
+      "grant_id": "grant-a",
+      "scopes": [
+        "corpus.read",
+        "feedback.read"
+      ]
+    },
+    {
+      "grant_id": "grant-b",
+      "scopes": [
+        "corpus.read"
+      ]
+    }
+  ]
+}

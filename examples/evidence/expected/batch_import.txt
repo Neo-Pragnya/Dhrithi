@@ -1,0 +1,14 @@
+statuses: ['accepted', 'duplicate', 'conflict', 'accepted', 'rejected', 'rejected']
+counts: {'accepted': 2, 'duplicate': 1, 'conflict': 1, 'rejected': 2}
+item 1: duplicate | sequence 1
+item 4: ValidationError duplicate_key
+item 5: ValidationError invalid_json
+stored: 2 | conflicts: 1 | rejections: 2
+
+digest: 62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f
+digest: ValidationError duplicate_key
+digest: ce19cbf995132d7c4e18b7965d08338208890e3c7868c14a4f9957dc256ad0e7
+same as content_digest: True
+
+check: True decision 62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f []
+check: False None None ['duplicate_key']

@@ -1,0 +1,17 @@
+guide-r7 bundle 259b66771e8a limit 3
+guide-r8 bundle 04e1a90c918c limit 2
+decision evt-003 valid: True | guide-canary-01 admit_before_dispatch
+same numbers under guide-r8: reject_before_dispatch
+
+verify: verified
+  evt-003 from guide-canary-01 -> receipt-canary-01 -> limit 3: recorded admit_before_dispatch, replayed admit_before_dispatch, verified
+
+edited bundle is still a valid contract: True
+bundle edited after the hand-over: integrity_conflict ['digest_mismatch', 'receipt_bundle_mismatch', 'bundle_missing']
+  digest_mismatch on bundle-r7 (integrity_conflict)
+  receipt_bundle_mismatch on receipt-canary-01 (integrity_conflict)
+  bundle_missing on evt-003 (missing_evidence)
+bundle restored: verified
+
+guide-r8 receipt naming the guide-r7 digest, verify: verified
+the same receipt, coverage against guide-r8: identity_mismatch [('identity_mismatch', 'bundle_sha256')]
