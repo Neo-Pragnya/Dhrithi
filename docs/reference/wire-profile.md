@@ -1,18 +1,50 @@
+---
+title: "Wire profile v1"
+description: "The exact rules of Dhrithi's JSON: the strict profile, canonical bytes, the content digest, and the fields of the three v1 records."
+---
+
 # Wire profile v1
+
+This page is the exact definition of what a Dhrithi record looks like on the wire. For the reasoning behind each
+rule, read [Wire and canonical bytes](../concepts/wire-and-canonical-bytes.md); for a hands-on start, lessons
+[3](../learn/03-a-document-on-the-wire.md) and [4](../learn/04-the-same-bytes-everywhere.md).
 
 ## JSON profile
 
 Every Dhrithi record is JSON with these extra rules, enforced by the strict reader before any schema check:
 
-- no duplicate keys; no fractions or exponents (integers only, within ±(2^53 − 1));
-- ASCII only, in keys and strings, raw or `\u`-escaped;
-- at most 1 MiB and nesting depth 32 per record;
-- times are `YYYY-MM-DDTHH:MM:SSZ`: calendar-valid, UTC, whole seconds, no offsets.
+| Rule | Refused with |
+| --- | --- |
+| Exactly one JSON value | `invalid_json` |
+| No duplicate keys in any object | `duplicate_key` |
+| No fractions or exponents: integers only | `float_not_allowed` |
+| Integers within ±(2^53 − 1) | `unsafe_integer` |
+| ASCII only, in keys and strings, raw or `\u`-escaped (an escape must also name an ASCII character) | `non_ascii_string` |
+| Nesting depth at most 32 | `nesting_too_deep` |
+| At most 1 MiB (1,048,576 bytes) per record | `input_too_large` |
+| Times are `YYYY-MM-DDTHH:MM:SSZ`: calendar-valid, UTC, whole seconds, no offsets | `invalid_time` |
+
+The 1 MiB bound is the bound of a **record**: what `validate` checks, what an import accepts, and each input to
+coverage. The general-purpose functions `loads_strict`, `canonical_bytes`, `content_digest`, `canonicalize_bytes`
+and `digest_bytes` read a JSON document up to 16 MiB, the same bound as one batch.
 
 **Canonical bytes**: keys sorted, no whitespace, ASCII escapes (the same bytes as Python's
 `json.dumps(obj, ensure_ascii=True, sort_keys=True, separators=(",", ":"))`). The **content digest** is the
 lowercase hex SHA-256 of the canonical bytes. The fixture contract below digests to
 `259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7`.
+
+![Two spellings of one document become the same canonical bytes and the same SHA-256; one changed value gives a different digest](../assets/figures/canonical-bytes.svg)
+
+Check it with the command line, in the repository's `examples/data/` folder:
+
+<!-- console: data -->
+```console
+$ dhrithi digest contract.json
+{
+  "canonical": "{\"release_id\":\"guide-r7\",\"rules\":[{\"enforcement_point\":\"before_dispatch\",\"limit_inclusive\":3,\"operation\":\"retrieve\",\"required_mode\":\"enforce\",\"rule_id\":\"retrieval-attempt-ceiling\",\"scope\":\"root_run\",\"source_id\":\"GUIDE-17@r7\",\"unit\":\"reserved_attempts\"}],\"schema\":\"dhrithi.contract/1\",\"subject\":\"guide-agent\"}",
+  "sha256": "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7"
+}
+```
 
 ## Records
 
