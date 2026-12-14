@@ -359,6 +359,22 @@ svg.dfx {
   overflow: auto;
 }
 
+/* Five text columns: give the table room to scroll sideways instead of squeezing each row into a tall strip, and
+   let long messages in code spans wrap. */
+.explainer-finder .explainer-table table {
+  min-width: 68rem;
+}
+
+.explainer-finder .explainer-table td code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.explainer-finder .explainer-table td:first-child code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
 .explainer .explainer-table table {
   display: table;
   width: 100%;
