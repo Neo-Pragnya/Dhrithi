@@ -1,5 +1,10 @@
 # Capability binding (DHR-BIND)
 
+> **In plain words.** Before a run starts, a binding checks that the tool the runtime resolved is the exact one you
+> approved, that the host and runtime can use it, and that each grant allows its mandatory operations. Every grant
+> gets its own answer, with every reason. See [Capability binding](../concepts/capability-binding.md) and
+> [Evidence lesson 4](../evidence/04-who-may-do-what.md).
+
 A binding joins five inputs and reports, for each grant, whether the pinned capability can be bound:
 
 - the pinned capability: id, digest and protocol major;
@@ -25,6 +30,9 @@ A binding joins five inputs and reports, for each grant, whether the pinned capa
  "grants": [{"grant_id": "grant-a", "scopes": ["corpus.read", "feedback.read"]},
             {"grant_id": "grant-b", "scopes": ["corpus.read"]}]}
 ```
+
+A complete request with two grants and an optional operation is
+[`examples/evidence/data/bind-request.json`](../../examples/evidence/data/bind-request.json).
 
 Every grant gets its own binding. A binding keeps all of its reasons, not just the first one:
 
@@ -52,6 +60,25 @@ lists `requested_scopes`, `granted_scopes` and `effective_scopes` (requested ∩
 Two grants for the same capability digest bind independently. If the second grant lacks one
 mandatory scope, only the second binding is rejected, and the reason names the missing scope.
 
+Each binding in the result has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `grant_id` | The grant this binding is for. |
+| `status` | `bound`, `rejected` or `unresolved`. |
+| `requested_scopes` | Every scope the capability's operations require. |
+| `granted_scopes` | The grant's scopes. |
+| `effective_scopes` | requested ∩ granted. |
+| `bound_operations` | The operations this grant can perform. |
+| `not_bound_operations` | Optional operations it cannot, each with `operation`, `mandatory` and `missing_scopes`. |
+| `reasons` | Every reason, each with `code` and `detail`. |
+
+For the example request, `grant-a` (`corpus.read`, `feedback.read`) is `bound`, with `read-section` bound and the
+optional `rate-answer` not bound (missing `feedback.write`). `grant-b` (`corpus.read`) is `rejected` with
+`missing_scope` naming `read-section` and `feedback.read`. `dhrithi bind` on that file exits 1. When the artifact
+advertises protocol major 2, the same request is `unresolved` with `unsupported_protocol_major` and
+`protocol_major_mismatch`.
+
 ## Run-ID idempotence
 
 `BindingRegistry` keeps results by run ID:
@@ -62,7 +89,9 @@ mandatory scope, only the second binding is rejected, and the reason names the m
 - **Repeat with a different request.** The stored result comes back as `run_id_conflict`.
 - **`result(run_id)`.** This is read-only and never executes. It returns `None` for an unknown run.
 
-Racing callers execute once.
+Racing callers execute once. Each call returns the stored result with its `outcome`: `executed`, `replayed`,
+`run_id_conflict`, or `stored` for a `result(run_id)` read. `executions` counts the bindings this registry actually
+ran.
 
 Where the results live:
 

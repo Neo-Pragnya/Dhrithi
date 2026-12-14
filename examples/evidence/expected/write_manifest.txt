@@ -1,0 +1,40 @@
+{
+  "schema": "dhrithi.manifest/1",
+  "manifest_id": "audit-guide-r7",
+  "artifacts": [
+    {
+      "name": "bundle",
+      "kind": "contract_bundle",
+      "path": "records/contract.json",
+      "sha256": "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7",
+      "required": true
+    },
+    {
+      "name": "receipt",
+      "kind": "capability_receipt",
+      "path": "records/receipt.json",
+      "sha256": "059d9659d976d796d0ffa06cb75f69e18150f52f2bf5a2708131f46372e24a5b",
+      "required": true
+    },
+    {
+      "name": "decision",
+      "kind": "decision_event",
+      "path": "records/decision.json",
+      "sha256": "62ae4535db6b5e40d79060835199e24e700a2541435dcc44bf306c829854db3f",
+      "required": true
+    },
+    {
+      "name": "gate-report",
+      "kind": "file",
+      "path": "reports/gate.txt",
+      "sha256": "970bfe527066ea2b25254647831376fe8db72df08603839cfd555aea40f448ba",
+      "required": true,
+      "depends_on": [
+        {
+          "name": "bundle",
+          "sha256": "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7"
+        }
+      ]
+    }
+  ]
+}

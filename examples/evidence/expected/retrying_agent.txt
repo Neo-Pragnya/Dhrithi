@@ -1,0 +1,14 @@
+attempt 1: reserve -> admitted (used 0 -> 1 of 3)
+attempt 1: dispatched -> recorded, timeout -> recorded
+attempt 2: reserve -> admitted (used 1 -> 2 of 3)
+attempt 2: dispatched -> recorded, failed -> recorded
+attempt 3: reserve -> admitted (used 2 -> 3 of 3)
+attempt 3: reserve again -> replay, used still 3
+attempt 3: dispatched -> recorded, timeout -> recorded
+attempt 4: reserve -> rejected (used 3 -> 3 of 3)
+attempt 4: not sent
+
+used: 3 of 3
+reservations: [('1', 'settled', 'timeout'), ('2', 'settled', 'failed'), ('3', 'settled', 'timeout'), ('4', 'rejected', None)]
+decision events: [(0, 'admit_before_dispatch'), (1, 'admit_before_dispatch'), (2, 'admit_before_dispatch'), (3, 'reject_before_dispatch')]
+coverage: supported | exercised: 4 | evidence.exercised: assessed_from_events

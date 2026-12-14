@@ -1,5 +1,10 @@
 # Evidence manifest and offline verifier
 
+> **In plain words.** Put a release's records in one folder with a manifest of their SHA-256 digests. `dhrithi verify`
+> then checks, offline, that every file is the one listed and that the records fit together, and answers
+> `verified`, `missing_evidence`, `invalid_evidence` or `integrity_conflict`. See [Provenance](../concepts/provenance.md)
+> and [Evidence lesson 8](../evidence/08-a-folder-for-an-auditor.md).
+
 Which bundle did a deployment instance actually run, and is the evidence for it complete and consistent?
 `dhrithi verify` answers that from one manifest and the files it names. It uses no network and no other paths.
 It covers DHR-PROVENANCE AC01–AC04 and INT-RELEASE AC03–AC04.
@@ -60,6 +65,18 @@ Missing evidence and an integrity conflict are never merged into one failure.
 | `dependency_missing` | missing | A `depends_on` artifact is absent |
 | `dependency_mismatch` | conflict | A `depends_on` digest differs from the artifact found. The finding names the dependency, the expected digest and the actual digest (INT-RELEASE-AC04) |
 
+Worked results on a copy of [`examples/evidence/audit/`](../../examples/evidence/audit/), from
+[`examples/evidence/provenance_verify.py`](../../examples/evidence/provenance_verify.py):
+
+| Change to the folder | `status` | Finding codes |
+| --- | --- | --- |
+| none | `verified` | none |
+| the receipt re-indented | `verified` | none |
+| one line of the text report changed | `integrity_conflict` | `digest_mismatch` |
+| the receipt deleted | `missing_evidence` | `artifact_missing`, `receipt_missing` |
+| the report replaced by a symbolic link to a file outside the folder | `invalid_evidence` | `artifact_unreadable` |
+| a manifest entry `../outside.txt` | refused by `build_manifest` | `unsafe_path` |
+
 ## Joins
 
 1. **Receipt to bundle.** The receipt's `bundle_sha256` must resolve to a bundle in the manifest, matched by the
@@ -113,3 +130,10 @@ is correct or approved.
 | `dhrithi diff OLD NEW [--migration FILE]` | 0 unchanged, revised or migrated; 1 migration required |
 
 Given a directory, `verify` reads the `manifest.json` inside it.
+
+What `verify` reads: each artifact path is resolved through any symbolic links and must still name a regular file
+inside the manifest's directory; a link that leads outside, a named pipe or a device is `artifact_unreadable` and
+is never opened. A `file` artifact is hashed 64 KiB at a time, so it costs that much memory whatever its size. A
+JSON artifact is read whole, because the strict reader needs all of it; one larger than the 1 MiB record bound is
+refused from its size (`input_too_large`) without being read. A hard link is a regular file, so a hard link inside
+the directory to a file stored elsewhere cannot be detected and is read like any other file.

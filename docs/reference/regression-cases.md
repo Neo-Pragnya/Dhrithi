@@ -1,5 +1,9 @@
 # Regression cases (DHR-REGRESS)
 
+> **In plain words.** Turn an incident into a test without copying private text, grade traces with oracles that
+> name every failing check, test a fix against the same case, and keep reviewed expectations with their history. See
+> [Regression cases](../concepts/regression-cases.md) and [Evidence lesson 7](../evidence/07-did-we-break-something.md).
+
 | Function | Request → result |
 | --- | --- |
 | `sanitize_candidate(candidate)` | `dhrithi.regression-candidate/1` → `dhrithi.regression-case/1` |
@@ -27,6 +31,11 @@ therefore never copied. The sanitized input must still be a valid case. Losing a
 as the deadline is a validation error (`missing_field`), not a silently weaker case. The input gets
 its own `input_sha256`. An evaluation refuses a case whose input no longer matches that digest
 (`invalid_digest`).
+
+For the synthetic candidate
+[`examples/evidence/data/regression-candidate.json`](../../examples/evidence/data/regression-candidate.json), whose
+raw record also holds a prompt and operator notes, `dropped_fields` is `$.raw.expected`, `$.raw.id`,
+`$.raw.native_expected`, `$.raw.operator_notes` and `$.raw.prompt`.
 
 ## The trace
 

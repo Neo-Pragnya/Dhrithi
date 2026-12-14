@@ -1,0 +1,20 @@
+{
+  "schema": "dhrithi.slo-window/1",
+  "definition": {
+    "sli_id": "guide-good",
+    "version": 2,
+    "eligibility": "authorized query in the supported corpus",
+    "good_event": "timely complete response with a current section reference"
+  },
+  "objective": "0.999",
+  "window": {
+    "window_id": "hour-00",
+    "start": "2026-01-01T00:00:00Z",
+    "end": "2026-01-01T01:00:00Z",
+    "revision": "rel-7",
+    "sli_id": "guide-good",
+    "sli_version": 2,
+    "eligible": 1000,
+    "bad": 6
+  }
+}

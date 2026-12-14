@@ -1,0 +1,82 @@
+{
+  "id": "ev-store-redelivery",
+  "title": "Store and redelivery on the command line",
+  "subtitle": "Real output; synthetic files from examples/evidence/data",
+  "rows": 20,
+  "files": {
+    "decision.json": "examples/evidence/data/decision.json",
+    "decision-resent.json": "examples/evidence/data/decision-resent.json"
+  },
+  "steps": [
+    {
+      "title": "First delivery",
+      "text": "A new key in tenant acme: accepted as sequence 1."
+    },
+    {
+      "title": "Delivered again",
+      "text": "Same key, same bytes: a duplicate. Exit 0."
+    },
+    {
+      "title": "A changed copy",
+      "text": "Same key, other bytes: a conflict. Exit 1; the first stays."
+    },
+    {
+      "title": "Other scope mode",
+      "text": "A pinned handle for an unpinned tenant is refused. Exit 2."
+    }
+  ],
+  "session": [
+    {
+      "cmd": "dhrithi import decision.json --tenant acme --store evidence.db | grep -E '\"(status|sequence)\"'",
+      "step": 0,
+      "output": [
+        "        \"sequence\": 1,",
+        "      \"status\": \"accepted\""
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi import decision.json --tenant acme --store evidence.db | grep -E '\"(status|sequence)\"'",
+      "step": 1,
+      "output": [
+        "        \"sequence\": 1,",
+        "      \"status\": \"duplicate\""
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi import decision-resent.json --tenant acme --store evidence.db > out.json; echo \"exit $?\"",
+      "step": 2,
+      "output": [
+        "exit 1"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "grep -E '\"(status|conflict_id|original_sequence)\"' out.json",
+      "step": 2,
+      "output": [
+        "        \"conflict_id\": 1,",
+        "        \"original_sequence\": 1,",
+        "      \"status\": \"conflict\""
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi import decision.json --tenant acme --deployment guide-canary-01 --store evidence.db > err.json; echo \"exit $?\"",
+      "step": 3,
+      "output": [
+        "exit 2"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "grep -m1 '\"code\"' err.json",
+      "step": 3,
+      "output": [
+        "    \"code\": \"store_scope_mode_mismatch\","
+      ],
+      "exit": 0
+    }
+  ]
+}

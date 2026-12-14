@@ -1,0 +1,37 @@
+{
+  "schema": "dhrithi.slo-alert/1",
+  "definition": {
+    "sli_id": "guide-good",
+    "version": 2,
+    "eligibility": "authorized query in the supported corpus",
+    "good_event": "timely complete response with a current section reference"
+  },
+  "objective": "0.999",
+  "policy": {
+    "policy_id": "page-fast",
+    "version": 3,
+    "require": "both",
+    "short_threshold": "14.4",
+    "long_threshold": "14.4"
+  },
+  "short": {
+    "window_id": "short-5m",
+    "start": "2026-01-01T00:55:00Z",
+    "end": "2026-01-01T01:00:00Z",
+    "revision": "rel-7",
+    "sli_id": "guide-good",
+    "sli_version": 2,
+    "eligible": 500,
+    "bad": 9
+  },
+  "long": {
+    "window_id": "long-1h",
+    "start": "2026-01-01T00:00:00Z",
+    "end": "2026-01-01T01:00:00Z",
+    "revision": "rel-7",
+    "sli_id": "guide-good",
+    "sli_version": 2,
+    "eligible": 6000,
+    "bad": 90
+  }
+}

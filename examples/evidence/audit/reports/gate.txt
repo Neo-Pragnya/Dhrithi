@@ -1,0 +1,1 @@
+guide-r7 gate: coverage supported, preventive 1 of 1, decision evt-004 valid

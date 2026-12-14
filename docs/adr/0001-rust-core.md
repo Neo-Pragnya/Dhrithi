@@ -1,5 +1,26 @@
 # ADR 0001: A Rust core from the first release
 
+> **In plain words.** Every rule in Dhrithi is written once, in Rust, and every language binding calls that one
+> implementation. Python only converts inputs and results. The reason is correctness, not speed: the strict JSON
+> reader, the canonical bytes behind every digest, and the store's behaviour under many threads and processes must be
+> identical everywhere. The cost was measured and stated: in 0.1.0, one call from Python was slower than the
+> pure-Python reference functions. The original decision follows unchanged; the note below says what is true now.
+
+> **Status since 0.1.1 (2026-12-13).** The decision stands. Two things have changed since it was written:
+>
+> - The bytes and batch entry points cross into Rust once per call or per batch, and they are faster than the
+>   reference: for example 7.0x for bytes to a validated digest in a batch, 35.5x for decision validation in a batch,
+>   2.5x for coverage in a batch and 4.0x for an in-memory batch import (the summary in `benchmarks/README.md`, from
+>   `benchmarks/ledger-RESULTS.md`).
+> - From 0.1.1, one `assess_coverage` call hands its report from the core to Python as tuples, not as JSON text that
+>   Python parses again. A single coverage call is still slower than the reference: 7.24 µs (0.68x) on the 1-rule
+>   fixture and 2,661.8 µs (0.74x) on the 1000-rule bundle (`benchmarks/RESULTS.md`). Importing 10,000 events one
+>   call at a time from Python objects is 0.63x.
+>
+> The "0.2× to 0.4×" in the Consequences below describes the 0.1.0 measurements. The current tables, slower rows
+> included, are in [`benchmarks/README.md`](../../benchmarks/README.md) and quoted in
+> [Evidence lesson 9](../evidence/09-many-at-once.md).
+
 - **Status**: accepted (0.1.0)
 - **Date**: 2026-12-13
 
