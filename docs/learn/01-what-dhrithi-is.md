@@ -68,15 +68,15 @@ With those three records, Dhrithi answers the auditor's question in parts:
 
 - **Coverage**: does the receipt claim every rule of *exactly this* bundle, release and deployment, in the way the
   rule requires? In the example the answer is `supported`, with 1 of 1 rules covered *preventively* (stopped before
-  dispatch). Lesson 6 covers this.
+  dispatch). [Lesson 6](06-obligations-and-coverage.md) covers this.
 - **Validity of each decision**: a decision whose action disagrees with its own numbers is refused. A decision
   that says "admitted" with 3 + 1 against a limit of 3 never passes validation.
 - **Exercised**: given decision events, Dhrithi counts how often each rule was actually applied. In the example,
   once.
 
 It also keeps the evidence: a delivery of the same decision event twice is recorded once
-(lesson 8), and a folder of records can be verified later by someone who has only the
-files (lesson 10).
+([lesson 8](08-keeping-evidence.md)), and a folder of records can be verified later by someone who has only the
+files ([lesson 10](10-proving-it-later.md)).
 
 ## What Dhrithi does not do
 

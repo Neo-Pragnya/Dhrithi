@@ -162,7 +162,7 @@ $ echo $?
 - `valid: true` and an empty `issues` list: the bundle passes every check.
 - `kind` and `schema` say what it was checked as. Dhrithi worked it out from the `schema` field.
 - The exit status is `0`. A record that fails gives exit status `1` and one entry in `issues` per problem, each
-  with a stable **reason code** (lesson 5 reads them).
+  with a stable **reason code** ([lesson 5](05-validating-and-reason-codes.md) reads them).
 
 ### What a bad file looks like
 
@@ -327,6 +327,5 @@ what was expected and what was found. Dhrithi checks identity (bundle digest, re
   canonical bytes; `validate` checks a record; `coverage` checks a receipt against a bundle.
 - Exit status `0` means a positive answer, `1` a negative one. `null` means not assessed, never zero.
 
-**Next:** lesson 3, *a document on the wire*: why the schemas are closed and what a schema version means.
-Until it is written, [Getting started](../guides/getting-started.md) continues with admission, evidence and
-verdicts.
+**Next:** [3. A document on the wire](03-a-document-on-the-wire.md): why the schemas are closed and what a schema
+version means.

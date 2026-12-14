@@ -13,7 +13,7 @@
     },
     {
       "title": "Remove spaces, newlines",
-      "text": "A different file, with fewer bytes (wc -c)."
+      "text": "A different file: cmp says the bytes differ."
     },
     {
       "title": "Same digest",
@@ -47,12 +47,10 @@
       ]
     },
     {
-      "cmd": "tr -d ' \\n' < contract.json > squeezed.json; wc -c contract.json squeezed.json",
+      "cmd": "tr -d ' \\n' < contract.json > squeezed.json; cmp -s contract.json squeezed.json || echo 'the files differ'",
       "step": 1,
       "output": [
-        "     403 contract.json",
-        "     308 squeezed.json",
-        "     711 total"
+        "the files differ"
       ],
       "exit": 0
     },

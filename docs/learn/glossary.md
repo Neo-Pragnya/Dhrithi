@@ -8,52 +8,93 @@ description: "Every term the Dhrithi docs use, in one or two plain sentences, wi
 Every term used in these docs, in plain words, alphabetically. Each entry links to the page that explains it with
 an example.
 
+**Admission** — the decision whether one more attempt may go ahead: admitted exactly when
+`current + increment <= limit_inclusive`. The limit itself is allowed. See
+[Decisions and verdicts](07-decisions-and-verdicts.md#admission-may-this-action-go-ahead).
+
+**Advisory** — a value carried into a verdict, such as a similarity score, that never changes the verdict's status.
+See [Decisions and verdicts](07-decisions-and-verdicts.md#verdict-combining-checks).
+
+**Assessment** — the result for one rule in a coverage report: `supported`, `observe_only`, `unsupported`,
+`not_claimed`, or `not_evaluated` when identity failed. See
+[Obligations and coverage](06-obligations-and-coverage.md#the-four-rule-assessments).
+
+**Batch call** — a function that takes many records at once (`validate_many`, `assess_coverage_many`,
+`record_events`) and returns results in input order. See [Using it from a service](12-using-it-from-a-service.md).
+
+**Budget ledger** — the count of reserved attempts per run and rule, kept in the evidence store so every
+reservation is decided against the true total. See [Spending within a budget](09-spending-within-a-budget.md).
+
 **Bundle** — short for *contract bundle*.
 
-**Canonical bytes** — the one fixed way Dhrithi writes a JSON document: keys sorted, no whitespace, ASCII only
-with `\u` escapes. Two spellings of the same document give the same canonical bytes. See
-[Install and first run](02-first-run.md#step-2-check-the-digest-yourself) and the
-[wire profile](../reference/wire-profile.md).
+**Canonical bytes** — the one fixed way Dhrithi writes a JSON document: keys sorted, no whitespace, ASCII only,
+integers only. Two spellings of the same document give the same canonical bytes. See
+[The same bytes everywhere](04-the-same-bytes-everywhere.md#the-canonical-rules).
 
 **Claim** — what a receipt says a runtime does for one rule: the operation, scope, unit, enforcement point and
 mode. A claim is not proof that the runtime does it. See [What Dhrithi is](01-what-dhrithi-is.md#what-dhrithi-does-not-do).
 
+**Closed schema** — a schema that lists every allowed field. A field it does not list is refused
+(`unknown_field`), never ignored. See [A document on the wire](03-a-document-on-the-wire.md#rule-2-the-schema-is-closed).
+
 **Compile** — turn a requirement set into a contract bundle. Comparisons become exact (`< 3` becomes
 `limit_inclusive: 2`) and anything ambiguous is refused with a reason code. See
 [Install and first run](02-first-run.md#step-1-compile-the-requirement-into-a-contract-bundle).
+
+**Conflict** — a second, different payload arriving under the key of an event already stored. The first payload
+is kept and the second is written to a conflict record. See [Keeping evidence](08-keeping-evidence.md).
 
 **Contract bundle** — the record `dhrithi.contract/1`: a subject, a release and the rules that apply, in closed
 form. It is named by its digest. See [What Dhrithi is](01-what-dhrithi-is.md#the-three-records).
 
 **Coverage** — whether a receipt claims every rule of exactly one bundle, release and deployment, in the way each
 rule requires. The result has a status (`supported`, `insufficient_coverage`, `identity_mismatch`,
-`unsupported_major`) and two ratios. See [Install and first run](02-first-run.md#step-4-assess-the-receipt).
+`unsupported_major`) and two ratios. See [Obligations and coverage](06-obligations-and-coverage.md).
 
 **Decision event** — the record `dhrithi.decision/1`: one admit-or-refuse decision a runtime took, with the amount
 already used (`current`), the amount asked for (`requested_increment`) and the limit. Its action must agree with
-those numbers. See [What Dhrithi is](01-what-dhrithi-is.md#the-three-records).
+those numbers. See [Decisions and verdicts](07-decisions-and-verdicts.md#decision-events-one-record-per-decision).
 
 **Deployment** — one running installation of a runtime, named by `deployment_id` (for example
 `guide-canary-01`). A receipt from another deployment is an identity mismatch.
 
 **Digest** — the lowercase hex SHA-256 of a document's canonical bytes, 64 characters. It names a bundle exactly:
-change any rule and the digest changes. See [Install and first run](02-first-run.md#step-2-check-the-digest-yourself).
+change any rule and the digest changes. See [The same bytes everywhere](04-the-same-bytes-everywhere.md).
+
+**Duplicate** — the same event (same key, same digest) delivered again. Nothing new is stored and the original
+receipt comes back. See [Keeping evidence](08-keeping-evidence.md).
 
 **Enforcement point** — where a rule is checked: `before_dispatch` (before the call is sent), `after_dispatch` or
 `after_export`. A v1 contract always requires `before_dispatch`.
+
+**Epoch** — a number granted to a worker's lease. A write carrying a lower epoch than the highest granted is
+refused as `fenced`, so a replaced worker cannot keep spending. See the
+[budget ledger reference](../reference/budget-ledger.md).
+
+**Evidence store** — where decision events are kept, in memory or in a SQLite file, bound to one tenant and
+optionally pinned to one deployment. See [Keeping evidence](08-keeping-evidence.md).
 
 **Exercised** — how many decision events applied a rule. It is counted only when you pass decision events to the
 coverage check; otherwise it is `null` (not assessed).
 
 **Exit status** — the number a `dhrithi` command returns: `0` a positive answer, `1` a negative answer, `2` an
-input error, `3` inconclusive. See the [CLI reference](../reference/cli.md).
+input error, `3` inconclusive. See [Using the command line](11-using-the-command-line.md).
+
+**Gate** — one step of validation: strict read, schema major, closed schema, canonical bytes, digest. A record
+stops at the first gate it fails. See [Validating](05-validating-and-reason-codes.md#the-gates-in-order).
 
 **Identity mismatch** — a receipt or event that names another bundle digest, release, subject or deployment than
 the one expected. It is reported before any rule is looked at. See
 [Install and first run](02-first-run.md#when-something-does-not-match).
 
 **Issue** — one problem found in a record: a reason code, a JSON path such as `$.rules[0].limit_inclusive`, and a
-message.
+message. See [Validating](05-validating-and-reason-codes.md#reading-an-issue).
+
+**Major version** — the number after the slash in `schema` (`/1`). A reader refuses a major it does not know with
+`unsupported_major`. See [A document on the wire](03-a-document-on-the-wire.md#rule-3-the-major-version-is-read-first).
+
+**Manifest** — the record `dhrithi.manifest/1`: a list of evidence files, each with a kind, a path and a digest.
+See [Proving it later](10-proving-it-later.md).
 
 **Mode** — how a runtime handles a rule: `enforce` (it stops a call that would break the limit), `observe` (it only
 records it) or `unsupported`. A v1 contract always requires `enforce`.
@@ -63,20 +104,32 @@ records it) or `unsupported`. A v1 contract always requires `enforce`.
 **Obligation** — one rule in a requirement set, as people wrote it: an operation, a bound such as `<= 3`, and where
 and how it must be enforced. See [Install and first run](02-first-run.md#get-the-example-files).
 
-**Observational** — the ratio of a bundle's rules for which a receipt claims only observation.
+**Observational** — the number of a bundle's rules whose claim is `observe_only`, out of the rules that must be
+enforced.
 
-**Preventive** — the ratio of a bundle's rules a receipt claims to enforce before dispatch, as required.
+**Pinned** — an evidence store handle opened with a deployment. It refuses events for any other deployment
+(`out_of_scope`).
 
-**Reason code** — a stable name for one kind of problem, such as `unknown_field` or `identity_mismatch`. A code is
-never renamed or reused. See the [reason codes](../reference/reason-codes.md).
+**Preventive** — the number of a bundle's rules a receipt claims exactly as required (enforced before dispatch),
+out of the rules that must be enforced.
+
+**Reason code** — a stable name for one kind of problem, such as `unknown_field`. A code is never renamed or
+reused. There are 39. See [Validating](05-validating-and-reason-codes.md) and the
+[reason codes](../reference/reason-codes.md).
 
 **Receipt** — the record `dhrithi.receipt/1`: a runtime's claim, for one bundle (by digest) and one deployment, of
 how it handles each rule. See [What Dhrithi is](01-what-dhrithi-is.md#the-three-records).
 
 **Release** — the version of a product a bundle is compiled for, named by `release_id` (for example `guide-r7`).
 
+**Replay** — a reservation request sent again for an attempt already decided. The earlier answer comes back and
+nothing new is spent. See [Spending within a budget](09-spending-within-a-budget.md).
+
 **Requirement set** — the rules as people wrote them: a subject, its sources at their revisions, and the
 obligations. It is the input to compile. See [Install and first run](02-first-run.md#get-the-example-files).
+
+**Reservation** — a request to spend one attempt (or more) against a run's limit, decided by the budget ledger as
+`admitted`, `rejected`, `replay`, `identity_conflict` or `fenced`.
 
 **Root run** — one run of an agent including everything it starts. A rule with scope `root_run` counts across the
 whole run.
@@ -90,8 +143,21 @@ Also the JSON Schema file shipped for each record. See [JSON Schemas](../referen
 **Source** — a document a rule comes from, at a revision: `GUIDE-17` revision `r7`, written `GUIDE-17@r7` in a
 bundle.
 
+**Strict reader** — the JSON reader every record goes through first. It refuses repeated keys, fractions, unsafe
+integers, non-ASCII text, deep nesting and oversized input. See
+[A document on the wire](03-a-document-on-the-wire.md#rule-1-the-json-itself-is-strict).
+
 **Synthetic executed fixture** — real code run on made-up inputs. Every example in this repository is one; none is
 a measurement of a production system.
 
+**Tenant** — the owner an evidence store handle works for. Events of different tenants are kept apart.
+
+**Verdict** — one status from several mandatory checks: `fail` if any failed, else `inconclusive` if any is
+unknown, else `pass`. See [Decisions and verdicts](07-decisions-and-verdicts.md#verdict-combining-checks).
+
+**Verify** — checking a folder of evidence against its manifest, offline: every file's digest and every join.
+See [Proving it later](10-proving-it-later.md).
+
 **Wire profile** — the strict JSON rules every Dhrithi record follows: no duplicate keys, integers only, ASCII only,
-size and depth limits. See the [wire profile](../reference/wire-profile.md).
+size and depth limits. See [A document on the wire](03-a-document-on-the-wire.md) and the
+[wire profile](../reference/wire-profile.md).
