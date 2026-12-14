@@ -2,7 +2,7 @@
   "kind": "stepper",
   "title": "Verify, then tamper",
   "intro": "Step through changes to a copy of examples/evidence/audit. Each result was recorded from a real call to dhrithi.verify; the committed folder is never changed.",
-  "source": "Recorded with dhrithi 0.1.0 by scripts/docs_figures/ev_provenance.py",
+  "source": "Recorded with dhrithi 0.1.1 by scripts/docs_figures/ev_provenance.py",
   "rowsLabel": [
     "Artifact",
     "Status"

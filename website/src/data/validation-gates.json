@@ -2,7 +2,7 @@
   "kind": "stepper",
   "title": "A contract through the validation gates",
   "intro": "Pick a document and step through the gates in the order Dhrithi checks them. A refused document stops at the first gate it fails and gets that gate's reason code.",
-  "source": "Recorded with dhrithi 0.1.0 (dhrithi.validate and dhrithi.canonicalize_bytes) by scripts/docs_figures/explain_contracts.py. Synthetic documents built from examples/data/requirements.json.",
+  "source": "Recorded with dhrithi 0.1.1 (dhrithi.validate and dhrithi.canonicalize_bytes) by scripts/docs_figures/explain_contracts.py. Synthetic documents built from examples/data/requirements.json.",
   "rowsLabel": [
     "Gate",
     "Result"

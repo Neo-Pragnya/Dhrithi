@@ -34,7 +34,7 @@
       "cmd": "dhrithi --version",
       "step": 0,
       "output": [
-        "dhrithi 0.1.0"
+        "dhrithi 0.1.1"
       ],
       "exit": 0
     },

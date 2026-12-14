@@ -2,7 +2,7 @@
   "kind": "stepper",
   "title": "The budget ledger with two workers",
   "intro": "Step through one root run. Every number below was recorded from real calls to dhrithi.reserve, dhrithi.observe and dhrithi.grant_epoch on an in-memory store.",
-  "source": "Recorded with dhrithi 0.1.0 by scripts/docs_figures/ev_budget.py",
+  "source": "Recorded with dhrithi 0.1.1 by scripts/docs_figures/ev_budget.py",
   "rowsLabel": [
     "Ledger",
     "State"

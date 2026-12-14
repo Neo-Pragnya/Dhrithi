@@ -2,7 +2,7 @@
   "kind": "stepper",
   "title": "A receipt against a bundle",
   "intro": "Pick a receipt and step through the checks in the order Dhrithi makes them. The rows show what the package reported at each step; the last step shows the whole report.",
-  "source": "Recorded with dhrithi 0.1.0 (dhrithi.assess_coverage) by scripts/docs_figures/explain_coverage.py. Synthetic fixture: examples/data/requirements.json, requirements-three-rules.json, receipt.json, receipt-partial.json and decision.json.",
+  "source": "Recorded with dhrithi 0.1.1 (dhrithi.assess_coverage) by scripts/docs_figures/explain_coverage.py. Synthetic fixture: examples/data/requirements.json, requirements-three-rules.json, receipt.json, receipt-partial.json and decision.json.",
   "rowsLabel": [
     "Check",
     "Result"
