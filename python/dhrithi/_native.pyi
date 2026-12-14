@@ -8,6 +8,23 @@ def validate(text: str, kind: str) -> str: ...
 def compile_contract(requirements: str, release: str) -> str: ...
 def compatibility(bundle: str, target: str) -> str: ...
 def assess_coverage(bundle: str, receipt: str, deployment_id: str, events: str) -> str: ...
+def assess_coverage_lean(
+    bundle: str, receipt: str, deployment_id: str, events: str
+) -> tuple[
+    tuple[
+        str,
+        str,
+        str | None,
+        list[tuple[str, str, str | None, str | None]],
+        list[tuple[str, str, str, list[tuple[str, str, str]], int | None]],
+        tuple[int, int] | None,
+        tuple[int, int] | None,
+        list[tuple[str, str]],
+        int | None,
+    ]
+    | None,
+    str | None,
+]: ...
 def evaluate_admission(request: str) -> str: ...
 def aggregate_verdict(request: str) -> str: ...
 

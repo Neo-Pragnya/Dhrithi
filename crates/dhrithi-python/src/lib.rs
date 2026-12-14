@@ -58,6 +58,84 @@ fn assess_coverage(
     py.detach(|| api::assess_coverage(bundle, receipt, deployment_id, events))
 }
 
+/// One reason: `(code, field, expected, found)`.
+type ReasonTuple = (&'static str, String, Option<String>, Option<String>);
+/// One rule: `(rule_id, source_id, assessment, [(field, required, claimed)], exercised)`.
+type RuleTuple = (
+    String,
+    String,
+    &'static str,
+    Vec<(&'static str, String, String)>,
+    Option<u64>,
+);
+/// The coverage report as tuples, fields in the order of `CoverageReport`.
+type CoverageTuple = (
+    &'static str,
+    String,
+    Option<String>,
+    Vec<ReasonTuple>,
+    Vec<RuleTuple>,
+    Option<(u64, u64)>,
+    Option<(u64, u64)>,
+    [(&'static str, &'static str); 3],
+    Option<u64>,
+);
+
+/// [`assess_coverage`], lean: `(report tuple, None)` or `(None, error envelope)`. The report's
+/// fields cross as tuples, so no JSON text is written here and parsed again in Python.
+#[pyfunction]
+fn assess_coverage_lean(
+    py: Python<'_>,
+    bundle: &str,
+    receipt: &str,
+    deployment_id: &str,
+    events: &str,
+) -> (Option<CoverageTuple>, Option<String>) {
+    let r = py.detach(|| api::assess_coverage_report(bundle, receipt, deployment_id, events));
+    match r {
+        Err(e) => (None, Some(api::envelope(Err(e)))),
+        Ok(rep) => {
+            let evidence = rep.evidence();
+            let ratio = |r: Option<dhrithi_core::coverage::Ratio>| r.map(|r| (r.covered, r.total));
+            let reasons = rep
+                .reasons
+                .into_iter()
+                .map(|r| (r.code, r.field, r.expected, r.found))
+                .collect();
+            let rules = rep
+                .rules
+                .into_iter()
+                .map(|r| {
+                    let mismatches = r
+                        .mismatches
+                        .into_iter()
+                        .map(|m| (m.field, m.required, m.claimed))
+                        .collect();
+                    (
+                        r.rule_id,
+                        r.source_id,
+                        r.assessment.as_str(),
+                        mismatches,
+                        r.exercised,
+                    )
+                })
+                .collect();
+            let lean = (
+                rep.status.as_str(),
+                rep.deployment_id,
+                rep.bundle_sha256,
+                reasons,
+                rules,
+                ratio(rep.preventive),
+                ratio(rep.observational),
+                evidence,
+                rep.unmatched_events,
+            );
+            (Some(lean), None)
+        }
+    }
+}
+
 #[pyfunction]
 fn evaluate_admission(py: Python<'_>, request: &str) -> String {
     py.detach(|| api::evaluate_admission(request))
@@ -319,19 +397,27 @@ fn dumps_plain(value: &Bound<'_, PyAny>) -> Option<String> {
             return None;
         }
         out.push('"');
-        for c in s.chars() {
-            match c {
-                '"' => out.push_str("\\\""),
-                '\\' => out.push_str("\\\\"),
-                '\n' => out.push_str("\\n"),
-                '\r' => out.push_str("\\r"),
-                '\t' => out.push_str("\\t"),
-                c if (c as u32) < 0x20 || c as u32 == 0x7f => {
-                    out.push_str(&format!("\\u{:04x}", c as u32));
-                }
-                c => out.push(c),
+        // Copy runs of bytes that need no escape at once; the escapes are unchanged.
+        let mut start = 0;
+        for (i, c) in s.bytes().enumerate() {
+            let escape = match c {
+                b'"' => "\\\"",
+                b'\\' => "\\\\",
+                b'\n' => "\\n",
+                b'\r' => "\\r",
+                b'\t' => "\\t",
+                c if c < 0x20 || c == 0x7f => "",
+                _ => continue,
+            };
+            out.push_str(&s[start..i]);
+            if escape.is_empty() {
+                out.push_str(&format!("\\u{c:04x}"));
+            } else {
+                out.push_str(escape);
             }
+            start = i + 1;
         }
+        out.push_str(&s[start..]);
         out.push('"');
         Some(())
     }
@@ -359,6 +445,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compile_contract, m)?)?;
     m.add_function(wrap_pyfunction!(compatibility, m)?)?;
     m.add_function(wrap_pyfunction!(assess_coverage, m)?)?;
+    m.add_function(wrap_pyfunction!(assess_coverage_lean, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_admission, m)?)?;
     m.add_function(wrap_pyfunction!(aggregate_verdict, m)?)?;
     m.add_class::<Store>()?;
