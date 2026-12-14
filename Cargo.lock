@@ -166,7 +166,7 @@ dependencies = [
 
 [[package]]
 name = "dhrithi-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "rayon",
@@ -177,7 +177,7 @@ dependencies = [
 
 [[package]]
 name = "dhrithi-python"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dhrithi-core",
  "pyo3",

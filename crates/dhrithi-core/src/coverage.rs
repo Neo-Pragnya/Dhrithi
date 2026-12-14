@@ -140,6 +140,22 @@ pub struct Report {
 }
 
 impl Report {
+    /// What each assessment rests on, as `(assessment, basis)` pairs in key order: *complete* is
+    /// never assessed here, *exercised* only when events were supplied, *supported* is the
+    /// receipt's claim.
+    pub fn evidence(&self) -> [(&'static str, &'static str); 3] {
+        let exercised = if self.unmatched_events.is_some() {
+            "assessed_from_events"
+        } else {
+            "not_assessed"
+        };
+        [
+            ("complete", "not_assessed"),
+            ("exercised", exercised),
+            ("supported", "claimed_by_receipt"),
+        ]
+    }
+
     /// JSON form.
     pub fn to_value(&self) -> Value {
         let ratio = |r: Option<Ratio>| {
@@ -147,7 +163,6 @@ impl Report {
                 obj([("covered", r.covered.into()), ("total", r.total.into())])
             })
         };
-        let exercised_assessed = self.unmatched_events.is_some();
         obj([
             ("status", self.status.as_str().into()),
             ("deployment_id", self.deployment_id.clone().into()),
@@ -203,19 +218,12 @@ impl Report {
             ("observational", ratio(self.observational)),
             (
                 "evidence",
-                obj([
-                    ("supported", "claimed_by_receipt".into()),
-                    (
-                        "exercised",
-                        if exercised_assessed {
-                            "assessed_from_events"
-                        } else {
-                            "not_assessed"
-                        }
-                        .into(),
-                    ),
-                    ("complete", "not_assessed".into()),
-                ]),
+                Value::Object(
+                    self.evidence()
+                        .into_iter()
+                        .map(|(k, v)| (k.to_owned(), v.into()))
+                        .collect(),
+                ),
             ),
             ("unmatched_events", self.unmatched_events.into()),
         ])
@@ -342,13 +350,20 @@ pub fn assess_prepared(
             unmatched_events: None,
         });
     }
-    // 2. shape
+    // 2. shape (a prepared bundle is borrowed, not copied)
+    let read;
     let contract = match prepared {
-        Some(p) => Ok(p.contract.clone()),
-        None => wire::contract(bundle, "$.bundle"),
+        Some(p) => Ok(&p.contract),
+        None => match wire::contract(bundle, "$.bundle") {
+            Ok(c) => {
+                read = c;
+                Ok(&read)
+            }
+            Err(e) => Err(e),
+        },
     };
     let rec = wire::receipt(receipt, "$.receipt");
-    let (contract, rec): (Contract, Receipt) = match (contract, rec) {
+    let (contract, rec): (&Contract, Receipt) = match (contract, rec) {
         (Ok(c), Ok(r)) => (c, r),
         (c, r) => {
             let mut issues = Vec::new();
@@ -458,7 +473,7 @@ pub fn assess_prepared(
         let exercised = decisions.as_ref().map(|ds| {
             let n = ds
                 .iter()
-                .filter(|e| event_matches(rule, &contract, &digest, expected_deployment, e))
+                .filter(|e| event_matches(rule, contract, &digest, expected_deployment, e))
                 .count();
             u64::try_from(n).unwrap_or(u64::MAX)
         });

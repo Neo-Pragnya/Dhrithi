@@ -31,6 +31,7 @@ from dhrithi.types import (
     ValidationReport,
     Verdict,
     VerdictStatus,
+    coverage_from_lean,
 )
 
 Document = Mapping[str, Any] | ContractBundle | str | bytes
@@ -153,8 +154,10 @@ def assess_coverage(
     dep = deployment.deployment_id if isinstance(deployment, DeploymentRef) else deployment
     dep = text_arg(dep, "deployment_id")
     ev = "" if events is None else to_text(list(events))
-    d = result(_native.assess_coverage(to_text(bundle), to_text(receipt), dep, ev))
-    return CoverageReport.from_json(d)
+    lean, err = _native.assess_coverage_lean(to_text(bundle), to_text(receipt), dep, ev)
+    if lean is None:
+        raise error_from(json.loads(err or "{}"))
+    return coverage_from_lean(lean)
 
 
 def evaluate_admission(current: int, increment: int, limit_inclusive: int) -> AdmissionDecision:

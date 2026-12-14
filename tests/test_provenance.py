@@ -284,3 +284,23 @@ def test_build_manifest_checks_paths_before_reading_any_file(tmp_path: Path) -> 
     with pytest.raises(dhrithi.ValidationError) as e:
         build_manifest(root, "m", [ArtifactSpec("a", "file", "absent.txt")])
     assert e.value.code == "invalid_request"
+
+
+def test_a_file_artifact_larger_than_the_hash_chunk_verifies_with_the_same_digest(
+    tmp_path: Path,
+) -> None:
+    """``verify`` hashes a file artifact in fixed-size chunks; the digest is the whole file's."""
+    import hashlib
+
+    root = tmp_path / "evidence"
+    root.mkdir()
+    data = bytes(i * 31 % 251 for i in range(3 * 65536 + 17))
+    (root / "big.bin").write_bytes(data)
+    digest = hashlib.sha256(data).hexdigest()
+    assert dhrithi.artifact_digest("file", data) == digest
+    _file_manifest(root, "big.bin", digest)
+    assert verify(root).status is VerificationStatus.VERIFIED
+    _file_manifest(root, "big.bin", "0" * 64)
+    r = verify(root)
+    assert r.codes() == ["digest_mismatch"]
+    assert digest in r.findings[0].message

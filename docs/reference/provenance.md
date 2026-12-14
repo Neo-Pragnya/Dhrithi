@@ -113,3 +113,10 @@ is correct or approved.
 | `dhrithi diff OLD NEW [--migration FILE]` | 0 unchanged, revised or migrated; 1 migration required |
 
 Given a directory, `verify` reads the `manifest.json` inside it.
+
+What `verify` reads: each artifact path is resolved through any symbolic links and must still name a regular file
+inside the manifest's directory; a link that leads outside, a named pipe or a device is `artifact_unreadable` and
+is never opened. A `file` artifact is hashed 64 KiB at a time, so it costs that much memory whatever its size. A
+JSON artifact is read whole, because the strict reader needs all of it; one larger than the 1 MiB record bound is
+refused from its size (`input_too_large`) without being read. A hard link is a regular file, so a hard link inside
+the directory to a file stored elsewhere cannot be detected and is read like any other file.

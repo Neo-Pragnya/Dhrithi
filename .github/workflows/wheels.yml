@@ -1,7 +1,9 @@
 name: wheels
 
 # Reusable: builds the sdist and the abi3 wheels (one per platform covers every CPython >= 3.11),
-# smoke-tests each wheel the runner can execute, and uploads them as wheels-* artifacts.
+# installs every wheel into a clean environment on its own platform and runs the smoke test and the
+# vendored conformance vectors there, and uploads them as wheels-* artifacts. A wheel that does not
+# import fails the workflow, and the release workflows publish nothing.
 
 on:
   workflow_call:
@@ -18,31 +20,48 @@ jobs:
       fail-fast: true
       matrix:
         include:
+          # smoke: run the installed wheel on this runner; py-old/py-new: the interpreters it runs on
+          # (the floor version and one newer); arch: the machine those interpreters must report
           - name: manylinux2014-x86_64
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             args: --zig --compatibility manylinux2014
             smoke: true
-          - name: manylinux2014-aarch64
+            py-old: "3.11"
+            py-new: "3.12"
+            arch: x86_64
+          - name: manylinux2014-aarch64 # run on a native arm64 runner by the smoke-linux-aarch64 job
             os: ubuntu-latest
             target: aarch64-unknown-linux-gnu
             args: --zig --compatibility manylinux2014
             smoke: false
+            py-old: ""
+            py-new: ""
+            arch: aarch64
           - name: macos-arm64
             os: macos-latest
             target: aarch64-apple-darwin
             args: ""
             smoke: true
-          - name: macos-x86_64
+            py-old: "3.11"
+            py-new: "3.12"
+            arch: arm64
+          - name: macos-x86_64 # x86_64 interpreters on the arm64 runner, through Rosetta 2
             os: macos-latest
             target: x86_64-apple-darwin
             args: ""
-            smoke: false
+            smoke: true
+            py-old: cpython-3.11-macos-x86_64-none
+            py-new: cpython-3.12-macos-x86_64-none
+            arch: x86_64
           - name: windows-x86_64
             os: windows-latest
             target: x86_64-pc-windows-msvc
             args: ""
             smoke: true
+            py-old: "3.11"
+            py-new: "3.12"
+            arch: AMD64
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -69,19 +88,55 @@ jobs:
           TARGET: ${{ matrix.target }}
           ARGS: ${{ matrix.args }}
         shell: bash
-        # ARGS is a fixed matrix value; word splitting is intended
+        # ARGS is a fixed matrix value; word splitting is intended. The path remap is the one the
+        # Makefile's wheel target uses: the cargo registry, the toolchain and the checkout are written
+        # into the binary's panic locations under neutral prefixes, so the build is reproducible
+        # whichever runner directory it ran in.
         run: |
+          native() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+          sep=/; if command -v cygpath >/dev/null; then sep="\\"; fi
+          registry="$(native "${CARGO_HOME:-$HOME/.cargo}")${sep}registry${sep}src"
+          rustup_home="$(native "${RUSTUP_HOME:-$HOME/.rustup}")"
+          checkout="$(native "$GITHUB_WORKSPACE")"
+          export RUSTFLAGS="--remap-path-prefix=$registry=/cargo-registry --remap-path-prefix=$rustup_home=/rustup --remap-path-prefix=$checkout=/dhrithi"
+          echo "RUSTFLAGS=$RUSTFLAGS"
           # shellcheck disable=SC2086
           uv run --no-sync maturin build --release --locked --target "$TARGET" $ARGS --out dist
 
-      - name: Smoke-test the wheel in a clean environment
+      - name: The native module names no runner directory
+        shell: bash
+        run: |
+          native() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+          uv run -q --no-project --isolated --python 3.12 python -I - dist/*.whl \
+            "$(native "${CARGO_HOME:-$HOME/.cargo}")" "$(native "$GITHUB_WORKSPACE")" <<'PY'
+          import sys, zipfile
+          wheel, needles = sys.argv[1], [n.encode() for n in sys.argv[2:]]
+          with zipfile.ZipFile(wheel) as z:
+              members = [n for n in z.namelist() if n.endswith((".so", ".pyd"))]
+              assert members, "no native module in the wheel"
+              hits = [(m, n) for m in members for n in needles if n in z.read(m)]
+          if hits:
+              sys.exit(f"{wheel}: the native module embeds {hits}")
+          print(f"{wheel}: {members} name no runner directory")
+          PY
+
+      - name: Install the wheel in a clean environment and run it there
         if: ${{ matrix.smoke }}
+        env:
+          PY_OLD: ${{ matrix.py-old }}
+          PY_NEW: ${{ matrix.py-new }}
+          ARCH: ${{ matrix.arch }}
         shell: bash
         run: |
           VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-          uv run -q --no-project --isolated --python 3.11 --no-index --find-links dist \
+          for py in "$PY_OLD" "$PY_NEW"; do
+            uv run -q --no-project --isolated --python "$py" --no-index --find-links dist \
+              --with "dhrithi==$VERSION" python -I -c \
+              'import platform, sys; m = platform.machine(); assert m == sys.argv[1], m; print(m)' "$ARCH"
+          done
+          uv run -q --no-project --isolated --python "$PY_OLD" --no-index --find-links dist \
             --with "dhrithi==$VERSION" python -I scripts/py_compat.py
-          uv run -q --no-project --isolated --python 3.12 --no-index --find-links dist \
+          uv run -q --no-project --isolated --python "$PY_NEW" --no-index --find-links dist \
             --with "dhrithi==$VERSION" python -I conformance/run.py
 
       - name: Upload the wheel
@@ -90,6 +145,40 @@ jobs:
           name: wheels-${{ matrix.name }}
           path: dist/*.whl
           if-no-files-found: error
+
+  smoke-linux-aarch64:
+    name: smoke (manylinux2014-aarch64, arm64 runner)
+    needs: wheel
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
+        with:
+          enable-cache: false
+          version: "latest"
+
+      - name: Download the aarch64 wheel
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: wheels-manylinux2014-aarch64
+          path: dist/
+
+      - name: Install the wheel in a clean environment and run it there
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          uv run -q --no-project --isolated --python 3.11 --no-index --find-links dist \
+            --with "dhrithi==$VERSION" python -I -c \
+            'import platform; m = platform.machine(); assert m == "aarch64", m; print(m)'
+          uv run -q --no-project --isolated --python 3.11 --no-index --find-links dist \
+            --with "dhrithi==$VERSION" python -I scripts/py_compat.py
+          uv run -q --no-project --isolated --python 3.12 --no-index --find-links dist \
+            --with "dhrithi==$VERSION" python -I conformance/run.py
 
   sdist:
     name: sdist

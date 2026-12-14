@@ -420,13 +420,71 @@ pub fn verify_path(path: &Path) -> Result<Report> {
             ),
         )
     })?;
-    Ok(verify(&m, &mut |rel| read_inside(&root, rel)))
+    Ok(verify_obtained(&m, &mut |a| obtain_inside(&root, a)))
 }
 
-/// Read the artifact at `rel` under the canonical directory `root`, refusing anything that is not
-/// a regular file inside `root` once every symbolic link is resolved. A link that leads outside
+/// Bytes read at a time when hashing a `file` artifact from disk.
+pub const FILE_CHUNK_BYTES: usize = 64 * 1024;
+
+/// SHA-256 (lowercase hex) of everything `reader` yields, read [`FILE_CHUNK_BYTES`] at a time, so
+/// hashing a file costs one chunk of memory whatever its size. Equal to
+/// [`artifact_digest`]`(ArtifactKind::File, bytes)` of the same bytes.
+pub fn file_digest(reader: &mut dyn std::io::Read) -> std::io::Result<String> {
+    use sha2::Digest as _;
+    let mut hasher = sha2::Sha256::new();
+    let mut buf = vec![0u8; FILE_CHUNK_BYTES];
+    loop {
+        match reader.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => hasher.update(&buf[..n]),
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(json::hex(&hasher.finalize()))
+}
+
+/// What the verifier obtained for one artifact.
+enum Obtained {
+    /// The whole content.
+    Bytes(Vec<u8>),
+    /// A `file` artifact hashed while it was read ([`file_digest`]); its bytes are not kept.
+    FileDigest(String),
+    /// A JSON artifact larger than the record bound, refused from its size without reading it.
+    TooLarge(u64),
+}
+
+/// A source of one artifact: `Ok(None)` when absent, `Err` when unreadable.
+type Obtain<'a> = dyn FnMut(&Artifact) -> std::result::Result<Option<Obtained>, String> + 'a;
+
+/// [`read_inside`]'s checks, then: a `file` artifact is hashed in chunks; a JSON artifact over the
+/// record bound is refused without being read (the strict reader would refuse it with the same
+/// error); any other JSON artifact is read whole, as the strict reader needs.
+fn obtain_inside(root: &Path, a: &Artifact) -> std::result::Result<Option<Obtained>, String> {
+    let Some((real, len)) = resolve_inside(root, &a.path)? else {
+        return Ok(None);
+    };
+    if a.kind == ArtifactKind::File {
+        let mut f = std::fs::File::open(&real).map_err(|e| e.to_string())?;
+        return file_digest(&mut f)
+            .map(|d| Some(Obtained::FileDigest(d)))
+            .map_err(|e| e.to_string());
+    }
+    if len > Limits::RECORD.max_bytes as u64 {
+        return Ok(Some(Obtained::TooLarge(len)));
+    }
+    std::fs::read(&real)
+        .map(|b| Some(Obtained::Bytes(b)))
+        .map_err(|e| e.to_string())
+}
+
+/// Resolve the artifact at `rel` under the canonical directory `root` to its real path and size,
+/// refusing anything that is not a regular file inside `root` once every symbolic link is resolved. A link that leads outside
 /// the directory is never followed to its target's bytes, and a FIFO or device is never opened.
-fn read_inside(root: &Path, rel: &str) -> std::result::Result<Option<Vec<u8>>, String> {
+fn resolve_inside(
+    root: &Path,
+    rel: &str,
+) -> std::result::Result<Option<(std::path::PathBuf, u64)>, String> {
     let real = match root.join(rel).canonicalize() {
         Ok(p) => p,
         // an absent file or a dangling link: the artifact is missing
@@ -437,11 +495,10 @@ fn read_inside(root: &Path, rel: &str) -> std::result::Result<Option<Vec<u8>>, S
         return Err("the path resolves outside the evidence directory".to_owned());
     }
     match std::fs::metadata(&real) {
-        Ok(md) if md.is_file() => {}
-        Ok(_) => return Err("not a regular file".to_owned()),
-        Err(e) => return Err(e.to_string()),
+        Ok(md) if md.is_file() => Ok(Some((real, md.len()))),
+        Ok(_) => Err("not a regular file".to_owned()),
+        Err(e) => Err(e.to_string()),
     }
-    std::fs::read(&real).map(Some).map_err(|e| e.to_string())
 }
 
 /// A reader of artifact bytes by relative path: `Ok(None)` when absent, `Err` when unreadable.
@@ -449,11 +506,15 @@ pub type ReadArtifact<'a> = dyn FnMut(&str) -> std::result::Result<Option<Vec<u8
 
 /// Verify a validated manifest, reading artifacts through `read`.
 pub fn verify(m: &Manifest, read: &mut ReadArtifact<'_>) -> Report {
+    verify_obtained(m, &mut |a| read(&a.path).map(|b| b.map(Obtained::Bytes)))
+}
+
+fn verify_obtained(m: &Manifest, obtain: &mut Obtain<'_>) -> Report {
     let mut findings = Vec::new();
     let mut checked: Vec<Checked> = m
         .artifacts
         .iter()
-        .map(|a| check_artifact(a, read, &mut findings))
+        .map(|a| check_artifact(a, obtain, &mut findings))
         .collect();
     let by_name: BTreeMap<String, usize> = checked
         .iter()
@@ -501,7 +562,7 @@ fn identity(a: &Artifact) -> Value {
     ])
 }
 
-fn check_artifact(a: &Artifact, read: &mut ReadArtifact<'_>, out: &mut Vec<Finding>) -> Checked {
+fn check_artifact(a: &Artifact, obtain: &mut Obtain<'_>, out: &mut Vec<Finding>) -> Checked {
     let mut c = Checked {
         artifact: a.clone(),
         status: Status::Verified,
@@ -510,8 +571,8 @@ fn check_artifact(a: &Artifact, read: &mut ReadArtifact<'_>, out: &mut Vec<Findi
         value: None,
         valid: false,
     };
-    let raw = match read(&a.path) {
-        Ok(Some(b)) => b,
+    let obtained = match obtain(a) {
+        Ok(Some(f)) => f,
         Ok(None) => {
             if a.required {
                 c.status = Status::MissingEvidence;
@@ -547,7 +608,12 @@ fn check_artifact(a: &Artifact, read: &mut ReadArtifact<'_>, out: &mut Vec<Findi
     };
     c.present = true;
     // Strict read first: a duplicate key (or any profile violation) stops here, before a digest.
-    let digest = match artifact_digest(a.kind, &raw) {
+    let (digest, raw) = match obtained {
+        Obtained::Bytes(raw) => (artifact_digest(a.kind, &raw), raw),
+        Obtained::FileDigest(d) => (Ok(d), Vec::new()),
+        Obtained::TooLarge(len) => (Err(json::too_large(len, Limits::RECORD)), Vec::new()),
+    };
+    let digest = match digest {
         Ok(d) => d,
         Err(e) => {
             c.status = Status::InvalidEvidence;

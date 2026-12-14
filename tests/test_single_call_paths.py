@@ -38,6 +38,32 @@ def test_native_dumps_of_a_plain_tree_parses_back_to_the_same_value(value: Any) 
     assert text.isascii()
 
 
+def _escaped(s: str) -> str:
+    """The string form ``dumps_plain`` has always written: short escapes for ``"``, ``\\``,
+    newline, carriage return and tab; ``\\u00XX`` for other control characters and DEL."""
+    short = {'"': '\\"', "\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+    out = []
+    for c in s:
+        if c in short:
+            out.append(short[c])
+        elif ord(c) < 0x20 or ord(c) == 0x7F:
+            out.append(f"\\u{ord(c):04x}")
+        else:
+            out.append(c)
+    return '"' + "".join(out) + '"'
+
+
+@settings(max_examples=500, deadline=None)
+@given(st.lists(ascii_text, min_size=1, max_size=4))
+def test_native_dumps_writes_strings_byte_for_byte_as_before(parts: list[str]) -> None:
+    value = {p: p for p in parts}
+    expected = "{" + ",".join(f"{_escaped(k)}:{_escaped(v)}" for k, v in value.items()) + "}"
+    assert _native.dumps_plain(value) == expected
+    assert _native.dumps_plain(["", '"\\\x00\x1f\x7f a\tb']) == (
+        '["","\\"\\\\\\u0000\\u001f\\u007f a\\tb"]'
+    )
+
+
 @pytest.mark.parametrize(
     "value",
     [

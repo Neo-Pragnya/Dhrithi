@@ -8,9 +8,44 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
 
 ## [Unreleased]
 
+## [0.1.1] — 2026-12-14
+
+### Added
+
+- `provenance::file_digest` and `FILE_CHUNK_BYTES` (64 KiB) in the core: the SHA-256 of a reader, read one
+  chunk at a time.
+- The wheels workflow installs every wheel on its own platform before upload and runs the floor-version smoke
+  test and the vendored conformance vectors there. The macOS x86_64 wheel runs on x86_64 interpreters through
+  Rosetta 2, and the Linux aarch64 wheel runs on an arm64 runner. A wheel that does not import fails the
+  workflow, so nothing is published.
+
+### Changed
+
+- One `assess_coverage` call hands its report from the core to Python as tuples instead of JSON text that
+  Python parsed again. The cached bundle's contract is no longer copied on each call. Reports and errors are
+  unchanged. `make bench` measures 12.58 → 7.24 µs on the 1-rule fixture (0.40x → 0.68x of the reference)
+  and 3,978.6 → 2,661.8 µs on the 1000-rule bundle (0.49x → 0.74x). A single call is still slower than the
+  reference.
+- `dhrithi conformance-adapter` treats a malformed request as an input error. The exit status is 2 and the body
+  is the CLI's error shape, `{"error": {"code", "message", "issues"}}`. Before, it exited 1 and wrote
+  `{"error": {"code", "message"}}`. This covers standard input that is not UTF-8 or not JSON at all
+  (`invalid_json`), a request that is not an object (`invalid_request`, formerly `unknown_operation`), and a
+  request with no `input` (`invalid_request`). An `operation` that is not a string is now `unknown_operation`
+  with exit 2; before, it was `invalid_request` with exit 1. An unknown operation still exits 2, and its body
+  now also carries `issues: []`. Invalid input inside a well-formed request still exits 1 with the old body,
+  and so does JSON whose values break the profile (a float, a duplicate key).
+- The wheels workflow passes the same `--remap-path-prefix` flags as the local `wheel` target, and it fails if
+  the native module names the runner's cargo home or checkout.
+
 ### Fixed
 
-- README links into the repository are absolute, so they resolve on the PyPI project page.
+- `verify` no longer reads a `file` artifact whole into memory: it hashes it 64 KiB at a time. A JSON artifact
+  larger than the 1 MiB record bound is refused from its size, with the same `input_too_large` finding, without
+  being read. Reports are byte-identical.
+- `conformance-adapter` no longer exits with a traceback (a bare `UnicodeDecodeError`) when standard input is
+  not UTF-8 and the interpreter decodes standard input strictly. It reads bytes and reports `invalid_json`.
+- README links into the repository are absolute, so they resolve on the PyPI project page (PR #9, merged after
+  the 0.1.0 tag).
 
 ## [0.1.0] — 2026-12-13
 
