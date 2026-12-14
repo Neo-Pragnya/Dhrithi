@@ -164,15 +164,7 @@ pub fn parse(text: &str) -> Result<Value> {
 /// Parse `text` strictly under `limits`.
 pub fn parse_with(text: &str, limits: Limits) -> Result<Value> {
     if text.len() > limits.max_bytes {
-        return Err(Error::at(
-            Code::InputTooLarge,
-            "$",
-            format!(
-                "document is {} bytes; the bound is {}",
-                text.len(),
-                limits.max_bytes
-            ),
-        ));
+        return Err(too_large(text.len() as u64, limits));
     }
     let mut p = Parser {
         b: text.as_bytes(),
@@ -827,15 +819,7 @@ impl Canon<'_> {
 /// `out` is cleared first.
 pub fn canonicalize_into(text: &[u8], limits: Limits, out: &mut Vec<u8>) -> Result<()> {
     if text.len() > limits.max_bytes {
-        return Err(Error::at(
-            Code::InputTooLarge,
-            "$",
-            format!(
-                "document is {} bytes; the bound is {}",
-                text.len(),
-                limits.max_bytes
-            ),
-        ));
+        return Err(too_large(text.len() as u64, limits));
     }
     if let Err(e) = std::str::from_utf8(text) {
         return Err(Error::at(
@@ -1031,11 +1015,24 @@ pub fn canonical_bytes(v: &Value) -> Result<Vec<u8>> {
     canonical_string(v).map(String::into_bytes)
 }
 
+/// The `input_too_large` error for a document of `len` bytes under `limits`.
+pub(crate) fn too_large(len: u64, limits: Limits) -> Error {
+    Error::at(
+        Code::InputTooLarge,
+        "$",
+        format!("document is {len} bytes; the bound is {}", limits.max_bytes),
+    )
+}
+
 /// Lowercase hex SHA-256 of `bytes`.
 pub fn sha256_hex(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
+}
+
+/// Lowercase hex of a finished digest.
+pub(crate) fn hex(digest: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let digest = Sha256::digest(bytes);
-    let mut s = String::with_capacity(64);
+    let mut s = String::with_capacity(2 * digest.len());
     for b in digest {
         s.push(char::from(HEX[usize::from(b >> 4)]));
         s.push(char::from(HEX[usize::from(b & 0x0f)]));
