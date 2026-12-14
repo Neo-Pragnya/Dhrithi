@@ -1,0 +1,153 @@
+{
+  "id": "first-run",
+  "title": "Install and first run",
+  "subtitle": "Five real commands on the synthetic fixture files in examples/data",
+  "rows": 20,
+  "files": {
+    "requirements.json": "examples/data/requirements.json",
+    "receipt.json": "examples/data/receipt.json"
+  },
+  "steps": [
+    {
+      "title": "Check the install",
+      "text": "The command line prints the package version."
+    },
+    {
+      "title": "Compile",
+      "text": "A requirement set becomes a contract bundle with a SHA-256 digest."
+    },
+    {
+      "title": "Digest",
+      "text": "The same digest, from the bundle's canonical bytes."
+    },
+    {
+      "title": "Validate",
+      "text": "The bundle is a valid dhrithi.contract/1 record: exit 0."
+    },
+    {
+      "title": "Coverage",
+      "text": "The receipt claims every rule of this bundle: supported."
+    }
+  ],
+  "session": [
+    {
+      "cmd": "dhrithi --version",
+      "step": 0,
+      "output": [
+        "dhrithi 0.1.0"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi compile requirements.json --release guide-r7 --out contract.json",
+      "step": 1,
+      "output": [
+        "{",
+        "  \"bundle\": {",
+        "    \"release_id\": \"guide-r7\",",
+        "    \"rules\": [",
+        "      {",
+        "        \"enforcement_point\": \"before_dispatch\",",
+        "        \"limit_inclusive\": 3,",
+        "        \"operation\": \"retrieve\",",
+        "        \"required_mode\": \"enforce\",",
+        "        \"rule_id\": \"retrieval-attempt-ceiling\",",
+        "        \"scope\": \"root_run\",",
+        "        \"source_id\": \"GUIDE-17@r7\",",
+        "        \"unit\": \"reserved_attempts\"",
+        "      }",
+        "    ],",
+        "    \"schema\": \"dhrithi.contract/1\",",
+        "    \"subject\": \"guide-agent\"",
+        "  },",
+        "  \"bundle_sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\"",
+        "}"
+      ],
+      "exit": 0,
+      "keep": [
+        [
+          18,
+          19
+        ]
+      ]
+    },
+    {
+      "cmd": "dhrithi digest contract.json",
+      "step": 2,
+      "keep": [
+        [
+          2,
+          3
+        ]
+      ],
+      "output": [
+        "{",
+        "  \"canonical\": \"{\\\"release_id\\\":\\\"guide-r7\\\",\\\"rules\\\":[{\\\"enforcement_point\\\":\\\"before_dispatch\\\",\\\"limit_inclusive\\\":3,\\\"operation\\\":\\\"retrieve\\\",\\\"required_mode\\\":\\\"enforce\\\",\\\"rule_id\\\":\\\"retrieval-attempt-ceiling\\\",\\\"scope\\\":\\\"root_run\\\",\\\"source_id\\\":\\\"GUIDE-17@r7\\\",\\\"unit\\\":\\\"reserved_attempts\\\"}],\\\"schema\\\":\\\"dhrithi.contract/1\\\",\\\"subject\\\":\\\"guide-agent\\\"}\",",
+        "  \"sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\"",
+        "}"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi validate contract.json",
+      "step": 3,
+      "show_exit": true,
+      "output": [
+        "{",
+        "  \"issues\": [],",
+        "  \"kind\": \"contract\",",
+        "  \"schema\": \"dhrithi.contract/1\",",
+        "  \"valid\": true",
+        "}"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi coverage --bundle contract.json --receipt receipt.json --deployment guide-canary-01",
+      "step": 4,
+      "show_exit": true,
+      "output": [
+        "{",
+        "  \"bundle_sha256\": \"259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7\",",
+        "  \"deployment_id\": \"guide-canary-01\",",
+        "  \"evidence\": {",
+        "    \"complete\": \"not_assessed\",",
+        "    \"exercised\": \"not_assessed\",",
+        "    \"supported\": \"claimed_by_receipt\"",
+        "  },",
+        "  \"observational\": {",
+        "    \"covered\": 0,",
+        "    \"total\": 1",
+        "  },",
+        "  \"preventive\": {",
+        "    \"covered\": 1,",
+        "    \"total\": 1",
+        "  },",
+        "  \"reasons\": [],",
+        "  \"rules\": [",
+        "    {",
+        "      \"assessment\": \"supported\",",
+        "      \"exercised\": null,",
+        "      \"mismatches\": [],",
+        "      \"rule_id\": \"retrieval-attempt-ceiling\",",
+        "      \"source_id\": \"GUIDE-17@r7\"",
+        "    }",
+        "  ],",
+        "  \"status\": \"supported\",",
+        "  \"unmatched_events\": null",
+        "}"
+      ],
+      "exit": 0,
+      "keep": [
+        [
+          12,
+          16
+        ],
+        [
+          26,
+          27
+        ]
+      ]
+    }
+  ]
+}

@@ -7,9 +7,9 @@
     "node": ">=22.22.0"
   },
   "scripts": {
-    "dev": "astro dev",
+    "dev": "node scripts/sync-assets.mjs && astro dev",
     "check": "astro check",
-    "build": "astro check && astro build",
+    "build": "node scripts/sync-assets.mjs && astro check && astro build",
     "preview": "astro preview"
   },
   "dependencies": {

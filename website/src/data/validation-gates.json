@@ -1,0 +1,445 @@
+{
+  "kind": "stepper",
+  "title": "A contract through the validation gates",
+  "intro": "Pick a document and step through the gates in the order Dhrithi checks them. A refused document stops at the first gate it fails and gets that gate's reason code.",
+  "source": "Recorded with dhrithi 0.1.0 (dhrithi.validate and dhrithi.canonicalize_bytes) by scripts/docs_figures/explain_contracts.py. Synthetic documents built from examples/data/requirements.json.",
+  "rowsLabel": [
+    "Gate",
+    "Result"
+  ],
+  "scenarios": [
+    {
+      "id": "valid",
+      "label": "A valid contract",
+      "summary": "The bundle compiled from examples/data/requirements.json, unchanged.",
+      "input": "{\n  \"release_id\": \"guide-r7\",\n  \"rules\": [\n    {\n      \"enforcement_point\": \"before_dispatch\",\n      \"limit_inclusive\": 3,\n      \"operation\": \"retrieve\",\n      \"required_mode\": \"enforce\",\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"scope\": \"root_run\",\n      \"source_id\": \"GUIDE-17@r7\",\n      \"unit\": \"reserved_attempts\"\n    }\n  ],\n  \"schema\": \"dhrithi.contract/1\",\n  \"subject\": \"guide-agent\"\n}",
+      "inputLabel": "valid.json",
+      "steps": [
+        {
+          "title": "Strict read",
+          "text": "The text is read under the wire profile: one value, no duplicate keys, integers only, ASCII only.",
+          "rows": [
+            {
+              "label": "Strict read",
+              "value": "passed",
+              "tone": "focus"
+            },
+            {
+              "label": "Schema major",
+              "value": "waiting",
+              "tone": "wait"
+            },
+            {
+              "label": "Closed schema",
+              "value": "waiting",
+              "tone": "wait"
+            },
+            {
+              "label": "Canonical bytes",
+              "value": "waiting",
+              "tone": "wait"
+            },
+            {
+              "label": "Digest",
+              "value": "waiting",
+              "tone": "wait"
+            }
+          ]
+        },
+        {
+          "title": "Schema major",
+          "text": "The schema field names the record kind and its major version. Only major 1 is read.",
+          "rows": [
+            {
+              "label": "Strict read",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Schema major",
+              "value": "passed",
+              "tone": "focus"
+            },
+            {
+              "label": "Closed schema",
+              "value": "waiting",
+              "tone": "wait"
+            },
+            {
+              "label": "Canonical bytes",
+              "value": "waiting",
+              "tone": "wait"
+            },
+            {
+              "label": "Digest",
+              "value": "waiting",
+              "tone": "wait"
+            }
+          ]
+        },
+        {
+          "title": "Closed schema",
+          "text": "Every required field is present, no field is unknown, and each value has the right type and range.",
+          "rows": [
+            {
+              "label": "Strict read",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Schema major",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Closed schema",
+              "value": "passed",
+              "tone": "focus"
+            },
+            {
+              "label": "Canonical bytes",
+              "value": "waiting",
+              "tone": "wait"
+            },
+            {
+              "label": "Digest",
+              "value": "waiting",
+              "tone": "wait"
+            }
+          ]
+        },
+        {
+          "title": "Canonical bytes",
+          "text": "Keys sorted, no whitespace, ASCII escapes: one spelling for one document.",
+          "rows": [
+            {
+              "label": "Strict read",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Schema major",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Closed schema",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Canonical bytes",
+              "value": "written",
+              "tone": "focus",
+              "note": "{\"release_id\":\"guide-r7\",\"rules\":[{\"enforcement_point\":\"before_dispatch\",\"limit_inclusive\":3,\"operation\":\"retrieve\",\"required_mode\":\"enforce\",\"rule_id\":\"retrieval-attempt-ceiling\",\"scope\":\"root_run\",\"source_id\":\"GUIDE-17@r7\",\"unit\":\"reserved_attempts\"}],\"schema\":\"dhrithi.contract/1\",\"subject\":\"guide-agent\"}"
+            },
+            {
+              "label": "Digest",
+              "value": "waiting",
+              "tone": "wait"
+            }
+          ]
+        },
+        {
+          "title": "Digest",
+          "text": "The SHA-256 of the canonical bytes, written as 64 lowercase hex characters. The report says valid: true, kind contract.",
+          "rows": [
+            {
+              "label": "Strict read",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Schema major",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Closed schema",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Canonical bytes",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Digest",
+              "value": "computed",
+              "tone": "focus",
+              "note": "259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7"
+            }
+          ],
+          "output": "{\n  \"issues\": [],\n  \"kind\": \"contract\",\n  \"schema\": \"dhrithi.contract/1\",\n  \"valid\": true\n}",
+          "outputLabel": "dhrithi.validate(...) report, as dhrithi validate prints it"
+        }
+      ]
+    },
+    {
+      "id": "unknown-field",
+      "label": "An unknown field",
+      "summary": "The same bundle with one extra field, \"owner\". The schema is closed.",
+      "input": "{\n  \"owner\": \"team-a\",\n  \"release_id\": \"guide-r7\",\n  \"rules\": [\n    {\n      \"enforcement_point\": \"before_dispatch\",\n      \"limit_inclusive\": 3,\n      \"operation\": \"retrieve\",\n      \"required_mode\": \"enforce\",\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"scope\": \"root_run\",\n      \"source_id\": \"GUIDE-17@r7\",\n      \"unit\": \"reserved_attempts\"\n    }\n  ],\n  \"schema\": \"dhrithi.contract/1\",\n  \"subject\": \"guide-agent\"\n}",
+      "inputLabel": "unknown-field.json",
+      "steps": [
+        {
+          "title": "Strict read",
+          "text": "The text is read under the wire profile: one value, no duplicate keys, integers only, ASCII only.",
+          "rows": [
+            {
+              "label": "Strict read",
+              "value": "passed",
+              "tone": "focus"
+            },
+            {
+              "label": "Schema major",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Closed schema",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Canonical bytes",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Digest",
+              "value": "not reached",
+              "tone": "wait"
+            }
+          ]
+        },
+        {
+          "title": "Schema major",
+          "text": "The schema field names the record kind and its major version. Only major 1 is read.",
+          "rows": [
+            {
+              "label": "Strict read",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Schema major",
+              "value": "passed",
+              "tone": "focus"
+            },
+            {
+              "label": "Closed schema",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Canonical bytes",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Digest",
+              "value": "not reached",
+              "tone": "wait"
+            }
+          ]
+        },
+        {
+          "title": "Closed schema",
+          "text": "Every required field is present, no field is unknown, and each value has the right type and range. This document stops here with unknown_field; later gates never run.",
+          "rows": [
+            {
+              "label": "Strict read",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Schema major",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Closed schema",
+              "value": "unknown_field",
+              "tone": "fail",
+              "note": "$.owner: field \"owner\" is not part of the closed schema"
+            },
+            {
+              "label": "Canonical bytes",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Digest",
+              "value": "not reached",
+              "tone": "wait"
+            }
+          ],
+          "output": "{\n  \"issues\": [\n    {\n      \"code\": \"unknown_field\",\n      \"message\": \"field \\\"owner\\\" is not part of the closed schema\",\n      \"path\": \"$.owner\"\n    }\n  ],\n  \"kind\": \"contract\",\n  \"schema\": \"dhrithi.contract/1\",\n  \"valid\": false\n}",
+          "outputLabel": "dhrithi.validate(...) report, as dhrithi validate prints it"
+        }
+      ]
+    },
+    {
+      "id": "future-major",
+      "label": "A newer major version",
+      "summary": "The same bundle claiming schema dhrithi.contract/2, which this reader does not read.",
+      "input": "{\n  \"release_id\": \"guide-r7\",\n  \"rules\": [\n    {\n      \"enforcement_point\": \"before_dispatch\",\n      \"limit_inclusive\": 3,\n      \"operation\": \"retrieve\",\n      \"required_mode\": \"enforce\",\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"scope\": \"root_run\",\n      \"source_id\": \"GUIDE-17@r7\",\n      \"unit\": \"reserved_attempts\"\n    }\n  ],\n  \"schema\": \"dhrithi.contract/2\",\n  \"subject\": \"guide-agent\"\n}",
+      "inputLabel": "future-major.json",
+      "steps": [
+        {
+          "title": "Strict read",
+          "text": "The text is read under the wire profile: one value, no duplicate keys, integers only, ASCII only.",
+          "rows": [
+            {
+              "label": "Strict read",
+              "value": "passed",
+              "tone": "focus"
+            },
+            {
+              "label": "Schema major",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Closed schema",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Canonical bytes",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Digest",
+              "value": "not reached",
+              "tone": "wait"
+            }
+          ]
+        },
+        {
+          "title": "Schema major",
+          "text": "The schema field names the record kind and its major version. Only major 1 is read. This document stops here with unsupported_major; later gates never run.",
+          "rows": [
+            {
+              "label": "Strict read",
+              "value": "passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Schema major",
+              "value": "unsupported_major",
+              "tone": "fail",
+              "note": "$.schema: schema \"dhrithi.contract/2\"; this reader supports \"dhrithi.contract/1\" only"
+            },
+            {
+              "label": "Closed schema",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Canonical bytes",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Digest",
+              "value": "not reached",
+              "tone": "wait"
+            }
+          ],
+          "output": "{\n  \"issues\": [\n    {\n      \"code\": \"unsupported_major\",\n      \"message\": \"schema \\\"dhrithi.contract/2\\\"; this reader supports \\\"dhrithi.contract/1\\\" only\",\n      \"path\": \"$.schema\"\n    }\n  ],\n  \"kind\": \"contract\",\n  \"schema\": \"dhrithi.contract/1\",\n  \"valid\": false\n}",
+          "outputLabel": "dhrithi.validate(...) report, as dhrithi validate prints it"
+        }
+      ]
+    },
+    {
+      "id": "duplicate-key",
+      "label": "A repeated key",
+      "summary": "The same text with release_id written twice. Which one is meant? Dhrithi does not guess.",
+      "input": "{\n  \"release_id\": \"guide-r7\",\n  \"release_id\": \"guide-r8\",\n  \"rules\": [\n    {\n      \"enforcement_point\": \"before_dispatch\",\n      \"limit_inclusive\": 3,\n      \"operation\": \"retrieve\",\n      \"required_mode\": \"enforce\",\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"scope\": \"root_run\",\n      \"source_id\": \"GUIDE-17@r7\",\n      \"unit\": \"reserved_attempts\"\n    }\n  ],\n  \"schema\": \"dhrithi.contract/1\",\n  \"subject\": \"guide-agent\"\n}",
+      "inputLabel": "duplicate-key.json",
+      "steps": [
+        {
+          "title": "Strict read",
+          "text": "The text is read under the wire profile: one value, no duplicate keys, integers only, ASCII only. This document stops here with duplicate_key; later gates never run.",
+          "rows": [
+            {
+              "label": "Strict read",
+              "value": "duplicate_key",
+              "tone": "fail",
+              "note": "$.release_id: duplicate key \"release_id\" (byte 46)"
+            },
+            {
+              "label": "Schema major",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Closed schema",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Canonical bytes",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Digest",
+              "value": "not reached",
+              "tone": "wait"
+            }
+          ],
+          "output": "{\n  \"issues\": [\n    {\n      \"code\": \"duplicate_key\",\n      \"message\": \"duplicate key \\\"release_id\\\" (byte 46)\",\n      \"path\": \"$.release_id\"\n    }\n  ],\n  \"kind\": null,\n  \"schema\": null,\n  \"valid\": false\n}",
+          "outputLabel": "dhrithi.validate(...) report, as dhrithi validate prints it"
+        }
+      ]
+    },
+    {
+      "id": "float",
+      "label": "A number with a fraction",
+      "summary": "The same text with limit_inclusive written as 3.0. Only integers are on the wire.",
+      "input": "{\n  \"release_id\": \"guide-r7\",\n  \"rules\": [\n    {\n      \"enforcement_point\": \"before_dispatch\",\n      \"limit_inclusive\": 3.0,\n      \"operation\": \"retrieve\",\n      \"required_mode\": \"enforce\",\n      \"rule_id\": \"retrieval-attempt-ceiling\",\n      \"scope\": \"root_run\",\n      \"source_id\": \"GUIDE-17@r7\",\n      \"unit\": \"reserved_attempts\"\n    }\n  ],\n  \"schema\": \"dhrithi.contract/1\",\n  \"subject\": \"guide-agent\"\n}",
+      "inputLabel": "float.json",
+      "steps": [
+        {
+          "title": "Strict read",
+          "text": "The text is read under the wire profile: one value, no duplicate keys, integers only, ASCII only. This document stops here with float_not_allowed; later gates never run.",
+          "rows": [
+            {
+              "label": "Strict read",
+              "value": "float_not_allowed",
+              "tone": "fail",
+              "note": "$.rules[0].limit_inclusive: numbers with a fraction or exponent are outside the wire profile (byte 120)"
+            },
+            {
+              "label": "Schema major",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Closed schema",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Canonical bytes",
+              "value": "not reached",
+              "tone": "wait"
+            },
+            {
+              "label": "Digest",
+              "value": "not reached",
+              "tone": "wait"
+            }
+          ],
+          "output": "{\n  \"issues\": [\n    {\n      \"code\": \"float_not_allowed\",\n      \"message\": \"numbers with a fraction or exponent are outside the wire profile (byte 120)\",\n      \"path\": \"$.rules[0].limit_inclusive\"\n    }\n  ],\n  \"kind\": null,\n  \"schema\": null,\n  \"valid\": false\n}",
+          "outputLabel": "dhrithi.validate(...) report, as dhrithi validate prints it"
+        }
+      ]
+    }
+  ]
+}
