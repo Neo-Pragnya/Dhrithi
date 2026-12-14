@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate or check every docs figure, walkthrough and explainer data file from real runs of dhrithi.
+"""Regenerate or check every docs figure, walkthrough, explainer data file and generated docs region from real runs.
 
     python scripts/docs_figures/build.py write            # figures, walkthroughs, explainer data (make docs-figures)
     python scripts/docs_figures/build.py check            # regenerate into a temp folder, fail on any difference
@@ -26,9 +26,10 @@ sys.path.insert(0, str(HERE))
 
 import checker  # noqa: E402
 import flows  # noqa: E402
+import sections  # noqa: E402
 from palette import check_palette  # noqa: E402
 from realdata import check_data  # noqa: E402
-from registry import EXPLAINERS, FIGURES  # noqa: E402
+from registry import EXPLAINERS, FIGURES, SECTIONS  # noqa: E402
 
 import examples  # noqa: E402
 
@@ -78,7 +79,7 @@ def _listing(root: Path) -> set[Path]:
 
 
 def check() -> list[str]:
-    problems = check_palette() + check_data()
+    problems = check_palette() + check_data() + sections.process(update=False)[1]
     for _path, spec in flows.load_specs():
         problems.extend(flows.compare(spec))
     with tempfile.TemporaryDirectory(prefix="dhrithi-figures-") as tmp:
@@ -100,15 +101,18 @@ def main(argv: list[str]) -> int:
     load_generators()
     if cmd == "write":
         problems = check_palette() + write_all(REPO)
+        regions, region_problems = sections.process(update=True)
+        problems += region_problems
         print(
             f"figures: {len(FIGURES)}  walkthroughs: {len(flows.load_specs())}  explainer data: {len(EXPLAINERS)}"
+            f"  generated regions: {regions}"
         )
     elif cmd == "check":
         problems = check()
         if not problems:
             print(
                 f"docs figures: {len(FIGURES)} figures, {len(flows.load_specs())} walkthroughs, "
-                f"{len(EXPLAINERS)} explainer data files match fresh runs"
+                f"{len(EXPLAINERS)} explainer data files and {len(SECTIONS)} generated sections match fresh runs"
             )
     elif cmd == "capture":
         wanted = set(argv[1:])
@@ -127,6 +131,7 @@ def main(argv: list[str]) -> int:
         print("figures:", *sorted(FIGURES), sep="\n  ")
         print("walkthroughs:", *(s["id"] for _p, s in flows.load_specs()), sep="\n  ")
         print("explainers:", *sorted(EXPLAINERS), sep="\n  ")
+        print("sections:", *sorted(SECTIONS), sep="\n  ")
         problems = []
     else:
         print(__doc__)

@@ -10,6 +10,10 @@
     def validation_gates() -> dict:
         ...call dhrithi for each scenario, return the recorded runs
 
+    @section("reason-code-entries")      # fills a marked region of a docs/ page with generated Markdown
+    def reason_code_entries() -> str:
+        ...call dhrithi, return Markdown
+
 Generators live in modules named ``fig_*.py``, ``explain_*.py`` or ``ev_*.py`` in this folder; ``build.py``
 imports every such module, so registering is all a new generator needs. Names are unique across modules.
 A name may contain one ``/`` to place the output in a subfolder (``ev/redelivery``).
@@ -26,6 +30,8 @@ ExplainerFn = Callable[[], dict[str, Any]]
 
 FIGURES: dict[str, FigureFn] = {}
 EXPLAINERS: dict[str, ExplainerFn] = {}
+SectionFn = Callable[[], str]
+SECTIONS: dict[str, SectionFn] = {}
 
 _NAME = re.compile(r"^(?:[a-z0-9]+/)?[a-z0-9][a-z0-9-]*$")
 
@@ -56,6 +62,18 @@ def explainer(name: str) -> Callable[[ExplainerFn], ExplainerFn]:
     def deco(fn: ExplainerFn) -> ExplainerFn:
         _check(name, EXPLAINERS)
         EXPLAINERS[name] = fn
+        return fn
+
+    return deco
+
+
+def section(name: str) -> Callable[[SectionFn], SectionFn]:
+    """Register a function returning the Markdown between ``<!-- generated: NAME -->`` and
+    ``<!-- end generated: NAME -->`` in any page under docs/ (see sections.py)."""
+
+    def deco(fn: SectionFn) -> SectionFn:
+        _check(name, SECTIONS)
+        SECTIONS[name] = fn
         return fn
 
     return deco

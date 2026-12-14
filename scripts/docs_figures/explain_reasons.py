@@ -8,11 +8,13 @@ the same real messages.
 from __future__ import annotations
 
 import importlib.util
+import inspect
+import textwrap
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from registry import explainer
+from registry import explainer, section
 from svgkit import expect
 
 import dhrithi
@@ -30,6 +32,14 @@ def load_cases() -> ModuleType:
     return mod
 
 
+def case_body(case: Any) -> str:
+    """The case function's code without its def line and docstring: the minimal input that produces the code."""
+    lines = textwrap.dedent(inspect.getsource(case)).split("\n")[1:]
+    body = textwrap.dedent("\n".join(lines))
+    doc_end = body.index('"""', 3) + 3
+    return body[doc_end:].strip("\n")
+
+
 def catalogue() -> list[dict[str, str]]:
     """One entry per reason code: what triggers it, the real path and message, how it reaches you, the fix."""
     mod = load_cases()
@@ -42,6 +52,7 @@ def catalogue() -> list[dict[str, str]]:
         family = CLASS_FAMILY.get(raised[-1], "") if raised else ""
         out.append(
             {
+                "source": case_body(case),
                 "code": code,
                 "family": family,
                 "surfaced": surfaced,
@@ -76,3 +87,68 @@ def reason_codes() -> dict[str, Any]:
         "filterColumn": 1,
         "codeColumns": [0, 3],
     }
+
+
+FAMILY_TITLE = {
+    "validation": "ValidationError",
+    "compile": "CompileError",
+    "unsupported_version": "UnsupportedVersionError",
+    "store": "StoreError",
+}
+
+
+def _how(e: dict[str, str]) -> str:
+    """How the code reaches a caller, from the example's "surfaced" note."""
+    s = e["surfaced"]
+    if s.startswith("issue in ValidationReport; "):
+        call, _, cls = s.split("; ", 1)[1].partition(" raises ")
+        return (
+            f"an issue in a `dhrithi.validate` report; for the same input `{call}` raises `{cls}`"
+        )
+    if s.startswith("raises "):
+        return f"`{s.split()[1]}` is raised"
+    return s
+
+
+@section("reason-code-entries")
+def reason_code_entries() -> str:
+    """One entry per code for docs/reference/reason-codes.md: trigger, minimal real input, real result, fix."""
+    out = []
+    for e in catalogue():
+        out.append(f"### `{e['code']}`")
+        out.append("")
+        out.append(f"**Triggered by:** {e['trigger']}")
+        out.append("")
+        out.append("```python")
+        out.append(e["source"])
+        out.append("```")
+        out.append("")
+        out.append(f"**Reaches you as:** {_how(e)}. Family `{e['family']}`.")
+        out.append("")
+        if e["path"]:
+            out.append(f"- path: `{e['path']}`")
+        out.append(f"- message: `{e['message']}`")
+        out.append("")
+        out.append(f"**What to do:** {e['fix'][0].upper()}{e['fix'][1:]}")
+        out.append("")
+    return "\n".join(out)
+
+
+@section("troubleshooting-codes")
+def troubleshooting_codes() -> str:
+    """A short entry per code for docs/learn/troubleshooting.md, grouped by exception family."""
+    out = []
+    entries = catalogue()
+    for family, cls in FAMILY_TITLE.items():
+        group = [e for e in entries if e["family"] == family]
+        out.append(f"### {cls} (family `{family}`)")
+        out.append("")
+        for e in group:
+            where = f" at `{e['path']}`" if e["path"] else ""
+            expect("`" not in e["message"], "messages hold no backticks")
+            out.append(f"**`{e['code']}`**{where}: `{e['message']}`")
+            out.append("")
+            out.append(f"{e['trigger']} {e['fix'][0].upper()}{e['fix'][1:]}")
+            out.append(f"([input that produces it](../reference/reason-codes.md#{e['code']}))")
+            out.append("")
+    return "\n".join(out)
