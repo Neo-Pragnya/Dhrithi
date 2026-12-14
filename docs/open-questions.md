@@ -3,7 +3,8 @@
 This page lists the places where the specification left a choice open, what Dhrithi does about each today, and
 what would change it. Each item starts with one plain sentence on what it is about.
 
-Choices 0.1.0 had to make where the specification leaves room. Each open question states what Dhrithi does now
+Choices Dhrithi has made where the specification leaves room, and places where its behaviour may not be what
+was intended. Each open question states what Dhrithi does now
 and what would change it; the decided ones follow at the end. None of the open ones changes a reason code; a
 different answer would add codes or fields. Deciding §2 added `store_scope_mode_mismatch`.
 
@@ -132,6 +133,38 @@ acceptance cases covers this input. The application page
 whether `verify` should also check identity, and with which code. `receipt_bundle_mismatch` today means "no bundle
 present has the named digest, and a bundle of the same subject and release has another digest", so a new code may
 fit better.
+
+## 21. The size bound of the general-purpose functions
+
+*In plain words:* One record may be at most 1 MiB, but the functions that only read or digest JSON accept up to
+16 MiB. This item asks whether that difference is intended.
+
+**Now**: `validate`, record imports and each coverage input refuse a document over 1 MiB (1,048,576 bytes) with
+`input_too_large`. `loads_strict`, `canonical_bytes`, `content_digest`, `canonicalize_bytes` and `digest_bytes`
+accept a document up to 16 MiB, the bound of one batch. Smallest input: `dhrithi.loads_strict(b" " * (2 * 1024 *
+1024) + b"{}")` returns `{}`. The [wire profile](reference/wire-profile.md) states both bounds. **Open**: whether
+the general-purpose functions should apply the record bound, or whether two bounds are the intended design.
+
+## 22. The `schema` field of a report for a newer major
+
+*In plain words:* When `validate` refuses a record because it names a newer major version, the report's `schema`
+field shows the version the reader supports, not the one in the record.
+
+**Now**: `dhrithi.validate({"schema": "dhrithi.contract/2"})` returns `kind='contract'`,
+`schema='dhrithi.contract/1'` and one `unsupported_major` issue whose message names both versions. The same holds
+for receipts and decisions. The [Python API](reference/python-api.md) states it. **Open**: whether `schema` should
+echo the record's own value (`dhrithi.contract/2`) so a caller can see what arrived without parsing the message.
+
+## 23. The `io_error` body has no `issues`
+
+*In plain words:* Every error the command line prints has an `issues` list, except the one for a file it cannot
+read.
+
+**Now**: `dhrithi validate no-such-file.json` exits 2 and prints `{"error": {"code": "io_error", "message": …}}`
+with no `issues` key. Every other error body, including `conformance-adapter`'s since 0.1.1, is
+`{"error": {"code", "message", "issues"}}`. The [CLI reference](reference/cli.md#errors) shows the real output.
+**Open**: whether `io_error` should carry `issues: []` like the rest. Adding the key would change the command's
+output, so it waits for a release that may do that.
 
 ## Decided in 0.1.0
 

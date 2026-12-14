@@ -26,7 +26,8 @@ Every Dhrithi record is JSON with these extra rules, enforced by the strict read
 
 The 1 MiB bound is the bound of a **record**: what `validate` checks, what an import accepts, and each input to
 coverage. The general-purpose functions `loads_strict`, `canonical_bytes`, `content_digest`, `canonicalize_bytes`
-and `digest_bytes` read a JSON document up to 16 MiB, the same bound as one batch.
+and `digest_bytes` read a JSON document up to 16 MiB, the same bound as one batch
+([open question 21](../open-questions.md#21-the-size-bound-of-the-general-purpose-functions)).
 
 **Canonical bytes**: keys sorted, no whitespace, ASCII escapes (the same bytes as Python's
 `json.dumps(obj, ensure_ascii=True, sort_keys=True, separators=(",", ":"))`). The **content digest** is the
@@ -84,4 +85,5 @@ runtime can say honestly what it does.
 
 The schema major is read first. A record whose `schema` names another major (for example
 `dhrithi.receipt/2`) is refused with a single `unsupported_major` issue. Readers of a later major will decide
-how to read v1; v1 readers never guess at a later one.
+how to read v1; v1 readers never guess at a later one. The report's `schema` field then holds the version this
+reader supports (`dhrithi.receipt/1`), not the one the record names; the issue's message names both.

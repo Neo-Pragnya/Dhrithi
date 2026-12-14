@@ -16,7 +16,9 @@ validate(record: Document, kind: str | None = None) -> ValidationReport
 
 `validate` never raises for an invalid record; it returns
 `ValidationReport(valid, kind, schema, issues, codes)`. `kind` is `"contract"`, `"receipt"` or `"decision"`, or
-inferred from `schema`.
+inferred from `schema`. `schema` is the version this reader checks against, not always the one the record names:
+for a record refused with `unsupported_major` (for example `dhrithi.contract/2`) it is `dhrithi.contract/1`, and
+the issue's message names both ([open question 22](../open-questions.md#22-the-schema-field-of-a-report-for-a-newer-major)).
 
 ## Compiling and targets
 

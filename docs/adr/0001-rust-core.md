@@ -6,7 +6,7 @@
 > identical everywhere. The cost was measured and stated: in 0.1.0, one call from Python was slower than the
 > pure-Python reference functions. The original decision follows unchanged; the note below says what is true now.
 
-> **Status since 0.1.1 (2026-12-13).** The decision stands. Two things have changed since it was written:
+> **Status since 0.1.1 (released 2026-12-14).** The decision stands. Two things have changed since it was written:
 >
 > - The bytes and batch entry points cross into Rust once per call or per batch, and they are faster than the
 >   reference: for example 7.0x for bytes to a validated digest in a batch, 35.5x for decision validation in a batch,
