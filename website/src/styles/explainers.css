@@ -252,6 +252,7 @@ svg.dfx {
 
 .explainer-rows th,
 .explainer-rows td {
+  overflow-wrap: anywhere;
   padding: 0.35rem 0.5rem;
   border-bottom: 1px solid var(--line);
   text-align: left;
