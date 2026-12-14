@@ -2,7 +2,8 @@
 
 Everything is importable from `dhrithi`. Functions take a *document* (a `Mapping`, JSON text as `str`, UTF-8 JSON
 as `bytes`, or an object with `to_json()`), return frozen dataclasses, and raise a subclass of `DhrithiError` on
-invalid input. Enumerations are `StrEnum`s whose values are the wire strings.
+invalid input. Enumerations are `StrEnum`s whose values are the wire strings. A `tuple` inside a document is written as
+a JSON array, with the same bytes as the equivalent list.
 
 ## Records and digests
 

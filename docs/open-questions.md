@@ -48,8 +48,9 @@ Upper bounds only. **Open**: lower bounds and equality, which the v1 contract pr
 ## 9. Non-UTF-8 deliveries in a batch import
 
 **Now**: `record_events` takes bytes, so a delivery that is not UTF-8 is logged as an `invalid_json` rejection and
-reported in its slot. `record_event` takes text, so such a delivery never reaches the store there. **Open**:
-whether the single-event path should also take bytes and log the same rejection.
+reported in its slot. `record_event` also accepts bytes, but decodes them before the native call, so such a
+delivery raises `invalid_json` there and no rejection is logged. **Open**: whether the single-event path should
+log the same rejection.
 
 ## 10. Replay before fencing
 

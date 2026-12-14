@@ -55,7 +55,9 @@ The other four states stay distinct from each other and from a measured zero.
 An exact ratio is written as
 `{"numerator": 2, "denominator": 100, "reduced": "1/50", "decimal": "0.02"}`:
 
-- `numerator` and `denominator` are kept as measured.
+- `numerator` and `denominator` are kept as measured. A counter delta, numerator or denominator beyond
+  2^53 − 1 is written as `null`, because the profile has no larger integers (see
+  [schemas](schemas.md), "Out-of-range values").
 - `reduced` is the fraction in lowest terms.
 - `decimal` is the exact terminating decimal, or `null` when the decimal does not terminate.
 
