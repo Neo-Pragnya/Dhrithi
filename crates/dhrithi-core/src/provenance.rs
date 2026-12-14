@@ -420,7 +420,7 @@ pub fn verify_path(path: &Path) -> Result<Report> {
             ),
         )
     })?;
-    Ok(verify_fetched(&m, &mut |a| fetch_inside(&root, a)))
+    Ok(verify_obtained(&m, &mut |a| obtain_inside(&root, a)))
 }
 
 /// Bytes read at a time when hashing a `file` artifact from disk.
@@ -444,8 +444,8 @@ pub fn file_digest(reader: &mut dyn std::io::Read) -> std::io::Result<String> {
     Ok(json::hex(&hasher.finalize()))
 }
 
-/// What the verifier got for one artifact.
-enum Fetched {
+/// What the verifier obtained for one artifact.
+enum Obtained {
     /// The whole content.
     Bytes(Vec<u8>),
     /// A `file` artifact hashed while it was read ([`file_digest`]); its bytes are not kept.
@@ -454,27 +454,27 @@ enum Fetched {
     TooLarge(u64),
 }
 
-/// A fetcher of one artifact: `Ok(None)` when absent, `Err` when unreadable.
-type Fetch<'a> = dyn FnMut(&Artifact) -> std::result::Result<Option<Fetched>, String> + 'a;
+/// A source of one artifact: `Ok(None)` when absent, `Err` when unreadable.
+type Obtain<'a> = dyn FnMut(&Artifact) -> std::result::Result<Option<Obtained>, String> + 'a;
 
 /// [`read_inside`]'s checks, then: a `file` artifact is hashed in chunks; a JSON artifact over the
 /// record bound is refused without being read (the strict reader would refuse it with the same
 /// error); any other JSON artifact is read whole, as the strict reader needs.
-fn fetch_inside(root: &Path, a: &Artifact) -> std::result::Result<Option<Fetched>, String> {
+fn obtain_inside(root: &Path, a: &Artifact) -> std::result::Result<Option<Obtained>, String> {
     let Some((real, len)) = resolve_inside(root, &a.path)? else {
         return Ok(None);
     };
     if a.kind == ArtifactKind::File {
         let mut f = std::fs::File::open(&real).map_err(|e| e.to_string())?;
         return file_digest(&mut f)
-            .map(|d| Some(Fetched::FileDigest(d)))
+            .map(|d| Some(Obtained::FileDigest(d)))
             .map_err(|e| e.to_string());
     }
     if len > Limits::RECORD.max_bytes as u64 {
-        return Ok(Some(Fetched::TooLarge(len)));
+        return Ok(Some(Obtained::TooLarge(len)));
     }
     std::fs::read(&real)
-        .map(|b| Some(Fetched::Bytes(b)))
+        .map(|b| Some(Obtained::Bytes(b)))
         .map_err(|e| e.to_string())
 }
 
@@ -506,15 +506,15 @@ pub type ReadArtifact<'a> = dyn FnMut(&str) -> std::result::Result<Option<Vec<u8
 
 /// Verify a validated manifest, reading artifacts through `read`.
 pub fn verify(m: &Manifest, read: &mut ReadArtifact<'_>) -> Report {
-    verify_fetched(m, &mut |a| read(&a.path).map(|b| b.map(Fetched::Bytes)))
+    verify_obtained(m, &mut |a| read(&a.path).map(|b| b.map(Obtained::Bytes)))
 }
 
-fn verify_fetched(m: &Manifest, fetch: &mut Fetch<'_>) -> Report {
+fn verify_obtained(m: &Manifest, obtain: &mut Obtain<'_>) -> Report {
     let mut findings = Vec::new();
     let mut checked: Vec<Checked> = m
         .artifacts
         .iter()
-        .map(|a| check_artifact(a, fetch, &mut findings))
+        .map(|a| check_artifact(a, obtain, &mut findings))
         .collect();
     let by_name: BTreeMap<String, usize> = checked
         .iter()
@@ -562,7 +562,7 @@ fn identity(a: &Artifact) -> Value {
     ])
 }
 
-fn check_artifact(a: &Artifact, fetch: &mut Fetch<'_>, out: &mut Vec<Finding>) -> Checked {
+fn check_artifact(a: &Artifact, obtain: &mut Obtain<'_>, out: &mut Vec<Finding>) -> Checked {
     let mut c = Checked {
         artifact: a.clone(),
         status: Status::Verified,
@@ -571,7 +571,7 @@ fn check_artifact(a: &Artifact, fetch: &mut Fetch<'_>, out: &mut Vec<Finding>) -
         value: None,
         valid: false,
     };
-    let fetched = match fetch(a) {
+    let obtained = match obtain(a) {
         Ok(Some(f)) => f,
         Ok(None) => {
             if a.required {
@@ -608,10 +608,10 @@ fn check_artifact(a: &Artifact, fetch: &mut Fetch<'_>, out: &mut Vec<Finding>) -
     };
     c.present = true;
     // Strict read first: a duplicate key (or any profile violation) stops here, before a digest.
-    let (digest, raw) = match fetched {
-        Fetched::Bytes(raw) => (artifact_digest(a.kind, &raw), raw),
-        Fetched::FileDigest(d) => (Ok(d), Vec::new()),
-        Fetched::TooLarge(len) => (Err(json::too_large(len, Limits::RECORD)), Vec::new()),
+    let (digest, raw) = match obtained {
+        Obtained::Bytes(raw) => (artifact_digest(a.kind, &raw), raw),
+        Obtained::FileDigest(d) => (Ok(d), Vec::new()),
+        Obtained::TooLarge(len) => (Err(json::too_large(len, Limits::RECORD)), Vec::new()),
     };
     let digest = match digest {
         Ok(d) => d,
