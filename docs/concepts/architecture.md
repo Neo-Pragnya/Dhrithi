@@ -1,4 +1,20 @@
+---
+title: "Architecture"
+description: "How Dhrithi is built: a Rust core that holds every rule, a thin Python layer, and the order every operation checks its input in."
+---
+
 # Architecture
+
+Dhrithi is one Rust library that holds every rule, wrapped by a thin Python package. Python turns your values into
+JSON text, the Rust core reads that text strictly, decides, and hands back a result, and Python turns the result
+into typed objects or a typed exception. No rule is implemented twice, so the command line, the Python API and the
+conformance adapter always give the same answers. This page shows the parts, follows one call through them, and
+then describes the order of checks, the import path and the evidence store in detail.
+[ADR 0001](../adr/0001-rust-core.md) records why the core is in Rust.
+
+![The map of the package: records, contracts, coverage and decisions in the first row; evidence store, budget ledger, proving it later, and signals and cases in the second](../assets/figures/package-map.svg)
+
+## The layers
 
 ```
 python/dhrithi        typed API, CLI, conformance adapter        (no rules)
@@ -6,17 +22,55 @@ python/dhrithi        typed API, CLI, conformance adapter        (no rules)
 crates/dhrithi-python PyO3 abi3 extension  dhrithi._native        (no rules)
         │
 crates/dhrithi-core   every rule, #![forbid(unsafe_code)]
-  json.rs       strict reader, canonical form, digest
-  wire.rs       closed v1 validators for contract, receipt, decision
-  compile.rs    requirement set → bundle; target compatibility
-  coverage.rs   receipt against bundle (identity, then rules)
-  admission.rs  inclusive admission boundary
-  verdict.rs    hard-gate aggregation
-  import.rs     record_event: parse → validate → scope → join → store
-  store/        EvidenceStore trait; memory.rs, sqlite.rs
-  api.rs        JSON-in, JSON-out entry points used by every binding
-  error.rs      Code (stable reason codes), Issue, Error
 ```
+
+### The core, module by module
+
+| Module | Holds |
+| --- | --- |
+| `json.rs` | The wire profile: strict reader, canonical serializer, content digest |
+| `wire.rs` | Closed validators for `dhrithi.contract/1`, `dhrithi.receipt/1` and `dhrithi.decision/1` |
+| `compile.rs` | Requirement set → contract bundle; target compatibility |
+| `coverage.rs` | A receipt against a bundle: schema major, shape, identity, then rules |
+| `admission.rs` | The inclusive admission boundary |
+| `verdict.rs` | Hard-gate verdict aggregation |
+| `import.rs` | `record_event`: parse → validate → scope → join → store |
+| `store/` | The `EvidenceStore` trait; `memory.rs`, `sqlite.rs`, and the ledger rows in `ledger.rs` |
+| `budget.rs` | The root-run budget ledger: reservation before dispatch, replay, fencing, settlement |
+| `provenance.rs` | The evidence manifest, the offline verifier and semantic diffs of bundles |
+| `obs.rs`, `slo.rs`, `bind.rs`, `regress.rs`, `signals.rs` | Observation windows, SLO evaluation, capability binding, regression cases, and their shared helpers |
+| `batch.rs`, `parallel.rs` | Bytes-in and batch entry points; the one thread-pool policy |
+| `api.rs`, `signals_api.rs` | JSON-text entry points used by every binding |
+| `error.rs` | `Code` (the stable reason codes), `Issue`, `Error` |
+
+### The Python package
+
+| Module | Holds |
+| --- | --- |
+| `api.py`, `batch.py`, `budget.py`, `provenance.py`, `obs.py`, `slo.py`, `bind.py`, `regress.py` | The public functions: convert arguments, call the core, build typed results |
+| `types.py` | Frozen dataclasses and string enums that mirror the core's results |
+| `errors.py` | `DhrithiError` and its four families |
+| `_bridge.py` | Python values ↔ JSON text and result envelopes. No domain rule: even the profile checks happen in the Rust reader |
+| `cli.py`, `cli_ledger.py`, `cli_signals.py` | The `dhrithi` command |
+| `conformance.py` | The conformance adapter: one request on standard input, one answer on standard output |
+| `_schema.py`, `schemas/` | The shipped JSON Schema files |
+
+## One call, end to end
+
+`dhrithi.assess_coverage(bundle, receipt, "guide-canary-01")`:
+
+1. `api.py` turns each argument into JSON text. A mapping is serialized; bytes are decoded as UTF-8; a `str` is
+   taken as JSON text. A key that is not a string is refused here, because `json.dumps` would silently turn it
+   into one.
+2. The native module receives the text and releases the GIL.
+3. The core reads both documents with the strict reader, then runs the coverage order: schema major, shape,
+   identity, rules.
+4. The core returns an envelope: either a result or an error with its code and issues. (From 0.1.1, a single
+   `assess_coverage` call receives its report as Python tuples instead of JSON text; the report is the same.)
+5. `_bridge.py` turns a result into a `CoverageReport` and an error into the matching `DhrithiError` subclass.
+
+The command line runs the same function and prints the result as JSON. Because every binding goes through the
+same entry points in `api.rs`, there is nothing for the bindings to disagree on.
 
 ## Order of checks
 
