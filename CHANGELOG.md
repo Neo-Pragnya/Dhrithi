@@ -59,6 +59,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
   the 0.1.0 tag).
 - `build_manifest` no longer digests a file outside `root` through a symbolic link, and no longer blocks on a
   named pipe (see Changed). Its docstring said nothing outside `root` was opened; that is now true.
+- The `record_event` docstring said the store keeps the reason code and raw digest of every invalid event. An
+  event that never becomes JSON text (`bytes` that are not UTF-8, a `str` with a lone surrogate, a mapping that
+  cannot be serialized) raises without a log entry, and the docstring now says so. Behaviour is unchanged
+  (open question 9).
 
 ## [0.1.0] — 2026-12-13
 
