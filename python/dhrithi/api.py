@@ -310,8 +310,17 @@ def record_event(
     """Validate and import one decision event: ``accepted``, ``duplicate`` or ``conflict``.
 
     A duplicate (same key, same canonical digest) returns the original receipt. A conflict keeps
-    the first payload and writes an attributable conflict record. An invalid event raises (and the
-    store keeps its reason code and raw digest). With ``bundle``, the event must also join to it.
+    the first payload and writes an attributable conflict record. With ``bundle``, the event must
+    also join to it.
+
+    An invalid event raises. When the strict reader or the validator refuses it (bad JSON text, a
+    profile violation such as a float or a duplicate key, an invalid field, an event outside the
+    store's scope, an event that does not join ``bundle``), the store also logs a rejection with the
+    reason code and raw digest. An event that cannot be turned into JSON text at all raises
+    *without* a log entry: ``bytes`` that are not UTF-8 or a ``str`` holding a lone surrogate
+    (``invalid_json``), and a mapping that cannot be serialized (``invalid_type``,
+    ``nesting_too_deep``). An invalid ``bundle`` also raises without a log entry.
+    :func:`dhrithi.record_events` does log a non-UTF-8 delivery (see open question 9).
     """
     b = "" if bundle is None else to_text(bundle)
     # Lean native return (a tuple instead of a JSON envelope); same outcome and errors.

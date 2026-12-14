@@ -391,6 +391,37 @@ fn artifact_digest(py: Python<'_>, kind: &str, data: &[u8]) -> String {
     })
 }
 
+/// Identity digests of `(kind, relative path)` entries under `root`, read as the verifier reads
+/// them (`provenance::digests_under`): `{"sha256": [...]}` envelope, in entry order.
+#[pyfunction]
+fn provenance_digests(py: Python<'_>, root: PathBuf, entries: Vec<(String, String)>) -> String {
+    py.detach(|| {
+        let r = entries
+            .iter()
+            .enumerate()
+            .map(|(i, (kind, path))| {
+                provenance::ArtifactKind::from_name(kind)
+                    .map(|k| (k, path.as_str()))
+                    .ok_or_else(|| {
+                        Error::at(
+                            dhrithi_core::error::Code::InvalidRequest,
+                            format!("$.artifacts[{i}].kind"),
+                            format!("unknown artifact kind {kind:?}"),
+                        )
+                    })
+            })
+            .collect::<Result<Vec<_>, Error>>()
+            .and_then(|e| provenance::digests_under(&root, &e))
+            .map(|d| {
+                json::obj([(
+                    "sha256",
+                    json::Value::Array(d.into_iter().map(Into::into).collect()),
+                )])
+            });
+        api::envelope(r)
+    })
+}
+
 /// Semantic diff of two bundles, optionally against a migration record: envelope.
 #[pyfunction]
 #[pyo3(signature = (old, new, migration=None))]
@@ -418,6 +449,7 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(provenance_verify, m)?)?;
     m.add_function(wrap_pyfunction!(provenance_manifest, m)?)?;
     m.add_function(wrap_pyfunction!(artifact_digest, m)?)?;
+    m.add_function(wrap_pyfunction!(provenance_digests, m)?)?;
     m.add_function(wrap_pyfunction!(semantic_diff, m)?)?;
     Ok(())
 }

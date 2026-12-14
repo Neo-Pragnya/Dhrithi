@@ -45,7 +45,8 @@ Events are prepared (read, validated, canonicalized) in parallel for batches of 
 order.
 
 One difference from calling `record_event` in a loop: a delivery that is not UTF-8 is logged as an `invalid_json`
-rejection, because the batch takes bytes. `record_event` takes text, so such a delivery never reaches it. See
+rejection, because the batch takes bytes. `record_event` also accepts bytes, but decodes them before the native
+call, so such a delivery raises `invalid_json` there and no rejection is logged. See
 [Open questions](../open-questions.md) §9.
 
 ## Durability
