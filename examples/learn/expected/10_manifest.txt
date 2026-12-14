@@ -1,0 +1,9 @@
+bundle    contract_bundle     259b66771e8aa8cc...
+receipt   capability_receipt  059d9659d976d796...
+decision  decision_event      62ae4535db6b5e40...
+verify: verified | joins: 1 | findings: 0
+after the edit: integrity_conflict
+  finding: digest_mismatch | receipt
+after removing the decision: integrity_conflict
+  finding: digest_mismatch | receipt
+  finding: artifact_missing | decision

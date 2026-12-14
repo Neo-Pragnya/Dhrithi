@@ -1,0 +1,12 @@
+validate_many: True contract () 259b66771e8a
+validate_many: True receipt () 059d9659d976
+validate_many: False None ('duplicate_key',) 
+assess_coverage_many: ['supported', 'identity_mismatch']
+record_events: ('accepted', 'duplicate', 'conflict', 'rejected')
+counts: {'accepted': 1, 'duplicate': 1, 'conflict': 1, 'rejected': 1}
+negative result, no exception: identity_mismatch
+exception: ValidationError missing_field | issues: 6
+   missing_field $.receipt.producer
+   missing_field $.receipt.deployment_id
+   missing_field $.receipt.subject
+size 1048623 -> ('input_too_large',)

@@ -1,0 +1,6 @@
+first delivery:  accepted
+same again:      duplicate | same receipt: True
+changed payload: conflict
+events stored:   1
+conflicts kept:  1
+first payload kept: True

@@ -1,0 +1,6 @@
+attempt 1: admitted  used 0 -> 1 of 3
+attempt 2: admitted  used 1 -> 2 of 3
+attempt 3: admitted  used 2 -> 3 of 3
+attempt 4: rejected  used 3 -> 3 of 3
+attempt 2 again: replay | new_reservation: False | used: 3
+decision events: ['admit_before_dispatch', 'admit_before_dispatch', 'admit_before_dispatch', 'reject_before_dispatch']
