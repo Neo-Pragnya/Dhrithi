@@ -1,0 +1,74 @@
+{
+  "id": "ev-manifest-verify",
+  "title": "Build a manifest, verify, tamper, verify again",
+  "subtitle": "Real output; the synthetic audit folder from examples/evidence",
+  "rows": 20,
+  "files": {
+    "audit": "examples/evidence/audit",
+    "write_manifest.py": "examples/evidence/write_manifest.py"
+  },
+  "steps": [
+    {
+      "title": "Write the manifest",
+      "text": "Every file in the folder, listed with its SHA-256."
+    },
+    {
+      "title": "Verify",
+      "text": "Every digest and every join holds: verified, exit 0."
+    },
+    {
+      "title": "Tamper",
+      "text": "One line of the plain-text report is changed."
+    },
+    {
+      "title": "Verify again",
+      "text": "digest_mismatch: an integrity conflict, exit 1."
+    }
+  ],
+  "session": [
+    {
+      "cmd": "python write_manifest.py --write audit",
+      "step": 0,
+      "output": [
+        "wrote audit/manifest.json with 4 artifacts"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi verify audit > v.json; echo \"exit $?\"; tail -3 v.json",
+      "step": 1,
+      "output": [
+        "exit 0",
+        "  \"manifest_id\": \"audit-guide-r7\",",
+        "  \"status\": \"verified\"",
+        "}"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "echo 'guide-r7 gate: all good' > audit/reports/gate.txt",
+      "step": 2,
+      "output": [],
+      "exit": 0
+    },
+    {
+      "cmd": "dhrithi verify audit > v.json; echo \"exit $?\"",
+      "step": 3,
+      "output": [
+        "exit 1"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": "grep '\"code\"' v.json; tail -3 v.json",
+      "step": 3,
+      "output": [
+        "      \"code\": \"digest_mismatch\",",
+        "  \"manifest_id\": \"audit-guide-r7\",",
+        "  \"status\": \"integrity_conflict\"",
+        "}"
+      ],
+      "exit": 0
+    }
+  ]
+}
