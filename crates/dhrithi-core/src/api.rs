@@ -59,15 +59,17 @@ pub fn canonical(text: &str) -> String {
 /// Validate a v1 record. `kind` is `contract`, `receipt`, `decision` or empty (infer from `schema`).
 /// Invalid input is a report (`valid: false`), not an error.
 pub fn validate(text: &str, kind: &str) -> String {
-    let report = |kind: Option<wire::Kind>, issues: Vec<crate::error::Issue>| {
-        let e = Error::from_issues("", issues);
-        obj([
-            ("valid", e.issues.is_empty().into()),
-            ("kind", kind.map(wire::Kind::name).into()),
-            ("schema", kind.map(wire::Kind::schema).into()),
-            ("issues", issues_value(&e)),
-        ])
-    };
+    let report =
+        |record: Option<&Value>, kind: Option<wire::Kind>, issues: Vec<crate::error::Issue>| {
+            let schema = wire::report_schema(record, kind, &issues);
+            let e = Error::from_issues("", issues);
+            obj([
+                ("valid", e.issues.is_empty().into()),
+                ("kind", kind.map(wire::Kind::name).into()),
+                ("schema", schema.as_deref().into()),
+                ("issues", issues_value(&e)),
+            ])
+        };
     let wanted = if kind.is_empty() {
         None
     } else {
@@ -83,10 +85,11 @@ pub fn validate(text: &str, kind: &str) -> String {
         }
     };
     envelope(Ok(match json::parse_with(text, Limits::RECORD) {
-        Err(e) => report(wanted, e.issues),
+        Err(e) => report(None, wanted, e.issues),
         Ok(v) => match wanted.or_else(|| wire::Kind::infer(&v)) {
-            Some(k) => report(Some(k), wire::validate(&v, k)),
+            Some(k) => report(Some(&v), Some(k), wire::validate(&v, k)),
             None => report(
+                Some(&v),
                 None,
                 vec![
                     wire::check_major(&v, "dhrithi.<contract|receipt|decision>/1", "$")

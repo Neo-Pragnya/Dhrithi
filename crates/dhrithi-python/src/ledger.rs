@@ -66,7 +66,13 @@ fn canonical_text<'py>(
     canonical_bytes(py, text.as_bytes())
 }
 
-type CheckedTuple = (bool, Option<&'static str>, Option<String>, Option<String>);
+type CheckedTuple = (
+    bool,
+    Option<&'static str>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
 
 fn checked_tuple(c: batch::Checked) -> CheckedTuple {
     let issues = if c.issues.is_empty() {
@@ -74,10 +80,11 @@ fn checked_tuple(c: batch::Checked) -> CheckedTuple {
     } else {
         Some(json::to_string(&batch::issues_value(&c.issues)))
     };
-    (c.valid, c.kind.map(Kind::name), c.sha256, issues)
+    let schema = c.schema.map(std::borrow::Cow::into_owned);
+    (c.valid, c.kind.map(Kind::name), c.sha256, issues, schema)
 }
 
-/// Validate one record given as bytes: `((valid, kind, sha256, issues_json), None)` or
+/// Validate one record given as bytes: `((valid, kind, sha256, issues_json, schema), None)` or
 /// `(None, error envelope)` for a bad `kind` argument. `digest` false skips the digest.
 #[pyfunction]
 #[pyo3(signature = (data, kind, digest=true))]
@@ -98,7 +105,8 @@ fn check_bytes(
     }
 }
 
-/// Validate many records: a list of `(valid, kind, sha256, issues_json)`, or an error envelope.
+/// Validate many records: a list of `(valid, kind, sha256, issues_json, schema)`, or an error
+/// envelope.
 #[pyfunction]
 fn check_many(
     py: Python<'_>,

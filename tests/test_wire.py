@@ -264,3 +264,50 @@ def test_vendored_vectors_match_the_specification_when_available() -> None:
         schema = f"dhrithi-{name}-v1.schema.json"
         spec_schema = (vault / "schemas" / schema).read_bytes()
         assert spec_schema == (REPO / "python" / "dhrithi" / "schemas" / schema).read_bytes()
+
+
+@pytest.mark.parametrize("kind", ["contract", "receipt", "decision"])
+def test_validate_report_schema_echoes_the_record_for_a_newer_major(kind: str) -> None:
+    """Open question 22, decided in 0.1.2: when ``validate`` refuses a record for a newer major,
+    the report's ``schema`` is the record's own value, and the supported version stays in the
+    ``unsupported_major`` issue's message. Before 0.1.2 ``schema`` was the supported version. Every
+    validating entry point (``validate``, ``validate_bytes``, ``validate_many`` and
+    ``RecordCheck.report``) gives the same report."""
+    record = dict(wire(kind), schema=f"dhrithi.{kind}/2")
+    report = dhrithi.validate(record)
+    assert (report.valid, report.kind, report.schema) == (False, kind, f"dhrithi.{kind}/2")
+    assert [(i.code, i.path, i.message) for i in report.issues] == [
+        (
+            "unsupported_major",
+            "$.schema",
+            f'schema "dhrithi.{kind}/2"; this reader supports "dhrithi.{kind}/1" only',
+        )
+    ]
+    raw = json.dumps(record).encode()
+    check = dhrithi.validate_bytes(raw)
+    assert check.schema == f"dhrithi.{kind}/2"
+    assert check.report() == report
+    (many,) = dhrithi.validate_many([raw])
+    assert many.schema == f"dhrithi.{kind}/2" and many.report() == report
+    assert dhrithi.validate(raw) == report
+    assert dhrithi.validate(json.dumps(record)) == report
+
+
+def test_validate_report_schema_for_other_refusals_is_unchanged() -> None:
+    """Only a refusal because of the record's ``schema`` value echoes it. A valid record, a record
+    with other issues, a missing ``schema`` and an unknown record kind report what they did
+    before: the supported version, or null when no kind is known."""
+    assert dhrithi.validate(wire("contract")).schema == "dhrithi.contract/1"
+    bad = dict(wire("receipt"), deployment_id="")
+    assert dhrithi.validate(bad).schema == "dhrithi.receipt/1"
+    missing = {k: v for k, v in wire("decision").items() if k != "schema"}
+    report = dhrithi.validate(missing, kind="decision")
+    assert (report.schema, report.codes) == ("dhrithi.decision/1", ("unsupported_major",))
+    assert dhrithi.validate({"schema": "other.thing/1"}).schema is None
+    # An explicit kind and a record naming another schema: the record's value is what arrived.
+    other = dhrithi.validate(wire("receipt"), kind="contract")
+    assert (other.kind, other.schema, other.codes) == (
+        "contract",
+        "dhrithi.receipt/1",
+        ("unsupported_major",),
+    )

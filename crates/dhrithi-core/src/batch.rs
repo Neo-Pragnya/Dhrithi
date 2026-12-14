@@ -36,6 +36,9 @@ pub struct Checked {
     pub valid: bool,
     /// The record kind validated against (given, or inferred from `schema`).
     pub kind: Option<Kind>,
+    /// The schema the report shows ([`wire::report_schema`]): the record's own value when it was
+    /// refused because of it, else the schema of `kind`; `None` without a kind.
+    pub schema: Option<std::borrow::Cow<'static, str>>,
     /// Canonical digest of the record when it passed the strict reader (valid or not).
     pub sha256: Option<String>,
     /// Every issue found (empty when valid), as [`crate::api::validate`] reports them.
@@ -64,6 +67,7 @@ pub fn check_with(text: &[u8], kind: Option<Kind>, digest: bool) -> Checked {
             return Checked {
                 valid: false,
                 kind,
+                schema: wire::report_schema(None, kind, &e.issues),
                 sha256: None,
                 issues: e.issues,
             }
@@ -86,6 +90,7 @@ pub fn check_with(text: &[u8], kind: Option<Kind>, digest: bool) -> Checked {
     Checked {
         valid: issues.is_empty(),
         kind,
+        schema: wire::report_schema(Some(&v), kind, &issues),
         sha256,
         issues,
     }
