@@ -36,8 +36,15 @@ def check_data() -> list[str]:
 
     bundle = dhrithi.compile_contract(load("requirements.json"), "guide-r7").bundle
     want = json.dumps(bundle, indent=2, sort_keys=True) + "\n"
+    problems = []
     if text("contract.json") != want:
-        return [
-            "examples/data/contract.json differs from compiling examples/data/requirements.json"
-        ]
-    return []
+        problems.append("examples/data/contract.json differs from compiling requirements.json")
+    pairs = (
+        ("requirements.json", "receipt.json"),
+        ("requirements-three-rules.json", "receipt-partial.json"),
+    )
+    for req, receipt in pairs:
+        digest = dhrithi.compile_contract(load(req), "guide-r7").bundle_sha256
+        if load(receipt)["bundle_sha256"] != digest:
+            problems.append(f"examples/data/{receipt} does not name the bundle compiled from {req}")
+    return problems

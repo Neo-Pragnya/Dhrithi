@@ -17,7 +17,7 @@ You need Python 3.11 or newer. Dhrithi has no other dependencies: the wheel carr
 python3 -m venv .venv
 source .venv/bin/activate          # on Windows: .venv\Scripts\activate
 pip install dhrithi
-dhrithi --version                  # prints: dhrithi 0.1.0
+dhrithi --version                  # prints "dhrithi" and the installed version
 ```
 
 The package gives you two things: the `dhrithi` command and the `dhrithi` Python module. Both call the same core,

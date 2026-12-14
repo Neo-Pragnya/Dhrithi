@@ -1,0 +1,293 @@
+{
+  "kind": "finder",
+  "title": "Reason-code finder",
+  "intro": "Type a code, a word from a message, or a field name, or pick a family. Every row was produced by a real call: the message column is what Dhrithi said about the input in the trigger column.",
+  "source": "Recorded with dhrithi 0.1.0 from examples/reason_codes.py (39 codes) by scripts/docs_figures/explain_reasons.py.",
+  "columns": [
+    "Code",
+    "Family",
+    "Triggered by",
+    "Real path and message",
+    "What to do"
+  ],
+  "rows": [
+    [
+      "invalid_json",
+      "validation",
+      "The text is not JSON (here: a trailing comma).",
+      "$  expected a string key (byte 32)",
+      "produce the record with a JSON library instead of by hand; check for trailing commas, NaN and control characters."
+    ],
+    [
+      "duplicate_key",
+      "validation",
+      "An object repeats a key, so the reader cannot know which value is meant.",
+      "$.schema  duplicate key \"schema\" (byte 43)",
+      "write each key once. Many JSON libraries silently keep the last value; Dhrithi refuses instead."
+    ],
+    [
+      "float_not_allowed",
+      "validation",
+      "A number has a fraction or an exponent (here: 3.0).",
+      "$.rules[0].limit_inclusive  numbers with a fraction or exponent are outside the wire profile (byte 97)",
+      "send whole numbers as integers (3, not 3.0 or 3e0). Counts and limits are always integers."
+    ],
+    [
+      "non_ascii_string",
+      "validation",
+      "A string holds a character outside ASCII (here: an accented letter in the subject).",
+      "$.subject  character outside ASCII (byte 325)",
+      "use ASCII identifiers. Escaping the character as \\u00e9 does not help: escaped non-ASCII is refused too."
+    ],
+    [
+      "unsafe_integer",
+      "validation",
+      "An integer is outside +/- 9,007,199,254,740,991 (2^53 - 1), where other languages lose precision.",
+      "$.rules[0].limit_inclusive  integer magnitude above 9007199254740991 (byte 91)",
+      "keep counts and limits within the safe-integer range."
+    ],
+    [
+      "input_too_large",
+      "validation",
+      "The record is larger than 1 MiB (here: 1 MiB of spaces before a small object).",
+      "$  document is 1048578 bytes; the bound is 1048576",
+      "records are small by design; split the data or send a digest of the large part instead."
+    ],
+    [
+      "nesting_too_deep",
+      "validation",
+      "Arrays and objects are nested more than 32 levels deep (here: 33 arrays).",
+      "$[0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0]  nesting deeper than 32 (byte 32)",
+      "flatten the structure; no Dhrithi record needs more than a few levels."
+    ],
+    [
+      "unsupported_major",
+      "unsupported_version",
+      "The schema field names a major version this reader does not read (here: dhrithi.contract/2).",
+      "$.schema  schema \"dhrithi.contract/2\"; this reader supports \"dhrithi.contract/1\" only",
+      "send a v1 record, or upgrade to a Dhrithi that reads the newer major. A v1 reader never guesses."
+    ],
+    [
+      "not_an_object",
+      "validation",
+      "A record, or an item that must be an object, is something else (here: a rule that is a number).",
+      "$.rules[0]  expected an object, found integer",
+      "each record and each rule, claim or check is a JSON object."
+    ],
+    [
+      "missing_field",
+      "validation",
+      "A required field is absent (here: subject).",
+      "$.subject  required field \"subject\" is missing",
+      "add the field; the schema reference lists every required field per record."
+    ],
+    [
+      "unknown_field",
+      "validation",
+      "A field is not part of the closed schema (here: owner).",
+      "$.owner  field \"owner\" is not part of the closed schema",
+      "remove the field. The schemas are closed so that a typo or an unexpected field is never ignored."
+    ],
+    [
+      "invalid_type",
+      "validation",
+      "A value has the wrong JSON type (here: the limit as a string).",
+      "$.rules[0].limit_inclusive  expected an integer, found string",
+      "send the type the schema names: \"3\" is a string, 3 is an integer."
+    ],
+    [
+      "invalid_identifier",
+      "validation",
+      "An identifier has characters outside A-Z a-z 0-9 @ . _ / - or does not start with a letter or digit (here: a space).",
+      "$.rules[0].rule_id  identifier must match ^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$",
+      "use identifiers like retrieval-attempt-ceiling, at most 128 characters."
+    ],
+    [
+      "invalid_digest",
+      "validation",
+      "A digest is not 64 lowercase hex characters (here: upper case).",
+      "$.bundle_sha256  digest must be 64 lowercase hexadecimal characters",
+      "write SHA-256 digests in lowercase hex, exactly as dhrithi digest prints them."
+    ],
+    [
+      "invalid_value",
+      "validation",
+      "A value is outside the field's allowed constants (here: required_mode observe in a v1 contract).",
+      "$.rules[0].required_mode  \"observe\" is not one of [\"enforce\"]",
+      "use one of the allowed values; a v1 contract requires enforce before_dispatch on reserved_attempts per root_run."
+    ],
+    [
+      "out_of_range",
+      "validation",
+      "An integer is outside the field's range (here: a negative limit).",
+      "$.rules[0].limit_inclusive  -1 is outside [0, 9007199254740991]",
+      "limits and current counts are 0 or more; a requested increment is 1 or more."
+    ],
+    [
+      "invalid_time",
+      "validation",
+      "A time is not a calendar-valid UTC instant in whole seconds ending in Z (here: 30 February).",
+      "$.time  time must be a calendar-valid UTC instant YYYY-MM-DDTHH:MM:SSZ",
+      "write times as YYYY-MM-DDTHH:MM:SSZ in UTC; offsets such as +02:00 and fractions of a second are refused."
+    ],
+    [
+      "empty_array",
+      "validation",
+      "An array that needs at least one item is empty (here: a bundle with no rules).",
+      "$.rules  at least one item is required",
+      "a bundle needs at least one rule and a receipt at least one claim."
+    ],
+    [
+      "duplicate_rule_id",
+      "validation",
+      "Two rules (or claims, or checks) share an identifier.",
+      "$.rules[1].rule_id  rule_id \"retrieval-attempt-ceiling\" appears more than once",
+      "give every rule its own rule_id."
+    ],
+    [
+      "action_contradicts_limit",
+      "validation",
+      "A decision's action disagrees with current + requested_increment <= limit_inclusive (here: 3 + 1 against 3, admitted).",
+      "$.action  current 3 + increment 1 against inclusive limit 3 gives reject_before_dispatch, not admit_before_dispatch",
+      "the runtime's decision is wrong, or the numbers it reported are; admit exactly when current + increment <= limit."
+    ],
+    [
+      "unresolved_source",
+      "compile",
+      "An obligation names a source the requirement set does not declare.",
+      "$.requirements.obligations[0].source  source \"GUIDE-18\" is not declared in sources",
+      "add the source with its revision to sources, or correct the obligation's source."
+    ],
+    [
+      "ambiguous_source",
+      "compile",
+      "A source is declared twice with different revisions, so the rule's revision is unclear.",
+      "$.requirements.sources[1].revision  source \"GUIDE-17\" is declared with revisions \"r7\" and \"r6\"",
+      "declare each source once, at the revision the rule comes from."
+    ],
+    [
+      "ambiguous_boundary",
+      "compile",
+      "An obligation's bound does not say whether the limit is inclusive (here: no comparison).",
+      "$.requirements.obligations[0].bound.comparison  the bound does not say whether the limit is inclusive (<=) or exclusive (<)",
+      "write the comparison: <= 3 (at most 3) or < 3 (fewer than 3). Dhrithi never guesses which you meant."
+    ],
+    [
+      "unsupported_comparison",
+      "compile",
+      "A comparison other than <= or < (here: >=, a minimum rather than a ceiling).",
+      "$.requirements.obligations[0].bound.comparison  comparison \">=\" is not <= or <",
+      "v1 contracts express ceilings only; write the rule as an upper bound."
+    ],
+    [
+      "unsatisfiable_bound",
+      "compile",
+      "No count of 0 or more satisfies the bound (here: < 0).",
+      "$.requirements.obligations[0].bound.limit  no non-negative count is below 0",
+      "check the rule; \"fewer than 0 attempts\" cannot be met by any run."
+    ],
+    [
+      "unsupported_unit",
+      "compile",
+      "A unit a v1 contract cannot express (here: completed_calls).",
+      "$.requirements.obligations[0].unit  unit \"completed_calls\" cannot be expressed in dhrithi.contract/1; it supports \"reserved_attempts\"",
+      "v1 contracts count reserved_attempts; a receipt may still claim other units honestly."
+    ],
+    [
+      "unsupported_scope",
+      "compile",
+      "A scope a v1 contract cannot express (here: worker).",
+      "$.requirements.obligations[0].scope  scope \"worker\" cannot be expressed in dhrithi.contract/1; it supports \"root_run\"",
+      "v1 contracts count per root_run, across every worker of the run."
+    ],
+    [
+      "unsupported_enforcement_point",
+      "compile",
+      "An enforcement point a v1 contract cannot express (here: after_dispatch).",
+      "$.requirements.obligations[0].enforcement_point  enforcement_point \"after_dispatch\" cannot be expressed in dhrithi.contract/1; it supports \"before_dispatch\"",
+      "v1 contracts require before_dispatch, the only point where a call can still be stopped."
+    ],
+    [
+      "unsupported_mode",
+      "compile",
+      "A required mode a v1 contract cannot express (here: observe).",
+      "$.requirements.obligations[0].mode  mode \"observe\" cannot be expressed in dhrithi.contract/1; it supports \"enforce\"",
+      "v1 contracts require enforce; observation-only claims show up in coverage as observe_only."
+    ],
+    [
+      "out_of_scope",
+      "store",
+      "An event from another deployment reaches a store pinned to one deployment.",
+      "$.deployment_id  event deployment \"guide-canary-01\" is outside the store scope \"guide-canary-02\"",
+      "import each deployment's events into a store (or handle) pinned to that deployment, or use an unpinned handle."
+    ],
+    [
+      "bundle_join_failed",
+      "validation",
+      "An event does not join to the bundle it is imported against (here: it reports limit 4, the bundle says 3).",
+      "$.event.limit_inclusive  event limit_inclusive \"4\" does not match bundle \"3\"",
+      "the runtime applied a different limit than the contract; import against the bundle it actually ran, or fix the runtime."
+    ],
+    [
+      "store_format_unsupported",
+      "unsupported_version",
+      "The store file was written by a newer store format than this Dhrithi reads (here: format 99).",
+      "$  store format 99 is newer than this build's 4",
+      "open the file with the Dhrithi version that wrote it, or a newer one; an older build never guesses at a newer format."
+    ],
+    [
+      "store_failure",
+      "store",
+      "The embedded store cannot do its work (here: the store path is a folder that does not exist).",
+      "$  sqlite: unable to open database file: no-such-folder/evidence.db",
+      "check the path, the folder's permissions and free disk space; the message says what SQLite reported."
+    ],
+    [
+      "store_scope_mode_mismatch",
+      "store",
+      "A tenant was first written pinned to a deployment and is now opened unpinned (or the reverse).",
+      "$.deployment_id  tenant \"acme\" is used pinned in this store; this handle is unpinned. Open every handle of the tenant with a deployment_id",
+      "open every handle for a tenant the same way it was first used; the message names the recorded mode."
+    ],
+    [
+      "invalid_request",
+      "validation",
+      "A request argument has the wrong shape (here: two receipts but three deployment IDs in a batch call).",
+      "$.deployments  one deployment per receipt",
+      "check the arguments against the API reference; a batch takes one deployment for all, or one per item."
+    ],
+    [
+      "unsupported_budget_unit",
+      "validation",
+      "A reservation names a budget unit that is typed but not supported yet (here: billable_tokens).",
+      "$.unit  budget unit \"billable_tokens\" is typed but not supported in this release; only reserved_attempts can be reserved and settled",
+      "reserve reserved_attempts; the other units are reserved names for later releases."
+    ],
+    [
+      "budget_limit_mismatch",
+      "validation",
+      "A reservation's limit differs from the limit this run's ledger was opened with (here: 3, then 5).",
+      "$.limit_inclusive  the ledger for run \"run-1\" and rule \"retrieval-attempt-ceiling\" has the inclusive limit 3, not 5",
+      "every reservation of one run must carry the same limit_inclusive; a changed limit means a different contract."
+    ],
+    [
+      "duplicate_artifact",
+      "validation",
+      "An evidence manifest lists the same artifact name twice.",
+      "$.artifacts[1].name  artifact name \"bundle\" appears more than once",
+      "give each artifact in a manifest its own name."
+    ],
+    [
+      "unsafe_path",
+      "validation",
+      "A manifest path is absolute or climbs out of the manifest's folder (here: ../secrets.json).",
+      "$.artifacts[0].path  \"../secrets.json\" must be a relative path inside the manifest directory (no '..', no absolute path)",
+      "list files by plain relative paths inside the manifest's folder; nothing outside it is ever read."
+    ]
+  ],
+  "filterColumn": 1,
+  "codeColumns": [
+    0,
+    3
+  ]
+}

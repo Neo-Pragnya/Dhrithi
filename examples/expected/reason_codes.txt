@@ -1,0 +1,157 @@
+invalid_json
+  got:     invalid_json  (issue in ValidationReport; dhrithi.loads_strict raises ValidationError)
+  path:    $
+  message: expected a string key (byte 32)
+duplicate_key
+  got:     duplicate_key  (issue in ValidationReport; dhrithi.loads_strict raises ValidationError)
+  path:    $.schema
+  message: duplicate key "schema" (byte 43)
+float_not_allowed
+  got:     float_not_allowed  (issue in ValidationReport; dhrithi.loads_strict raises ValidationError)
+  path:    $.rules[0].limit_inclusive
+  message: numbers with a fraction or exponent are outside the wire profile (byte 97)
+non_ascii_string
+  got:     non_ascii_string  (issue in ValidationReport; dhrithi.loads_strict raises ValidationError)
+  path:    $.subject
+  message: character outside ASCII (byte 325)
+unsafe_integer
+  got:     unsafe_integer  (issue in ValidationReport; dhrithi.loads_strict raises ValidationError)
+  path:    $.rules[0].limit_inclusive
+  message: integer magnitude above 9007199254740991 (byte 91)
+input_too_large
+  got:     input_too_large  (issue in ValidationReport; dhrithi.record_event raises ValidationError)
+  path:    $
+  message: document is 1048578 bytes; the bound is 1048576
+nesting_too_deep
+  got:     nesting_too_deep  (issue in ValidationReport; dhrithi.loads_strict raises ValidationError)
+  path:    $[0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0]
+  message: nesting deeper than 32 (byte 32)
+unsupported_major
+  got:     unsupported_major  (issue in ValidationReport; dhrithi.record_event raises UnsupportedVersionError)
+  path:    $.schema
+  message: schema "dhrithi.contract/2"; this reader supports "dhrithi.contract/1" only
+not_an_object
+  got:     not_an_object  (issue in ValidationReport; dhrithi.assess_coverage raises ValidationError)
+  path:    $.rules[0]
+  message: expected an object, found integer
+missing_field
+  got:     missing_field  (issue in ValidationReport; dhrithi.assess_coverage raises ValidationError)
+  path:    $.subject
+  message: required field "subject" is missing
+unknown_field
+  got:     unknown_field  (issue in ValidationReport; dhrithi.assess_coverage raises ValidationError)
+  path:    $.owner
+  message: field "owner" is not part of the closed schema
+invalid_type
+  got:     invalid_type  (issue in ValidationReport; dhrithi.assess_coverage raises ValidationError)
+  path:    $.rules[0].limit_inclusive
+  message: expected an integer, found string
+invalid_identifier
+  got:     invalid_identifier  (issue in ValidationReport; dhrithi.assess_coverage raises ValidationError)
+  path:    $.rules[0].rule_id
+  message: identifier must match ^[A-Za-z0-9][A-Za-z0-9@._/-]{0,127}$
+invalid_digest
+  got:     invalid_digest  (issue in ValidationReport; dhrithi.assess_coverage raises ValidationError)
+  path:    $.bundle_sha256
+  message: digest must be 64 lowercase hexadecimal characters
+invalid_value
+  got:     invalid_value  (issue in ValidationReport; dhrithi.assess_coverage raises ValidationError)
+  path:    $.rules[0].required_mode
+  message: "observe" is not one of ["enforce"]
+out_of_range
+  got:     out_of_range  (issue in ValidationReport; dhrithi.assess_coverage raises ValidationError)
+  path:    $.rules[0].limit_inclusive
+  message: -1 is outside [0, 9007199254740991]
+invalid_time
+  got:     invalid_time  (issue in ValidationReport; dhrithi.record_event raises ValidationError)
+  path:    $.time
+  message: time must be a calendar-valid UTC instant YYYY-MM-DDTHH:MM:SSZ
+empty_array
+  got:     empty_array  (issue in ValidationReport; dhrithi.assess_coverage raises ValidationError)
+  path:    $.rules
+  message: at least one item is required
+duplicate_rule_id
+  got:     duplicate_rule_id  (issue in ValidationReport; dhrithi.assess_coverage raises ValidationError)
+  path:    $.rules[1].rule_id
+  message: rule_id "retrieval-attempt-ceiling" appears more than once
+action_contradicts_limit
+  got:     action_contradicts_limit  (issue in ValidationReport; dhrithi.record_event raises ValidationError)
+  path:    $.action
+  message: current 3 + increment 1 against inclusive limit 3 gives reject_before_dispatch, not admit_before_dispatch
+unresolved_source
+  got:     unresolved_source  (raises CompileError)
+  path:    $.requirements.obligations[0].source
+  message: source "GUIDE-18" is not declared in sources
+ambiguous_source
+  got:     ambiguous_source  (raises CompileError)
+  path:    $.requirements.sources[1].revision
+  message: source "GUIDE-17" is declared with revisions "r7" and "r6"
+ambiguous_boundary
+  got:     ambiguous_boundary  (raises CompileError)
+  path:    $.requirements.obligations[0].bound.comparison
+  message: the bound does not say whether the limit is inclusive (<=) or exclusive (<)
+unsupported_comparison
+  got:     unsupported_comparison  (raises CompileError)
+  path:    $.requirements.obligations[0].bound.comparison
+  message: comparison ">=" is not <= or <
+unsatisfiable_bound
+  got:     unsatisfiable_bound  (raises CompileError)
+  path:    $.requirements.obligations[0].bound.limit
+  message: no non-negative count is below 0
+unsupported_unit
+  got:     unsupported_unit  (raises CompileError)
+  path:    $.requirements.obligations[0].unit
+  message: unit "completed_calls" cannot be expressed in dhrithi.contract/1; it supports "reserved_attempts"
+unsupported_scope
+  got:     unsupported_scope  (raises CompileError)
+  path:    $.requirements.obligations[0].scope
+  message: scope "worker" cannot be expressed in dhrithi.contract/1; it supports "root_run"
+unsupported_enforcement_point
+  got:     unsupported_enforcement_point  (raises CompileError)
+  path:    $.requirements.obligations[0].enforcement_point
+  message: enforcement_point "after_dispatch" cannot be expressed in dhrithi.contract/1; it supports "before_dispatch"
+unsupported_mode
+  got:     unsupported_mode  (raises CompileError)
+  path:    $.requirements.obligations[0].mode
+  message: mode "observe" cannot be expressed in dhrithi.contract/1; it supports "enforce"
+out_of_scope
+  got:     out_of_scope  (raises StoreError)
+  path:    $.deployment_id
+  message: event deployment "guide-canary-01" is outside the store scope "guide-canary-02"
+bundle_join_failed
+  got:     bundle_join_failed  (raises ValidationError)
+  path:    $.event.limit_inclusive
+  message: event limit_inclusive "4" does not match bundle "3"
+store_format_unsupported
+  got:     store_format_unsupported  (raises UnsupportedVersionError)
+  path:    $
+  message: store format 99 is newer than this build's 4
+store_failure
+  got:     store_failure  (raises StoreError)
+  path:    $
+  message: sqlite: unable to open database file: no-such-folder/evidence.db
+store_scope_mode_mismatch
+  got:     store_scope_mode_mismatch  (raises StoreError)
+  path:    $.deployment_id
+  message: tenant "acme" is used pinned in this store; this handle is unpinned. Open every handle of the tenant with a deployment_id
+invalid_request
+  got:     invalid_request  (raises ValidationError)
+  path:    $.deployments
+  message: one deployment per receipt
+unsupported_budget_unit
+  got:     unsupported_budget_unit  (raises ValidationError)
+  path:    $.unit
+  message: budget unit "billable_tokens" is typed but not supported in this release; only reserved_attempts can be reserved and settled
+budget_limit_mismatch
+  got:     budget_limit_mismatch  (raises ValidationError)
+  path:    $.limit_inclusive
+  message: the ledger for run "run-1" and rule "retrieval-attempt-ceiling" has the inclusive limit 3, not 5
+duplicate_artifact
+  got:     duplicate_artifact  (raises ValidationError)
+  path:    $.artifacts[1].name
+  message: artifact name "bundle" appears more than once
+unsafe_path
+  got:     unsafe_path  (raises ValidationError)
+  path:    $.artifacts[0].path
+  message: "../secrets.json" must be a relative path inside the manifest directory (no '..', no absolute path)
+39 of 39 reason codes produced
