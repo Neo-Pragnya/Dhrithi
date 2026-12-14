@@ -31,13 +31,13 @@ Every record is strict JSON with a closed schema, shipped as a JSON Schema file,
 every rejection. The core is Rust; the Python package is a thin, typed layer over it, with no runtime
 dependencies.
 
-![Install and first run: dhrithi --version, compile, digest, validate and coverage, each with its real output](https://neo-pragnya.github.io/Dhrithi/docs-assets/flows/first-run.svg)
+![Install and first run: dhrithi --version, compile, digest, validate and coverage, each with its real output](https://raw.githubusercontent.com/Neo-Pragnya/Dhrithi/main/docs/assets/flows/first-run.svg)
 
 *A real session, replayed: check the install, compile a requirement, digest it, validate it, and check a runtime's receipt.*
 
 ## How it works, in one minute
 
-![Three records tied together by one digest: a requirement compiled into a contract bundle, a receipt and a decision event naming that digest](https://neo-pragnya.github.io/Dhrithi/docs-assets/figures/three-records.svg)
+![Three records tied together by one digest: a requirement compiled into a contract bundle, a receipt and a decision event naming that digest](https://raw.githubusercontent.com/Neo-Pragnya/Dhrithi/main/docs/assets/figures/three-records.svg)
 
 1. People write a rule: *at most 3 retrieval attempts per run, stopped before dispatch*. `compile` turns it into a
    **contract bundle**, named by the SHA-256 of its canonical bytes.
@@ -47,7 +47,7 @@ dependencies.
    follows from them (`3 + 1 <= 3` can never be "admitted"), keeps the events, and counts how often each rule was
    exercised.
 
-![Coverage: three rules required, one claimed as required, one only observed, one not claimed; status insufficient_coverage](https://neo-pragnya.github.io/Dhrithi/docs-assets/figures/coverage.svg)
+![Coverage: three rules required, one claimed as required, one only observed, one not claimed; status insufficient_coverage](https://raw.githubusercontent.com/Neo-Pragnya/Dhrithi/main/docs/assets/figures/coverage.svg)
 
 ## Quick start
 
