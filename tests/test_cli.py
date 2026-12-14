@@ -159,3 +159,22 @@ def test_conformance_adapter_subcommand(
     )
     assert main(["conformance-adapter"]) == 0
     assert json.loads(capsys.readouterr().out) == {"status": "pass"}
+
+
+def test_io_error_body_carries_an_empty_issues_list(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """Open question 23, decided in 0.1.2: a file the command line cannot read gives the same
+    error shape as every other error, ``{"error": {"code", "message", "issues"}}``, with
+    ``issues: []``. Before 0.1.2 the body had no ``issues`` key. The exit status stays 2."""
+    missing = tmp_path / "no-such-file.json"
+    for argv in (
+        ["validate", str(missing)],
+        ["digest", str(missing)],
+        ["coverage", "--bundle", str(missing), "--receipt", str(missing), "--deployment", "d"],
+    ):
+        status, body = run(capsys, *argv)
+        assert status == 2, argv
+        assert body["error"]["code"] == "io_error", argv
+        assert sorted(body["error"]) == ["code", "issues", "message"], argv
+        assert body["error"]["issues"] == [], argv
