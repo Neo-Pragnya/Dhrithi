@@ -16,8 +16,16 @@ You need Python 3.11 or newer. Dhrithi has no other dependencies: the wheel carr
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate          # on Windows: .venv\Scripts\activate
-pip install dhrithi
-dhrithi --version                  # prints "dhrithi" and the installed version
+pip install --quiet dhrithi        # --quiet: no progress lines
+```
+
+Check that the command is there. It prints `dhrithi` and the version you installed; when this page was last
+checked, that was:
+
+<!-- console: data -->
+```console
+$ dhrithi --version
+dhrithi 0.1.1
 ```
 
 The package gives you two things: the `dhrithi` command and the `dhrithi` Python module. Both call the same core,
@@ -25,9 +33,12 @@ so they always give the same answers.
 
 ## Get the example files
 
-The examples use three small files from the repository's
+The examples use two small files from the repository's
 [`examples/data/`](../../examples/data/requirements.json) folder. They are a **synthetic fixture**: realistic, but
-made up for the docs. Save them into an empty folder, or clone the repository and work in `examples/data/`.
+made up for the docs. Either clone the repository (`git clone https://github.com/Neo-Pragnya/Dhrithi.git`) and
+work in its `examples/` folder, or copy the layout: make a folder, and inside it a folder named `data` holding the
+two files below. Run the command-line steps from inside `data/`, and the Python script at the end from the folder
+above it.
 
 `requirements.json` is the rule as people wrote it, a **requirement set**:
 
@@ -230,7 +241,7 @@ Every field, top to bottom:
 ## The same thing in Python
 
 This script does steps 1, 3 and 4 in Python. It is
-[`examples/first_run.py`](../../examples/first_run.py), run from the `examples/` folder:
+[`examples/first_run.py`](../../examples/first_run.py), run from the `examples/` folder (or the folder above your `data/`):
 
 <!-- example: first_run.py -->
 ```python

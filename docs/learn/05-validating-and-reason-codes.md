@@ -105,7 +105,8 @@ Every exception is a `DhrithiError` and falls into one of four families:
 | Store | `StoreError` | `out_of_scope`, `store_failure` |
 
 On the command line, an exception becomes exit status `2` and a JSON body `{"error": {"code", "message",
-"issues"}}`. [Lesson 11](11-using-the-command-line.md) shows one.
+"issues"}}`; only `io_error`, for a file that cannot be read, has no `issues`. [Lesson 11](11-using-the-command-line.md)
+shows one.
 
 ## Find any code
 

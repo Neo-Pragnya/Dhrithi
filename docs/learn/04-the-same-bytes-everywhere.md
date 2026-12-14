@@ -25,11 +25,11 @@ JSON lets you write the same data in many ways. These two texts hold the same do
 ```
 
 ```json
-{"limit_inclusive":3,"release_id":"guide-r7"}
+{"limit_inclusive":3,"release_id":"\u0067uide-r7"}
 ```
 
 The keys are in a different order, the spacing differs, and the second writes the letter `g` as the escape
-`g`. A SHA-256 of the raw text would differ for each. So Dhrithi first rewrites a document into its
+`\u0067`. A SHA-256 of the raw text would differ for each. So Dhrithi first rewrites a document into its
 **canonical bytes**, one spelling chosen by fixed rules, and digests those.
 
 ![Two spellings of one document become the same canonical bytes and the same SHA-256; one changed value gives a different digest](../assets/figures/canonical-bytes.svg)

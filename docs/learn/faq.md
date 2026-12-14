@@ -62,8 +62,9 @@ the meaning of a version it does not know.
 
 ### Is it fast?
 
-Batch calls and calls on bytes are faster than the pure-Python reference in the committed benchmarks; a single call
-made from Python objects is slower. [Lesson 12](12-using-it-from-a-service.md#how-fast) has the measured numbers,
+Batch calls are faster than the pure-Python reference in the committed benchmarks, and so are some single calls
+(a digest, one observation window). One coverage call, from bytes or from Python objects, and importing events one
+call at a time from Python objects are slower. [Lesson 12](12-using-it-from-a-service.md#how-fast) has the measured numbers,
 including the slower rows.
 
 ### How do I keep events safely on disk?

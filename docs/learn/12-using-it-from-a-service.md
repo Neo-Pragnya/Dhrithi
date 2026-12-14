@@ -140,6 +140,7 @@ reference first) show where the time goes. From [benchmarks/README.md](../../ben
 | Coverage, batch (per receipt) | 10.76 | 4.28 | 2.5x |
 | In-memory import, batch (per event) | 10.30 | 2.58 | 4.0x |
 | Decision validation, batch | 61.90 | 1.74 | 35.5x |
+| **One coverage call, from bytes** | 10.76 | 11.74 | **0.92x** |
 | **One coverage call, 1-rule fixture, from objects** | 4.89 | 7.24 | **0.68x** |
 | **One coverage call, 1000-rule bundle, from objects** | 1,982.2 | 2,661.8 | **0.74x** |
 | **In-memory import, 10,000 events one call each, from objects** | 57,602 | 91,489 | **0.63x** |

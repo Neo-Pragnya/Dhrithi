@@ -41,7 +41,7 @@ things that two programs can read differently. The strict reader refuses them, e
 | More than 1 MiB in one record | Same | `input_too_large` |
 | Anything that is not exactly one JSON value | Not JSON, or two documents run together | `invalid_json` |
 
-An escape of an ASCII character, such as `g` for `g`, is fine: it is the same text as the plain letter.
+An escape of an ASCII character, such as `\u0067` for `g`, is fine: it is the same text as the plain letter.
 
 ## Rule 2: the schema is closed
 
@@ -96,7 +96,7 @@ for label, text in refused.items():
     except dhrithi.ValidationError as err:
         print(f"{label:28} -> {err.code}")
 
-# An escape of an ASCII character is fine: g is "g".
+# An escape of an ASCII character is fine: \u0067 is "g".
 print("escaped ASCII:", dhrithi.loads_strict('{"name": "\\u0067uide"}'))
 
 # The schema field names the record kind and its major version.
@@ -166,7 +166,7 @@ Reading the output:
 
 - `read:` the strict reader returns a plain Python value, with the object keys sorted.
 - The next eight lines are the refusals from the table above, one per rule of the profile.
-- `escaped ASCII:` the `g` escape became the letter `g`.
+- `escaped ASCII:` the `\u0067` escape became the letter `g`.
 - `as written: valid` the contract with exactly its listed fields passes.
 - `extra field:` adding `owner` gives `unknown_field` at `$.owner`.
 - `missing field:` removing `release_id` gives `missing_field` at `$.release_id`.

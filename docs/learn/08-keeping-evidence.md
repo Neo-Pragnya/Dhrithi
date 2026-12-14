@@ -90,7 +90,8 @@ deployment it is *pinned* to that deployment and refuses events for any other (`
 - Delivery can repeat; the store makes that safe.
 - Same key, same bytes: `duplicate`. Same key, different bytes: `conflict`, with the first payload kept.
 - An invalid event is never stored as an event: `record_event` raises with its reason code, and the store logs
-  the rejection (see `store.rejections()`).
+  the rejection (see `store.rejections()`). Input that never becomes JSON text, such as bytes that are not UTF-8,
+  raises without a log entry ([open question 9](../open-questions.md#9-non-utf-8-deliveries-in-a-batch-import)).
 
 Go deeper: the [Python API](../reference/python-api.md) lists the store's methods, and the
 [batch API](../reference/batch-api.md) imports many events in one transaction.

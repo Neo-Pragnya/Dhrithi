@@ -15,7 +15,8 @@ code with [`examples/reason_codes.py`](../../examples/reason_codes.py).
 
 The input could not be used at all. The output is `{"error": {"code": …, "message": …, "issues": …}}`; look up
 the `code` [below](#by-reason-code). If the code is `io_error`, the file could not be read: check the path and its
-permissions. `io_error` is the command line's own code, not one of the 39 reason codes.
+permissions. `io_error` is the command line's own code, not one of the 39 reason codes, and its body has no
+`issues`.
 
 `validate` is different: a readable file that breaks the rules is a valid question with a negative answer, so it
 prints a report and exits with status 1.
@@ -59,8 +60,9 @@ out which producer reused the `event_id`; a retry of the same event would have b
 ### `verify` says `integrity_conflict`, `missing_evidence` or `invalid_evidence`
 
 Each finding names the artifact and what is wrong. `digest_mismatch`: the file changed after the manifest was
-written. `artifact_missing`: a required file is not there. `artifact_unreadable` or `artifact_invalid`: the file is
-not a valid record of its kind. See [lesson 10](10-proving-it-later.md) and the
+written. `artifact_missing`: a required file is not there. `artifact_invalid`: the file is not a valid record of
+its kind. `artifact_unreadable`: the file could not be read safely, for example a link that leads outside the
+folder, a named pipe, or a JSON record over 1 MiB. See [lesson 10](10-proving-it-later.md) and the
 [provenance reference](../reference/provenance.md).
 
 ### A digest does not match what another program computed

@@ -26,7 +26,7 @@ for label, text in refused.items():
     except dhrithi.ValidationError as err:
         print(f"{label:28} -> {err.code}")
 
-# An escape of an ASCII character is fine: g is "g".
+# An escape of an ASCII character is fine: \u0067 is "g".
 print("escaped ASCII:", dhrithi.loads_strict('{"name": "\\u0067uide"}'))
 
 # The schema field names the record kind and its major version.
