@@ -1,5 +1,10 @@
 # Observation windows (DHR-OBS)
 
+> **In plain words.** Give Dhrithi two readings of a request counter and an error counter, and the time you are
+> judging at; it gives the error fraction for the window, or says exactly why it cannot: missing, inconsistent,
+> stale or no traffic. See [Observation windows and SLO](../concepts/observation-windows-and-slo.md) and
+> [Evidence lesson 5](../evidence/05-watching-a-number.md).
+
 Dhrithi turns captured counters and events into time-bounded evidence. It reports unknown values
 explicitly and states the age of every measurement. It never reads a clock. Every age is
 `as_of - observed_at`, where `as_of` is supplied in the request. The same request therefore always
@@ -55,11 +60,26 @@ The other four states stay distinct from each other and from a measured zero.
 An exact ratio is written as
 `{"numerator": 2, "denominator": 100, "reduced": "1/50", "decimal": "0.02"}`:
 
-- `numerator` and `denominator` are kept as measured.
+- `numerator` and `denominator` are kept as measured. A counter delta, numerator or denominator beyond
+  2^53 − 1 is written as `null`, because the profile has no larger integers (see
+  [schemas](schemas.md), "Out-of-range values").
 - `reduced` is the fraction in lowest terms.
 - `decimal` is the exact terminating decimal, or `null` when the decimal does not terminate.
 
 `request_rate_per_s` is the request delta divided by the window length in seconds.
+
+Worked values from [`examples/evidence/observation_window.py`](../../examples/evidence/observation_window.py), all
+over a 300-second window with a 30-second profile:
+
+| Input | `status` | Deltas (requests, errors) | `error_fraction` | Issues |
+| --- | --- | --- | --- | --- |
+| 1000 → 1100, 50 → 52, end read 10 s before `as_of` | `measured` | 100, 2 | 2/100, reduced 1/50, decimal 0.02 | none |
+| 1000 → (1080, reset) → 40, 50 → (51, reset) → 3 | `measured` | 120, 4 | 4/120, reduced 1/30, decimal `null` | none; rate 2/5 per s |
+| the first, judged 31 s after the end reading | `stale` | 100, 2 | 2/100 | `stale_reading` ×2; consumer keeps `last_value`, `age_s` 31 |
+| the first, judged exactly 30 s after | `measured` | 100, 2 | 2/100 | none |
+| no change in either counter | `zero_traffic` | 0, 0 | `null` | none |
+| the request end reading `null` | `unknown` | `null`, 2 | `null` | `missing_reading` |
+| requests 1000 → 40 with no reset | `incomplete` | `null`, 2 | `null` | `counter_reset_without_details` |
 
 Result-level issue codes:
 

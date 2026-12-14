@@ -1,5 +1,10 @@
 # SLO evaluation (DHR-SLO)
 
+> **In plain words.** Pin what a good response is, give the counts for a window and the objective, and Dhrithi gives
+> the exact burn rate: how fast the error budget is being used. Two windows and a policy give an alert condition. See
+> [Observation windows and SLO](../concepts/observation-windows-and-slo.md) and
+> [Evidence lesson 6](../evidence/06-is-the-service-keeping-its-promise.md).
+
 Each of the three questions below has its own result type, marked by a `result_type` field:
 
 | Question | `result_type` | Function | Request → result schema |
@@ -57,6 +62,17 @@ A window with no defined burn rate has `breach: null`. The condition is `insuffi
 the decision depends on such a window. A recovering incident is a short window that clears while
 the long window still breaches. It is `clear` under `both` and `firing` under `either`. In both
 cases the raw window counts are identical.
+
+Worked values from [`examples/evidence/slo_burn.py`](../../examples/evidence/slo_burn.py), objective `"0.999"`,
+policy `page-fast` v3 with both thresholds `"14.4"`:
+
+| Short window | Long window | `require` | `condition` |
+| --- | --- | --- | --- |
+| 9/500, burn 18 | 90/6000, burn 15 | `both` | `firing` |
+| 1/500, burn 2 | 90/6000, burn 15 | `both` | `clear` |
+| 1/500, burn 2 | 90/6000, burn 15 | `either` | `firing` |
+| 9/500, burn 18 | 144/10000, burn 14.4 | `both` | `firing` (the threshold itself breaches) |
+| 0/0, burn `null` | 90/6000, burn 15 | `both` | `insufficient_traffic` |
 
 ## Offline fault experiment
 
