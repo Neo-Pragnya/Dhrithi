@@ -223,7 +223,8 @@ def ev_regression_oracle() -> str:
             fig.add(line(x0 + s * k, y - 5, x0 + s * k, y + 5, stroke=P.slate, width=1.5))
             fig.add(text(x0 + s * k, y + 24, f"{s} s", size=13, anchor="middle", fill=P.muted))
         dx = x0 + deadline * k
-        fig.add(line(dx, y - 26, dx, y + 8, stroke=P.ochre, width=2.5, dash="5 4"))
+        # short, so it marks the axis without running through the event labels above it
+        fig.add(line(dx, y - 10, dx, y + 10, stroke=P.ochre, width=2.5, dash="5 4"))
         fig.add(
             text(
                 dx,

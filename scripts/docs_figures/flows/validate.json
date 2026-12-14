@@ -12,20 +12,20 @@
       "text": "Exit 0, no issues, kind contract."
     },
     {
-      "title": "Make a number with a fraction",
+      "title": "A fraction for an integer",
       "text": "sed writes 3.0 where the file had 3."
     },
     {
       "title": "Refused at the strict read",
-      "text": "float_not_allowed, with the path of the value: exit 1."
+      "text": "float_not_allowed at the value's path. Exit 1."
     },
     {
       "title": "Add a field the schema lacks",
       "text": "sed inserts \"owner\" before \"subject\"."
     },
     {
-      "title": "Refused by the closed schema",
-      "text": "unknown_field at $.owner: exit 1."
+      "title": "Closed schema refuses it",
+      "text": "Exit 1: unknown_field, $.owner."
     }
   ],
   "session": [

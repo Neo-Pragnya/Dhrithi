@@ -22,7 +22,7 @@
     },
     {
       "title": "Validate",
-      "text": "The bundle is a valid dhrithi.contract/1 record: exit 0."
+      "text": "A valid dhrithi.contract/1 record. Exit 0."
     },
     {
       "title": "Coverage",

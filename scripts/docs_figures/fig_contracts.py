@@ -335,6 +335,8 @@ def validation_gates() -> str:
         fig.add(line(x, 146, x, 494, stroke=P.slate, width=2, dash="4 6"))
     x0, x_end = 64.0, 760.0
     for li, ((label, _raw, report), stop, y) in enumerate(zip(results, stops, lanes, strict=True)):
+        # the label sits on a patch of card ground, so the dashed gate lines do not run through its letters
+        fig.add(rect(30, y - 39, len(label) * 8.6 + 12, 24, fill=P.bg, rx=4))
         fig.add(text(36, y - 22, label, size=15, weight=600, fill=P.ink))
         fig.add(line(36, y, 930, y, stroke=P.line, width=1.5))
         start = 0.6 + li * 2.4
