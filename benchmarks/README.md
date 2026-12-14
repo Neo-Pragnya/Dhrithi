@@ -23,16 +23,16 @@ faster.
 | Coverage, batch (per receipt) | 10.76 | 4.28 | 2.5x | ledger |
 | In-memory import, batch (per event) | 10.30 | 2.58 | 4.0x | ledger |
 | In-memory import, one call per event, from bytes | 10.30 | 8.33 | 1.2x | ledger |
-| Canonicalize + digest, 1-rule bundle, from objects | 4.10 | 2.26 | 1.8x | main |
-| Canonicalize + digest, 1000-rule bundle, from objects | 1,564.6 | 1,061.0 | 1.5x | main |
+| Canonicalize + digest, 1-rule bundle, from objects | 4.05 | 2.19 | 1.8x | main |
+| Canonicalize + digest, 1000-rule bundle, from objects | 1,588.8 | 988.8 | 1.6x | main |
 | Window projection, series of 100,000 | 342,245 | 28,875 | 11.9x | signals |
 | SLO burn rate, 100,000 windows | 79,760 | 20,870 | 3.8x | signals |
 | One observation window | 26.81 | 17.37 | 1.5x | signals |
 | One SLO window | 12.01 | 9.19 | 1.3x | signals |
 | **One coverage call, from bytes** | 10.76 | 11.74 | **0.92x** | ledger |
-| **One coverage call, 1-rule fixture, from objects** | 4.99 | 12.58 | **0.40x** | main |
-| **One coverage call, 1000-rule bundle, from objects** | 1,933.9 | 3,978.6 | **0.49x** | main |
-| **In-memory import, 10,000 events one call each, from objects** | 60,714 | 95,548 | **0.64x** | main |
+| **One coverage call, 1-rule fixture, from objects** | 4.89 | 7.24 | **0.68x** | main |
+| **One coverage call, 1000-rule bundle, from objects** | 1,982.2 | 2,661.8 | **0.74x** | main |
+| **In-memory import, 10,000 events one call each, from objects** | 57,602 | 91,489 | **0.63x** | main |
 | SQLite import, FULL durability, batch | — | 7.86 per event | — | ledger |
 | SQLite import, FULL durability, one call per event | — | 70.05 per event | — | ledger |
 
@@ -53,5 +53,5 @@ outweigh the work.
 - **SQLite import.** There is no reference. Most of the time goes to the SQL itself, on the v1 table layout
   with its five-column unique text key. The batch speed is reported as measured.
 
-The Rust core alone takes 2.77 µs for the 1-rule coverage case and 61,601 µs for the 10,000-event import (see
+The Rust core alone takes 2.90 µs for the 1-rule coverage case and 61,860 µs for the 10,000-event import (see
 `RESULTS.md`). The slowness in those rows is the cost of the Python boundary, not of the rules.

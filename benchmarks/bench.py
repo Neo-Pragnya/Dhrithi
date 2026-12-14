@@ -259,8 +259,8 @@ def main() -> int:
         lines.append(
             f"- Through the Python API, Dhrithi is **slower** than the reference in {len(slower)} of "
             f"{sum(1 for r in rows if r['api_speedup_vs_reference'] is not None)} compared operations "
-            "(speed-up below 1x). The JSON-text bridge (serialize in Python, parse strictly in Rust, "
-            "serialize the report, parse it again in Python) costs more than the work itself."
+            "(speed-up below 1x). The boundary (serialize the arguments in Python, parse them strictly "
+            "in Rust, hand the result back to Python) costs more than the work itself."
         )
     if core_slower:
         names = "; ".join(r["operation"] for r in core_slower)
