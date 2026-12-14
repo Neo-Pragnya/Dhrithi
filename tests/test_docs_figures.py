@@ -8,13 +8,23 @@ number, status or output line the package no longer produces.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from tests.fixtures import REPO
 
 KIT = REPO / "scripts" / "docs_figures"
+
+# Walkthrough commands and console blocks run under /bin/sh with POSIX tools, and some examples make symlinks
+# and named pipes; the Linux and macOS legs regenerate and compare all of it.
+posix_only = pytest.mark.skipif(
+    os.name == "nt",
+    reason="walkthroughs and console blocks run under /bin/sh; examples use symlinks and FIFOs",
+)
 
 
 def _run(script: str, *args: str) -> subprocess.CompletedProcess[str]:
@@ -28,11 +38,13 @@ def _run(script: str, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+@posix_only
 def test_docs_figures_match_fresh_runs() -> None:
     proc = _run("build.py", "check")
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
+@posix_only
 def test_examples_print_their_expected_output() -> None:
     proc = _run("build.py", "examples")
     assert proc.returncode == 0, proc.stdout + proc.stderr
