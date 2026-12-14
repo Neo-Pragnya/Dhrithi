@@ -454,10 +454,74 @@ enum Obtained {
     TooLarge(u64),
 }
 
+impl Obtained {
+    /// The identity digest of what was obtained (the strict reader runs first for a JSON kind),
+    /// and the bytes when they were kept (empty for a hashed `file` or a refused artifact).
+    fn into_digest(self, kind: ArtifactKind) -> (Result<String>, Vec<u8>) {
+        match self {
+            Obtained::Bytes(raw) => (artifact_digest(kind, &raw), raw),
+            Obtained::FileDigest(d) => (Ok(d), Vec::new()),
+            Obtained::TooLarge(len) => (Err(json::too_large(len, Limits::RECORD)), Vec::new()),
+        }
+    }
+}
+
 /// A source of one artifact: `Ok(None)` when absent, `Err` when unreadable.
 type Obtain<'a> = dyn FnMut(&Artifact) -> std::result::Result<Option<Obtained>, String> + 'a;
 
-/// [`read_inside`]'s checks, then: a `file` artifact is hashed in chunks; a JSON artifact over the
+/// The identity digest of each `(kind, relative path)` under the directory `root`, read exactly as
+/// [`verify_path`] reads a manifest's artifacts: every symbolic link is resolved and the result
+/// must be a regular file inside `root` (a link that leads outside is refused and never opened, and
+/// so is a named pipe or a device); a `file` is hashed [`FILE_CHUNK_BYTES`] at a time; a JSON kind
+/// is read by the strict reader, and one over the record bound is refused from its size.
+///
+/// This is what the Python `build_manifest` digests with, so a manifest it builds names the same
+/// bytes the verifier will read. An absent or refused file is `invalid_request`; a JSON artifact the
+/// strict reader refuses keeps that reader's code (`duplicate_key`, `input_too_large`, ...).
+pub fn digests_under(root: &Path, entries: &[(ArtifactKind, &str)]) -> Result<Vec<String>> {
+    let root = root.canonicalize().map_err(|e| {
+        Error::at(
+            Code::InvalidRequest,
+            "$",
+            format!("cannot resolve the root directory {}: {e}", root.display()),
+        )
+    })?;
+    entries
+        .iter()
+        .enumerate()
+        .map(|(i, &(kind, rel))| {
+            if !is_safe_path(rel) {
+                return Err(Error::at(
+                    Code::UnsafePath,
+                    format!("$.artifacts[{i}].path"),
+                    format!("artifact path {rel:?} must be relative and stay inside the root"),
+                ));
+            }
+            let a = Artifact {
+                name: String::new(),
+                kind,
+                path: rel.to_owned(),
+                sha256: String::new(),
+                required: true,
+                depends_on: Vec::new(),
+            };
+            let unreadable = |why: &str| {
+                Error::at(
+                    Code::InvalidRequest,
+                    "$",
+                    format!("cannot read {rel:?}: {why}"),
+                )
+            };
+            match obtain_inside(&root, &a) {
+                Ok(Some(obtained)) => obtained.into_digest(kind).0,
+                Ok(None) => Err(unreadable("no such file")),
+                Err(e) => Err(unreadable(&e)),
+            }
+        })
+        .collect()
+}
+
+/// [`resolve_inside`]'s checks, then: a `file` artifact is hashed in chunks; a JSON artifact over the
 /// record bound is refused without being read (the strict reader would refuse it with the same
 /// error); any other JSON artifact is read whole, as the strict reader needs.
 fn obtain_inside(root: &Path, a: &Artifact) -> std::result::Result<Option<Obtained>, String> {
@@ -608,11 +672,7 @@ fn check_artifact(a: &Artifact, obtain: &mut Obtain<'_>, out: &mut Vec<Finding>)
     };
     c.present = true;
     // Strict read first: a duplicate key (or any profile violation) stops here, before a digest.
-    let (digest, raw) = match obtained {
-        Obtained::Bytes(raw) => (artifact_digest(a.kind, &raw), raw),
-        Obtained::FileDigest(d) => (Ok(d), Vec::new()),
-        Obtained::TooLarge(len) => (Err(json::too_large(len, Limits::RECORD)), Vec::new()),
-    };
+    let (digest, raw) = obtained.into_digest(a.kind);
     let digest = match digest {
         Ok(d) => d,
         Err(e) => {

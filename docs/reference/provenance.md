@@ -31,6 +31,8 @@ It covers DHR-PROVENANCE AC01–AC04 and INT-RELEASE AC03–AC04.
 The manifest is read by the strict reader. A duplicate key anywhere in it is `duplicate_key`.
 
 `build_manifest(root, manifest_id, [ArtifactSpec(...)])` digests the files as they are now and returns a manifest.
+It reads each file the way `verify` does (see the end of this page), so a link that leads outside `root`, a named
+pipe or a device raises `invalid_request` and is never opened.
 `artifact_digest(kind, data)` gives one digest.
 
 ## Outcomes

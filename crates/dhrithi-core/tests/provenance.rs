@@ -541,3 +541,55 @@ fn a_json_artifact_over_the_record_bound_is_refused_with_the_strict_reader_messa
         &"0".repeat(64),
     );
 }
+
+#[test]
+fn digests_under_names_the_bytes_verify_path_reads() {
+    // The builder's digests, written into a manifest, verify: one reading rule for both.
+    let (ev, _, _) = two_releases();
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("digests-under");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let big = patterned(2 * provenance::FILE_CHUNK_BYTES + 5);
+    std::fs::write(dir.join("big.bin"), &big).unwrap();
+    for (p, b) in &ev.files {
+        std::fs::write(dir.join(p), b).unwrap();
+    }
+    let m = provenance::manifest(ev.manifest_text().as_bytes()).unwrap();
+    let mut entries: Vec<(ArtifactKind, &str)> = m
+        .artifacts
+        .iter()
+        .map(|a| (a.kind, a.path.as_str()))
+        .collect();
+    entries.push((ArtifactKind::File, "big.bin"));
+    let d = provenance::digests_under(&dir, &entries).unwrap();
+    let declared: Vec<&str> = m.artifacts.iter().map(|a| a.sha256.as_str()).collect();
+    assert_eq!(&d[..declared.len()], &declared[..]);
+    assert_eq!(d[declared.len()], json::sha256_hex(&big));
+}
+
+#[cfg(unix)]
+#[test]
+fn digests_under_refuses_what_verify_path_refuses() {
+    let base = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("digests-under-refuse");
+    let _ = std::fs::remove_dir_all(&base);
+    let dir = base.join("root");
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    std::fs::write(base.join("outside.txt"), b"secret\n").unwrap();
+    std::os::unix::fs::symlink("../outside.txt", dir.join("link.txt")).unwrap();
+    std::fs::write(dir.join("dup.json"), br#"{"a":1,"a":2}"#).unwrap();
+    let refused = |kind, path: &str| provenance::digests_under(&dir, &[(kind, path)]).unwrap_err();
+    for (path, code, words) in [
+        ("link.txt", Code::InvalidRequest, "outside"),
+        ("sub", Code::InvalidRequest, "not a regular file"),
+        ("absent.txt", Code::InvalidRequest, "no such file"),
+        ("../outside.txt", Code::UnsafePath, "inside the root"),
+    ] {
+        let e = refused(ArtifactKind::File, path);
+        assert_eq!(e.code, code, "{path}");
+        assert!(e.message.contains(words), "{path}: {}", e.message);
+    }
+    let e = refused(ArtifactKind::ContractBundle, "dup.json");
+    assert_eq!(e.code, Code::DuplicateKey);
+    let e = provenance::digests_under(&base.join("nowhere"), &[]).unwrap_err();
+    assert_eq!(e.code, Code::InvalidRequest);
+}

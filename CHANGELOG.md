@@ -18,6 +18,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
   test and the vendored conformance vectors there. The macOS x86_64 wheel runs on x86_64 interpreters through
   Rosetta 2, and the Linux aarch64 wheel runs on an arm64 runner. A wheel that does not import fails the
   workflow, so nothing is published.
+- `provenance::digests_under` in the core: the identity digests of files under a directory, read by the same
+  routine `verify` uses. `build_manifest` digests through it.
 
 ### Changed
 
@@ -36,6 +38,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
   and so does JSON whose values break the profile (a float, a duplicate key).
 - The wheels workflow passes the same `--remap-path-prefix` flags as the local `wheel` target, and it fails if
   the native module names the runner's cargo home or checkout.
+- `build_manifest` reads files by the rule `verify` uses. Each path is resolved through symbolic links and must
+  name a regular file inside `root`. Before, a link inside `root` that led outside it was followed, and the
+  outside file's digest went into the manifest; now it raises `ValidationError` `invalid_request` ("the path
+  resolves outside the evidence directory") and the outside file is never opened. A named pipe, which made
+  `build_manifest` block forever, and a device now raise `invalid_request` ("not a regular file"); a directory
+  raised `invalid_request` before and still does. A link that stays inside `root` is digested as its target,
+  as before. A `file` is hashed 64 KiB at a time instead of read whole, and a JSON artifact over the 1 MiB
+  record bound is refused from its size; digests and error codes are unchanged. The message for an absent file
+  is now `cannot read "path": no such file`.
 
 ### Fixed
 
@@ -46,6 +57,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
   not UTF-8 and the interpreter decodes standard input strictly. It reads bytes and reports `invalid_json`.
 - README links into the repository are absolute, so they resolve on the PyPI project page (PR #9, merged after
   the 0.1.0 tag).
+- `build_manifest` no longer digests a file outside `root` through a symbolic link, and no longer blocks on a
+  named pipe (see Changed). Its docstring said nothing outside `root` was opened; that is now true.
 
 ## [0.1.0] — 2026-12-13
 

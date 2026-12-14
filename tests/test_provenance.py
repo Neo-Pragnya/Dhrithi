@@ -286,6 +286,79 @@ def test_build_manifest_checks_paths_before_reading_any_file(tmp_path: Path) -> 
     assert e.value.code == "invalid_request"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="symbolic links need privileges on Windows")
+def test_build_manifest_never_reads_through_a_symlink_that_leaves_the_root(tmp_path: Path) -> None:
+    """``build_manifest`` applies the verifier's rule: a link inside the root that resolves outside
+    it is refused, and the file it names is never digested."""
+    (tmp_path / "outside.txt").write_bytes(b"secret\n")
+    root = tmp_path / "root"
+    (root / "reports").mkdir(parents=True)
+    (root / "reports/link.txt").symlink_to("../../outside.txt")
+    (root / "dir").symlink_to(tmp_path, target_is_directory=True)
+    for path in ("reports/link.txt", "dir/outside.txt"):
+        with pytest.raises(dhrithi.ValidationError) as e:
+            build_manifest(root, "x", [ArtifactSpec("link", "file", path)])
+        assert e.value.code == "invalid_request", path
+        assert "outside" in str(e.value), path
+        assert dhrithi.artifact_digest("file", b"secret\n") not in str(e.value)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symbolic links need privileges on Windows")
+def test_build_manifest_follows_a_symlink_that_stays_inside_the_root(tmp_path: Path) -> None:
+    """A link that resolves inside the root is digested as its target, as ``verify`` reads it."""
+    root = tmp_path / "evidence"
+    (root / "real").mkdir(parents=True)
+    (root / "real/gate.txt").write_bytes(b"8/8 pass\n")
+    (root / "link.txt").symlink_to(root / "real/gate.txt")
+    m = build_manifest(root, "m", [ArtifactSpec("a", "file", "link.txt")])
+    assert m["artifacts"][0]["sha256"] == dhrithi.artifact_digest("file", b"8/8 pass\n")
+    write(root / "manifest.json", m)
+    assert verify(root).status is VerificationStatus.VERIFIED
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+def test_build_manifest_does_not_open_a_named_pipe_or_a_directory(tmp_path: Path) -> None:
+    """A FIFO would block a plain read forever; it and a directory are refused, not opened."""
+    root = tmp_path / "evidence"
+    (root / "sub").mkdir(parents=True)
+    os.mkfifo(root / "pipe")
+    for path in ("pipe", "sub"):
+        with pytest.raises(dhrithi.ValidationError) as e:
+            build_manifest(root, "m", [ArtifactSpec("a", "file", path)])
+        assert e.value.code == "invalid_request", path
+        assert "not a regular file" in str(e.value), path
+
+
+def test_build_manifest_digests_a_file_larger_than_the_hash_chunk_like_artifact_digest(
+    tmp_path: Path,
+) -> None:
+    """The builder hashes a ``file`` in the verifier's fixed-size chunks; the digest is the whole
+    file's, and a JSON artifact over the record bound is refused with ``input_too_large``."""
+    import hashlib
+
+    root = tmp_path / "evidence"
+    root.mkdir()
+    data = bytes(i * 31 % 251 for i in range(3 * 65536 + 17))
+    (root / "big.bin").write_bytes(data)
+    (root / "bundle.json").write_text(wire_text("contract"), "utf-8")
+    (root / "huge.json").write_bytes(b'{"a":"' + b"x" * (1 << 20) + b'"}')
+    m = build_manifest(
+        root,
+        "m",
+        [
+            ArtifactSpec("big", "file", "big.bin"),
+            ArtifactSpec("bundle", "contract_bundle", "bundle.json"),
+        ],
+    )
+    assert [a["sha256"] for a in m["artifacts"]] == [
+        hashlib.sha256(data).hexdigest(),
+        FIXTURE_DIGEST,
+    ]
+    with pytest.raises(dhrithi.ValidationError) as e:
+        build_manifest(root, "m", [ArtifactSpec("huge", "contract_bundle", "huge.json")])
+    assert e.value.code == "input_too_large"
+
+
 def test_a_file_artifact_larger_than_the_hash_chunk_verifies_with_the_same_digest(
     tmp_path: Path,
 ) -> None:
