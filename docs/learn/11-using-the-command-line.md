@@ -31,8 +31,8 @@ expect:
 $ dhrithi compile requirements.json --release guide-r7 --out contract.json > /dev/null
 $ dhrithi coverage --bundle contract.json --receipt receipt.json --deployment guide-canary-01 | grep '"status"'
   "status": "supported",
-$ echo $?
-0
+$ dhrithi coverage --bundle contract.json --receipt receipt.json --deployment guide-canary-01 > /dev/null; echo "exit $?"
+exit 0
 ```
 
 Pass decision events with `--events` (a JSON array) to count how often each rule was exercised:

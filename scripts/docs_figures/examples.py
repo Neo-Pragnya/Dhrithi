@@ -5,7 +5,7 @@ own tests) runs with the Python under test, from the folder it lives in, and mus
 ``expected/<name>.txt`` next to it (``examples/expected/first_run.txt`` for ``examples/first_run.py``,
 ``examples/evidence/expected/x.txt`` for ``examples/evidence/x.py``).
 
-Docs: in any ``docs/**/*.md``, an HTML comment right before a fenced block ties the block to something real:
+Docs: in any ``docs/**/*.md`` and in ``README.md``, an HTML comment right before a fenced block ties the block to something real:
 
     <!-- example: first_run.py -->        the next fenced block is that file, byte for byte
     <!-- expected: first_run.py -->       the next fenced block is that example's expected output
@@ -131,7 +131,7 @@ def wanted(kind: str, arg: str, current: list[str]) -> list[str]:
 
 def docs_problems(update: bool) -> list[str]:
     problems = []
-    for md in sorted(DOCS.rglob("*.md")):
+    for md in [*sorted(DOCS.rglob("*.md")), REPO / "README.md"]:
         text = md.read_text(encoding="utf-8")
         blocks = _blocks(text)
         if not blocks:
