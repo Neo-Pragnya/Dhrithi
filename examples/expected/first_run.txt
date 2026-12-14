@@ -1,0 +1,8 @@
+bundle_sha256: 259b66771e8aa8cc1b08abb77c9967033f96b405f8a653c76dff8cb69d0e1ae7
+rule: retrieval-attempt-ceiling limit_inclusive = 3
+valid: True | kind: contract | issues: []
+coverage status: supported
+preventive: Ratio(covered=1, total=1)
+observational: Ratio(covered=0, total=1)
+rule retrieval-attempt-ceiling -> supported
+evidence: {'complete': 'not_assessed', 'exercised': 'not_assessed', 'supported': 'claimed_by_receipt'}

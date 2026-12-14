@@ -27,6 +27,7 @@ export const site = {
 } as const;
 
 export const NAV: { label: string; href: string }[] = [
+  { label: "Learn", href: "docs/learn/01-what-dhrithi-is/" },
   { label: "Docs", href: "docs/" },
   { label: "Python API", href: "docs/reference/python-api/" },
   { label: "PyPI ↗", href: "https://pypi.org/project/dhrithi/" },
@@ -39,6 +40,12 @@ export const NAV: { label: string; href: string }[] = [
  * Tints come from src/styles/dhrithi.css: lapis ochre sage slate clay.
  */
 export const DOC_NAV: { section: string; items: string[]; shapes: string; tint: string }[] = [
+  {
+    section: "Learn",
+    items: ["learn/01-what-dhrithi-is", "learn/02-first-run", "learn/glossary"],
+    shapes: "squircle>square",
+    tint: "ochre",
+  },
   { section: "Overview", items: ["index", "traceability", "open-questions"], shapes: "square>squircle", tint: "lapis" },
   {
     section: "Guides",
