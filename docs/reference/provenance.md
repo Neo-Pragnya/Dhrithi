@@ -36,6 +36,10 @@ It covers DHR-PROVENANCE AC01–AC04 and INT-RELEASE AC03–AC04.
 The manifest is read by the strict reader. A duplicate key anywhere in it is `duplicate_key`.
 
 `build_manifest(root, manifest_id, [ArtifactSpec(...)])` digests the files as they are now and returns a manifest.
+From 0.1.1 it reads each file the way `verify` does (see the end of this page): a path that resolves outside `root`
+through a link, a named pipe or a device raises `ValidationError` `invalid_request` and the outside file is never
+opened; a link that stays inside `root` is digested as the file it points to; a `file` artifact is hashed 64 KiB at a
+time; a JSON artifact over 1 MiB is `input_too_large` from its size. Digests of valid inputs are unchanged.
 `artifact_digest(kind, data)` gives one digest.
 
 ## Outcomes
@@ -58,7 +62,7 @@ Missing evidence and an integrity conflict are never merged into one failure.
 | `artifact_invalid` | invalid | Readable, but not a valid record of its kind |
 | `digest_mismatch` | conflict | The file's digest differs from the manifest's |
 | `bundle_missing` | missing | A receipt names a bundle digest, and no bundle of that release is present |
-| `receipt_bundle_mismatch` | conflict | A receipt names a digest, but the bundle present for its subject and release has another. This happens when a rule changed and the receipt kept the old SHA-256 (DHR-PROVENANCE-AC02) |
+| `receipt_bundle_mismatch` | conflict | No bundle present has the digest a receipt names, but a bundle of the receipt's subject and release is present with another digest. This happens when a rule changed and the receipt kept the old SHA-256 (DHR-PROVENANCE-AC02) |
 | `receipt_missing` | missing | No receipt of the decision's own deployment names the decision's bundle digest |
 | `decision_rule_mismatch` | conflict | The decision's limit, unit, scope, operation or point differs from the bound rule |
 | `decision_replay_mismatch` | conflict | Replaying the bound rule gives another action than the one recorded |
@@ -80,7 +84,10 @@ Worked results on a copy of [`examples/evidence/audit/`](../../examples/evidence
 ## Joins
 
 1. **Receipt to bundle.** The receipt's `bundle_sha256` must resolve to a bundle in the manifest, matched by the
-   digest of the bundle's bytes.
+   digest of the bundle's bytes. The join is by digest only: the receipt's `release_id` and `subject` are not
+   compared with that bundle's, so a receipt for release guide-r8 that names the guide-r7 bundle's digest
+   verifies, while `assess_coverage` reports `identity_mismatch` for the same pair
+   ([open question 20](../open-questions.md#20-release-and-subject-in-the-verifiers-receipt-join)).
 2. **Decision to its own deployment.** A decision joins to the receipt with the same `deployment_id` *and* the same
    `bundle_sha256`, then to that bundle, then to the rule with its `rule_id`. It must replay under that rule.
 

@@ -201,7 +201,8 @@ with that bundle's. [`assess_coverage`](../reference/python-api.md) does compare
 against guide-r8 as `identity_mismatch` on `bundle_sha256`.
 
 So for a hand-over: run `verify` on the folder, **and** run coverage for each receipt against the bundle of the
-release it claims. The gap has been reported to the maintainers; in dhrithi 0.1.0 the verifier behaves as shown.
+release it claims. Joining by digest only is deliberate for now; whether `verify` should also compare release
+and subject is [open question 20](../open-questions.md#20-release-and-subject-in-the-verifiers-receipt-join).
 
 ## Handing the folder over
 

@@ -307,7 +307,8 @@ Given a folder, `verify` reads the `manifest.json` inside it; you may also give 
 - A manifest lists every artifact with its kind, path and digest; JSON by canonical bytes, files by raw bytes.
 - `verify` checks digests and joins offline and answers `verified`, `missing_evidence`, `invalid_evidence` or
   `integrity_conflict`.
-- Paths outside the folder are refused, both in the manifest and through links.
+- Paths outside the folder are refused, both in the manifest and through links. From 0.1.1, `build_manifest`
+  refuses a link out of the folder too (`invalid_request`), so it never digests an outside file.
 
 **Next:** [9. Many at once](09-many-at-once.md). The design is in [Provenance](../concepts/provenance.md) and the
 exact rules in the [reference](../reference/provenance.md).

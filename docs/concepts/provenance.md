@@ -70,6 +70,9 @@ make the verifier read `/etc/passwd`, a private key, or a device, and report on 
   letter, no backslash, no empty component. Anything else is `unsafe_path`, before any file is touched.
 - **On disk**, each path is resolved through symbolic links and must still name a regular file inside the manifest's
   directory. A link that leads outside, a named pipe or a device is `artifact_unreadable` and is never opened.
+- **When writing the manifest** (from 0.1.1), `build_manifest` reads files by the same rule: a path that resolves
+  outside the root through a link, a named pipe or a device is refused with `invalid_request`, and the outside file
+  is never opened. A link that stays inside the root is digested as the file it points to, as `verify` does.
 
 A **hard link** is a regular file, so a hard link inside the directory to a file stored elsewhere cannot be detected
 and is read like any other file.
