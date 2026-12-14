@@ -59,7 +59,8 @@ Stuck? [Troubleshooting](learn/troubleshooting.md) starts from the code or statu
   [an auditor recomputes decisions](applications/auditor-recomputes-decisions.md),
   [a pipeline receives the same event twice](applications/pipeline-same-event-twice.md),
   [a retrying agent within its attempts](applications/retrying-agent-attempts.md),
-  [an audit hand-over across releases](applications/audit-handover.md).
+  [an audit hand-over across releases](applications/audit-handover.md),
+  [Dhrithi inside Ananke Plexus](applications/with-ananke-plexus.md).
 - **Use it**: [Getting started](guides/getting-started.md), [Python API](reference/python-api.md),
   [CLI](reference/cli.md), [Reason codes](reference/reason-codes.md), [Wire profile](reference/wire-profile.md).
 - **Check it**: [Traceability](traceability.md) maps every acceptance criterion to its named tests and says what
