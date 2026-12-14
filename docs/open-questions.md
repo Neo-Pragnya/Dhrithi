@@ -85,6 +85,18 @@ window's start reading is old by construction. **Open**: whether a profile shoul
 **Now**: without reset details, a counter that restarted and climbed
 past its start value is indistinguishable from growth. **Open**: whether a process start time should be required.
 
+## 20. Release and subject in the verifier's receipt join
+
+**Now**: `verify` joins a receipt to a bundle by the receipt's `bundle_sha256` alone, and a decision to a receipt
+by `deployment_id` and that digest. It does not compare a receipt's or a decision's `release_id` or `subject`
+with the bundle the digest resolves to. `assess_coverage` does compare them and reports `identity_mismatch`.
+Smallest diverging input: the wire bundle (release `guide-r7`) and the wire receipt with only `release_id`
+changed to `guide-r8`, in one manifest. `verify` reports `verified` with no findings; `assess_coverage` of the
+same pair reports `identity_mismatch`. The same holds for a changed `subject`. None of the DHR-PROVENANCE
+acceptance cases covers this input. **Open**: whether `verify` should also check identity, and with
+which code. `receipt_bundle_mismatch` today means "the named digest is absent and a bundle of the same subject
+and release has another digest", so a new code may fit better.
+
 ## Decided in 0.1.0
 
 ## 2. Deployment in the store namespace, or a conflict

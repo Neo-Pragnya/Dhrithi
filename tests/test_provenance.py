@@ -273,6 +273,40 @@ def test_verify_does_not_open_a_named_pipe(tmp_path: Path) -> None:
     assert r.codes() == ["artifact_unreadable"]
 
 
+def test_receipt_join_is_by_digest_only_and_does_not_compare_release_or_subject(
+    tmp_path: Path,
+) -> None:
+    """Pins today's behaviour (open question 20): ``verify`` joins a receipt to a bundle by the
+    digest alone. A receipt that says release guide-r8 (or another subject) but names the guide-r7
+    bundle's digest verifies, and so does a decision of that receipt's deployment, while
+    ``assess_coverage`` calls the same pair ``identity_mismatch``. Changing this is a decision for
+    the specification owner; when it is made, this test must change with it."""
+    bundle = wire("contract")
+    for field, value in (("release_id", "guide-r8"), ("subject", "other-agent")):
+        root = tmp_path / field
+        receipt = dict(wire("receipt"), **{field: value})
+        decision = dict(wire("decision"), **{field: value})
+        write(root / "bundle.json", bundle)
+        write(root / "receipt.json", receipt)
+        write(root / "decision.json", decision)
+        m = build_manifest(
+            root,
+            "m",
+            [
+                ArtifactSpec("bundle", "contract_bundle", "bundle.json"),
+                ArtifactSpec("receipt", "capability_receipt", "receipt.json"),
+                ArtifactSpec("decision", "decision_event", "decision.json"),
+            ],
+        )
+        write(root / "manifest.json", m)
+        r = verify(root)
+        assert r.status is VerificationStatus.VERIFIED, field
+        assert r.codes() == [], field
+        assert [j["status"] for j in r.joins] == ["verified"], field
+        cov = dhrithi.assess_coverage(bundle, receipt, receipt["deployment_id"])
+        assert cov.status.value == "identity_mismatch", field
+
+
 def test_build_manifest_checks_paths_before_reading_any_file(tmp_path: Path) -> None:
     """An unsafe or missing path is a typed error, and nothing outside the root is read."""
     root = tmp_path / "evidence"

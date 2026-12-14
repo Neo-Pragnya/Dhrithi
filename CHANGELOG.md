@@ -63,6 +63,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
   event that never becomes JSON text (`bytes` that are not UTF-8, a `str` with a lone surrogate, a mapping that
   cannot be serialized) raises without a log entry, and the docstring now says so. Behaviour is unchanged
   (open question 9).
+- The evidence reference states that `verify` joins a receipt to a bundle by digest only and does not compare
+  its `release_id` or `subject` with that bundle's, as `assess_coverage` does. Behaviour is unchanged; a test
+  pins it, and open question 20 records it.
 
 ## [0.1.0] — 2026-12-13
 
