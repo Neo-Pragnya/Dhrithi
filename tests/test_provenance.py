@@ -23,7 +23,7 @@ from dhrithi import (
     semantic_diff,
     verify,
 )
-from tests.fixtures import FIXTURE_DIGEST, wire, wire_text
+from tests.fixtures import FIXTURE_DIGEST, REPO, wire, wire_text
 
 
 def write(path: Path, value: Any) -> None:
@@ -473,3 +473,15 @@ def test_a_file_artifact_larger_than_the_hash_chunk_verifies_with_the_same_diges
     r = verify(root)
     assert r.codes() == ["digest_mismatch"]
     assert digest in r.findings[0].message
+
+
+@pytest.mark.parametrize(
+    "folder",
+    ["examples/evidence/audit", "acceptance/fixtures/projects/ledger/evidence"],
+)
+def test_shipped_evidence_folders_still_verify_with_the_identity_check(folder: str) -> None:
+    """Open question 20: the identity check adds no finding to an evidence folder that verified
+    before 0.1.2. Every shipped folder with a manifest still verifies with no findings."""
+    r = verify(REPO / folder)
+    assert r.status is VerificationStatus.VERIFIED, r.findings
+    assert r.codes() == []

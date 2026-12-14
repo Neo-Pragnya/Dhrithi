@@ -23,6 +23,7 @@ from dhrithi.types import CoverageReport, CoverageStatus, ImportOutcome, Validat
 
 Record = bytes | bytearray | memoryview | str | Mapping[str, Any]
 
+
 def as_bytes(record: Any) -> bytes:
     """The JSON bytes of a record argument: ``bytes`` as given, ``str`` as JSON text (UTF-8), and
     a mapping (or an object with ``to_json()``) serialized the way the single-record functions do."""
