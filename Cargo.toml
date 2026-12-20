@@ -18,7 +18,7 @@ dhrithi-core = { path = "crates/dhrithi-core", version = "0.1.2" }
 sha2 = "0.10"
 thiserror = "2"
 # SQLite compiled from source into the crate: no system library, so the wheel cross-builds with zig
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 proptest = "1"
 # data parallelism for batch entry points (independent records)
 rayon = "1"
